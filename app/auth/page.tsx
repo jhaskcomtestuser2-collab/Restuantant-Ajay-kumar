@@ -131,7 +131,11 @@ export default function AuthPage() {
       const response = await fetch(`/api/auth/${mode === "login" ? "login" : "signup"}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(mode === "login" ? { email, password } : { email, password, full_name: name }),
+        body: JSON.stringify(
+          mode === "login"
+            ? { email, password }
+            : { email, password, full_name: name, master_pin: masterPin }
+        ),
       });
       const data = await response.json();
       if (!response.ok) {

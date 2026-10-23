@@ -283,9 +283,10 @@ export default function HomePage() {
   const address = settings?.address || "First Floor, Z CAFE & RESTRO, Beur Jail Road, Anisabad, Patna, Bihar 800002";
   const phone = settings?.phone || "";
   const activeTable = tables[selectedTableIndex] || null;
+  const productionBaseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://qr-six-ashy.vercel.app";
   const qrTargetUrl = activeTable
-    ? `${originUrl || "http://localhost:3000"}/t/${activeTable.qr_token}`
-    : "";
+    ? `${productionBaseUrl}/t/${activeTable.qr_token}`
+    : "https://qr-six-ashy.vercel.app/";
   const phoneHref = phone ? `tel:${phone.replace(/[^\d+]/g, "")}` : "";
   const menuHref = activeTable ? `/t/${activeTable.qr_token}` : "#how-it-works";
   const activeStatus = orderStatuses[activeStatusIndex];
