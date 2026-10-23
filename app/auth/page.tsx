@@ -348,7 +348,7 @@ export default function AuthPage() {
                 </div>
               </label>
 
-              {mode === "forgot" && (
+              {(mode === "forgot" || mode === "signup") && (
                 <label className="auth-field-enter block text-sm font-extrabold text-[#242424]">
                   Master Owner PIN / Security Key
                   <div className="relative mt-2">
@@ -358,7 +358,7 @@ export default function AuthPage() {
                       onChange={(e) => setMasterPin(e.target.value)}
                       className="workspace-input w-full pl-11 pr-11 py-3.5 font-normal text-sm font-mono tracking-wider"
                       placeholder="Enter Master Owner PIN"
-                      required
+                      required={mode === "forgot"}
                     />
                     <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#ff7a00]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                       <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
@@ -386,7 +386,9 @@ export default function AuthPage() {
                     </button>
                   </div>
                   <span className="mt-1.5 block text-xs font-normal text-[#858585]">
-                    Secret PIN configured by restaurant management in .env.local (default: 2402).
+                    {mode === "signup"
+                      ? "Owner PIN required to authorize new staff registrations (default: 2402)."
+                      : "Secret PIN configured by restaurant management in .env.local (default: 2402)."}
                   </span>
                 </label>
               )}
