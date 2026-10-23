@@ -1,0 +1,1271 @@
+import { randomUUID } from "node:crypto";
+import type {
+  Invoice, MenuCategory, MenuItem, Order, OrderItem, OrderStatus, Payment, PaymentMethod,
+  ReportsSummary, RestaurantSettings, RestaurantTable, SessionStatus, TableSession,
+  Coupon, CustomerProfile, CustomerVisit,
+  ServiceRequest, ServiceRequestStatus, ServiceRequestType,
+  CustomerReview, ReviewStats, MenuItemAddon,
+} from "@/lib/types";
+import { getMongoDb } from "@/lib/mongodb";
+import type { Db } from "mongodb";
+
+type OrderDoc = Order & { items: OrderItem[] };
+const activeSessionStatuses: SessionStatus[] = ["active", "bill_generated"];
+const billableStatuses: OrderStatus[] = ["accepted", "sent_to_kitchen", "preparing", "ready", "completed"];
+const MAX_ORDER_ITEM_QUANTITY = 99;
+
+export function escapeRegex(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+export function normalizeCustomerPhone(value: unknown) {
+  const raw = String(value ?? "").trim();
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length < 10 || digits.length > 15) throw new Error("Enter a valid customer phone number.");
+  if (raw.startsWith("+")) return `+${digits}`;
+  return digits.length === 10 ? `+91${digits}` : `+${digits}`;
+}
+
+
+const defaultSettings: RestaurantSettings = {
+  id: "restaurant-default",
+  name: "ZCafe & Restro",
+  hotel_name: "The Grand Heritage Hotel",
+  tagline: "Fresh food. Easy ordering.",
+  logo: "Z",
+  address: "42 Heritage Boulevard, Ground Floor, Food Street, Bangalore, KA 560001",
+  phone: "+91 98765 43210",
+  gst_number: "29AABCT3518Q1Z4",
+  tax_percentage: 5,
+  currency: "INR",
+  invoice_footer: "Thank you for dining with us! We hope to serve you again soon.",
+  opening_hours: "11:00 AM - 11:30 PM",
+  opening_time: "11:00",
+  closing_time: "23:30",
+  is_ordering_enabled: true,
+  closed_message: "The kitchen is closed. QR ordering opens tomorrow at 11:00 AM.",
+  upi_id: "zcafe@upi",
+  kitchen_rush_mode: "normal",
+  rush_prep_time_minutes: 15,
+  updated_at: new Date().toISOString(),
+};
+
+export async function clearAllMockData(db: Db) {
+  await Promise.all([
+    db.collection("tables").deleteMany({}),
+    db.collection("categories").deleteMany({}),
+    db.collection("items").deleteMany({}),
+    db.collection("sessions").deleteMany({}),
+    db.collection("orders").deleteMany({}),
+    db.collection("invoices").deleteMany({}),
+    db.collection("payments").deleteMany({}),
+    db.collection("customer_visits").deleteMany({}),
+    db.collection("coupons").deleteMany({}),
+  ]);
+  await db.collection("customers").updateMany({}, { $set: { total_visits: 0, total_spent: 0 }, $unset: { last_visit_at: "" } });
+  await db.collection("counters").updateOne(
+    { id: "numbers" },
+    { $set: { next_session_number: 1000, next_order_number: 100 } },
+    { upsert: true },
+  );
+}
+
+declare global {
+  // eslint-disable-next-line no-var
+  var __restaurantStoreInitPromise: Promise<void> | undefined;
+}
+
+async function ensureStoreInitialized(db: Db): Promise<void> {
+  if (globalThis.__restaurantStoreInitPromise) {
+    return globalThis.__restaurantStoreInitPromise;
+  }
+
+  globalThis.__restaurantStoreInitPromise = (async () => {
+    try {
+      // NOTE (BUG-014 Fixed): Never auto-wipe real restaurant menus based on item name heuristics!
+      // clearAllMockData is now only invoked explicitly via manager demo reset endpoint.
+
+      const settings = db.collection<RestaurantSettings>("settings");
+      const existingSettings = await settings.findOne({});
+      if (!existingSettings) {
+        await settings.insertOne(defaultSettings);
+      } else {
+        // Ensure all critical operational fields exist on settings
+        const missing: Partial<RestaurantSettings> = {};
+        if (!existingSettings.opening_time) missing.opening_time = defaultSettings.opening_time;
+        if (!existingSettings.closing_time) missing.closing_time = defaultSettings.closing_time;
+        if (existingSettings.is_ordering_enabled === undefined) missing.is_ordering_enabled = defaultSettings.is_ordering_enabled;
+        if (!existingSettings.closed_message) missing.closed_message = defaultSettings.closed_message;
+        if (!existingSettings.address && defaultSettings.address) missing.address = defaultSettings.address;
+        if (!existingSettings.phone && defaultSettings.phone) missing.phone = defaultSettings.phone;
+        if (!existingSettings.gst_number && defaultSettings.gst_number) missing.gst_number = defaultSettings.gst_number;
+        if (!existingSettings.invoice_footer && defaultSettings.invoice_footer) missing.invoice_footer = defaultSettings.invoice_footer;
+        if (!existingSettings.upi_id) missing.upi_id = defaultSettings.upi_id;
+        if (!existingSettings.kitchen_rush_mode) missing.kitchen_rush_mode = defaultSettings.kitchen_rush_mode;
+        if (!existingSettings.rush_prep_time_minutes) missing.rush_prep_time_minutes = defaultSettings.rush_prep_time_minutes;
+        if (Object.keys(missing).length > 0) {
+          await settings.updateOne({ id: existingSettings.id }, { $set: missing });
+        }
+      }
+
+      await db.collection("counters").updateOne(
+        { id: "numbers" },
+        { $setOnInsert: { id: "numbers", next_session_number: 1000, next_order_number: 100 } },
+        { upsert: true },
+      );
+    } catch (err) {
+      console.error("Store bootstrap initialization error:", err);
+      globalThis.__restaurantStoreInitPromise = undefined;
+    }
+  })();
+
+  return globalThis.__restaurantStoreInitPromise;
+}
+
+async function database() {
+  const db = await getMongoDb();
+  await ensureStoreInitialized(db);
+  return db;
+}
+
+function withTable<T extends { table_id?: string }>(row: T, table?: RestaurantTable) {
+  return { ...row, table_number: table?.table_number ?? "Unknown Table" };
+}
+
+let cachedSettings: { data: RestaurantSettings; timestamp: number } | null = null;
+
+export async function getSettings(): Promise<RestaurantSettings> {
+  if (cachedSettings && Date.now() - cachedSettings.timestamp < 30_000) {
+    return cachedSettings.data;
+  }
+  const db = await database();
+  const settings = await db.collection<RestaurantSettings>("settings").findOne({}, { projection: { _id: 0 } });
+  const resolved = settings || defaultSettings;
+  cachedSettings = { data: resolved, timestamp: Date.now() };
+  return resolved;
+}
+
+export function parseTimeToMinutes(timeStr?: string | null): number | null {
+  if (!timeStr || typeof timeStr !== "string") return null;
+  const trimmed = timeStr.trim();
+  const match = trimmed.match(/^(\d{1,2}):(\d{2})(?::\d{2})?(?:\s*(AM|PM))?$/i);
+  if (!match) return null;
+  let hours = parseInt(match[1], 10);
+  const minutes = parseInt(match[2], 10);
+  const meridiem = match[3]?.toUpperCase();
+  if (meridiem === "PM" && hours < 12) hours += 12;
+  if (meridiem === "AM" && hours === 12) hours = 0;
+  return hours * 60 + minutes;
+}
+
+export function getCurrentTimeMinutes(): number {
+  const now = new Date();
+  try {
+    const formatter = new Intl.DateTimeFormat("en-US", {
+      timeZone: process.env.RESTAURANT_TIMEZONE || "Asia/Kolkata",
+      hour: "numeric",
+      minute: "numeric",
+      hour12: false,
+    });
+    const parts = formatter.formatToParts(now);
+    const hour = parseInt(parts.find((p) => p.type === "hour")?.value || "0", 10);
+    const minute = parseInt(parts.find((p) => p.type === "minute")?.value || "0", 10);
+    return hour * 60 + minute;
+  } catch {
+    return now.getHours() * 60 + now.getMinutes();
+  }
+}
+
+export function isRestaurantOpen(settings?: RestaurantSettings | null): { isOpen: boolean; reason?: string } {
+  if (!settings) return { isOpen: true };
+  if (settings.is_ordering_enabled === false) {
+    return {
+      isOpen: false,
+      reason: settings.closed_message || "Online QR ordering is currently closed by restaurant management.",
+    };
+  }
+
+  const openMins = parseTimeToMinutes(settings.opening_time);
+  const closeMins = parseTimeToMinutes(settings.closing_time);
+
+  if (openMins !== null && closeMins !== null) {
+    const currentMins = getCurrentTimeMinutes();
+    let isOpen = false;
+    // Closing time check: at closing time (e.g. 23:30) kitchen stops accepting new orders
+    if (closeMins >= openMins) {
+      isOpen = currentMins >= openMins && currentMins < closeMins;
+    } else {
+      isOpen = currentMins >= openMins || currentMins < closeMins;
+    }
+
+    if (!isOpen) {
+      return {
+        isOpen: false,
+        reason:
+          settings.closed_message ||
+          `The kitchen is closed right now. Live QR ordering hours are ${settings.opening_time} to ${settings.closing_time}.`,
+      };
+    }
+  }
+
+  return { isOpen: true };
+}
+
+export async function updateSettings(updates: Partial<RestaurantSettings>) {
+  const db = await database();
+  const allowed = [
+    "name",
+    "hotel_name",
+    "tagline",
+    "logo",
+    "address",
+    "city",
+    "state",
+    "pincode",
+    "phone",
+    "email",
+    "gst_number",
+    "fssai_license",
+    "tax_percentage",
+    "service_charge_percentage",
+    "currency",
+    "invoice_footer",
+    "opening_hours",
+    "opening_time",
+    "closing_time",
+    "is_ordering_enabled",
+    "closed_message",
+    "room_service_enabled",
+    "upi_id",
+    "kitchen_rush_mode",
+    "rush_prep_time_minutes",
+  ];
+  const payload: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(updates)) {
+    if (!allowed.includes(key) || value === undefined) continue;
+    if (key === "tax_percentage") {
+      payload[key] = Math.max(0, Number(value) || 0);
+    } else if (key === "service_charge_percentage") {
+      payload[key] = Math.max(0, Number(value) || 0);
+    } else if (key === "rush_prep_time_minutes") {
+      payload[key] = Math.max(5, Number(value) || 15);
+    } else if (key === "is_ordering_enabled" || key === "room_service_enabled") {
+      payload[key] = Boolean(value);
+    } else if (typeof value === "string") {
+      payload[key] = value.trim();
+    } else {
+      payload[key] = value;
+    }
+  }
+  await db.collection("settings").updateOne({}, { $set: { ...payload, updated_at: new Date().toISOString() } });
+  cachedSettings = null;
+  return getSettings();
+}
+
+export async function getTables() {
+  const db = await database();
+  const [tables, sessions] = await Promise.all([
+    db.collection<RestaurantTable>("tables").find({}).sort({ table_number: 1 }).toArray(),
+    db.collection<TableSession>("sessions").find({ status: { $in: activeSessionStatuses } }).toArray(),
+  ]);
+  const activeSessionIds = sessions.map((s) => s.id);
+  const activeOrders = activeSessionIds.length > 0
+    ? await db.collection<OrderDoc>("orders").find({ session_id: { $in: activeSessionIds }, status: { $in: billableStatuses } }).toArray()
+    : [];
+
+  return tables.map((table) => {
+    const active = sessions.find((session) => session.table_id === table.id);
+    const running_total = active
+      ? activeOrders.filter((order) => order.session_id === active.id).reduce((sum, order) => sum + order.subtotal, 0)
+      : 0;
+    return { ...table, active_session: active, running_total };
+  });
+}
+
+export async function getTableById(id: string) {
+  const db = await database();
+  return db.collection<RestaurantTable>("tables").findOne({ id }, { projection: { _id: 0 } }) as Promise<RestaurantTable | null>;
+}
+
+export async function getTableByToken(token: string) {
+  const db = await database();
+  const table = await db.collection<RestaurantTable>("tables").findOne({ qr_token: token }, { projection: { _id: 0 } });
+  if (!table) return null;
+  const active_session = await db.collection<TableSession>("sessions").findOne({ table_id: table.id, status: { $in: activeSessionStatuses } }, { projection: { _id: 0 } });
+  return { ...table, active_session };
+}
+
+function normalizeCouponCode(value: unknown) {
+  const code = String(value ?? "").trim().toUpperCase();
+  if (!/^[A-Z0-9_-]{2,32}$/.test(code)) {
+    throw new Error("Enter a valid coupon code.");
+  }
+  return code;
+}
+
+export async function quoteCoupon(codeValue: unknown, subtotalValue: unknown, customerPhone?: string) {
+  const db = await database();
+  const code = normalizeCouponCode(codeValue);
+  const subtotal = Number(subtotalValue);
+  if (!Number.isFinite(subtotal) || subtotal <= 0 || subtotal > 10_000_000) {
+    throw new Error("Coupon cannot be applied to this order total.");
+  }
+
+  const coupon = await db.collection<Coupon>("coupons").findOne({ code }, { projection: { _id: 0 } });
+  if (!coupon) throw new Error("Coupon code is invalid.");
+
+  if (coupon.expires_at && new Date(coupon.expires_at).getTime() <= Date.now()) {
+    if (coupon.status === "active") {
+      await db.collection<Coupon>("coupons").updateOne(
+        { id: coupon.id, status: "active" },
+        { $set: { status: "expired", updated_at: new Date().toISOString() } },
+      );
+    }
+    throw new Error("This coupon has expired.");
+  }
+  if (coupon.status !== "active") throw new Error("This coupon is no longer available.");
+  if (coupon.max_uses && coupon.used_count >= coupon.max_uses) {
+    throw new Error("This coupon has reached its redemption limit.");
+  }
+  if (coupon.customer_phone) {
+    if (!customerPhone) throw new Error("Enter the phone number linked to this coupon.");
+    if (normalizeCustomerPhone(customerPhone) !== coupon.customer_phone) {
+      throw new Error("This coupon is linked to a different phone number.");
+    }
+  }
+  if (subtotal < coupon.minimum_order_value) {
+    const amountNeeded = Math.ceil(coupon.minimum_order_value - subtotal);
+    throw new Error(`Add ₹${amountNeeded} more to use this coupon.`);
+  }
+
+  const rawDiscount = coupon.discount_type === "percentage"
+    ? subtotal * (coupon.discount_value / 100)
+    : coupon.discount_value;
+  const cappedDiscount = coupon.max_discount_amount
+    ? Math.min(rawDiscount, coupon.max_discount_amount)
+    : rawDiscount;
+  const discount = Math.round(Math.min(subtotal, Math.max(0, cappedDiscount)) * 100) / 100;
+  if (discount <= 0) throw new Error("This coupon does not provide a valid discount.");
+
+  return { coupon, discount };
+}
+
+async function redeemCoupon(codeValue: unknown, subtotal: number, customerPhone?: string) {
+  const db = await database();
+  const quote = await quoteCoupon(codeValue, subtotal, customerPhone);
+  const nextUsedCount = quote.coupon.used_count + 1;
+  const shouldCloseCoupon = Boolean(quote.coupon.customer_phone) ||
+    Boolean(quote.coupon.max_uses && nextUsedCount >= quote.coupon.max_uses);
+  const redeemed = await db.collection<Coupon>("coupons").findOneAndUpdate(
+    { id: quote.coupon.id, status: "active", used_count: quote.coupon.used_count },
+    {
+      $inc: { used_count: 1 },
+      $set: {
+        status: shouldCloseCoupon ? "used" : "active",
+        updated_at: new Date().toISOString(),
+      },
+    },
+    { returnDocument: "after", projection: { _id: 0 } },
+  );
+  if (!redeemed) throw new Error("This coupon was just redeemed and is no longer available.");
+  return quote;
+}
+
+async function releaseCouponRedemption(couponId: string) {
+  const db = await database();
+  const now = new Date().toISOString();
+  // Atomic decrement: ensure count never goes below 0 (BUG-016)
+  await db.collection<Coupon>("coupons").updateOne(
+    { id: couponId, used_count: { $gt: 0 } },
+    {
+      $inc: { used_count: -1 },
+      $set: { status: "active", updated_at: now }
+    }
+  );
+}
+
+export async function createTable(table_number: string, seating_capacity: number, section = "Dining Hall", floor = "Ground Floor") {
+  const db = await database();
+  const table: RestaurantTable = { id: randomUUID(), table_number: table_number.trim(), seating_capacity: Number(seating_capacity) || 4, section, floor, qr_token: `tab_${table_number.toLowerCase().replace(/[^a-z0-9]+/g, "_")}_${randomUUID().slice(0, 6)}`, status: "available", created_at: new Date().toISOString() };
+  await db.collection<RestaurantTable>("tables").insertOne(table);
+  return table;
+}
+
+export async function updateTable(id: string, updates: Partial<RestaurantTable>) {
+  const db = await database();
+  // BUG-022: Added "qr_token" to allowed fields list so regenerateTableToken works
+  const allowed = ["table_number", "seating_capacity", "section", "floor", "is_room_service", "status", "is_ordering_enabled", "qr_token"];
+  await db.collection("tables").updateOne({ id }, { $set: Object.fromEntries(Object.entries(updates).filter(([key]) => allowed.includes(key))) });
+  const table = await getTableById(id);
+  if (!table) throw new Error("Table not found");
+  return table;
+}
+
+export async function regenerateTableToken(id: string) {
+  const table = await getTableById(id);
+  if (!table) throw new Error("Table not found");
+  const qr_token = `tab_${table.table_number.toLowerCase().replace(/[^a-z0-9]+/g, "_")}_${randomUUID().slice(0, 8)}`;
+  return updateTable(id, { qr_token });
+}
+
+export async function deleteTable(id: string) {
+  const db = await database();
+  if (await db.collection("sessions").findOne({ table_id: id, status: { $in: activeSessionStatuses } })) throw new Error("Cannot delete table with an active dining session.");
+  await db.collection("tables").deleteOne({ id });
+  return true;
+}
+
+export async function getCategories(onlyActive = false) {
+  const db = await database();
+  return db.collection<MenuCategory>("categories").find(onlyActive ? { is_active: true } : {}).sort({ display_order: 1 }).project({ _id: 0 }).toArray();
+}
+
+export async function createCategory(name: string, display_order?: number) {
+  const db = await database();
+  const count = await db.collection("categories").countDocuments();
+  const category: MenuCategory = { id: randomUUID(), name, display_order: display_order ?? count + 1, is_active: true };
+  await db.collection<MenuCategory>("categories").insertOne(category);
+  return category;
+}
+
+export async function updateCategory(id: string, updates: Partial<MenuCategory>) {
+  const db = await database();
+  // BUG-021: Filter allowed fields to prevent arbitrary field injection
+  const allowed = ["name", "display_order", "is_active"];
+  const safeUpdates = Object.fromEntries(Object.entries(updates).filter(([key]) => allowed.includes(key)));
+  await db.collection("categories").updateOne({ id }, { $set: safeUpdates });
+  const category = await db.collection<MenuCategory>("categories").findOne({ id }, { projection: { _id: 0 } });
+  if (!category) throw new Error("Category not found");
+  return category;
+}
+
+export async function deleteCategory(id: string) {
+  const db = await database();
+  await db.collection("categories").deleteOne({ id });
+  await db.collection("items").deleteMany({ category_id: id });
+  return true;
+}
+
+export async function getMenuItems(onlyAvailable = false, categoryId?: string) {
+  const db = await database();
+  const query: Record<string, unknown> = onlyAvailable ? { is_available: true } : {};
+  if (categoryId && categoryId !== "all") query.category_id = categoryId;
+  return db.collection<MenuItem>("items").find(query).sort({ display_order: 1 }).project({ _id: 0 }).toArray();
+}
+
+export async function createMenuItem(data: Omit<MenuItem, "id"> & { is_chef_special?: boolean }) {
+  const db = await database();
+  const item: MenuItem & { is_chef_special?: boolean } = {
+    id: randomUUID(),
+    category_id: String(data.category_id),
+    name: String(data.name).trim(),
+    description: String(data.description || "").trim(),
+    price: Math.max(0, Number(data.price) || 0),
+    image_url: String(data.image_url || ""),
+    is_vegetarian: Boolean(data.is_vegetarian),
+    is_available: data.is_available !== false,
+    display_order: Number(data.display_order) || 0,
+    prep_time_minutes: data.prep_time_minutes ? Number(data.prep_time_minutes) : 15,
+    variants: Array.isArray(data.variants) ? data.variants : [],
+    addons: Array.isArray(data.addons) ? data.addons : [],
+    is_chef_special: Boolean(data.is_chef_special),
+  };
+  await db.collection<MenuItem>("items").insertOne(item as MenuItem);
+  return item;
+}
+
+export async function updateMenuItem(id: string, updates: Partial<MenuItem & { is_chef_special?: boolean }>) {
+  const db = await database();
+  // BUG-020: Filter allowed fields to prevent arbitrary field injection
+  const allowed = [
+    "category_id",
+    "name",
+    "description",
+    "price",
+    "image_url",
+    "is_vegetarian",
+    "is_available",
+    "display_order",
+    "prep_time_minutes",
+    "variants",
+    "addons",
+    "is_chef_special",
+  ];
+  const safeUpdates = Object.fromEntries(Object.entries(updates).filter(([key]) => allowed.includes(key)));
+  await db.collection("items").updateOne({ id }, { $set: safeUpdates });
+  const item = await db.collection<MenuItem>("items").findOne({ id }, { projection: { _id: 0 } });
+  if (!item) throw new Error("Menu item not found");
+  return item;
+}
+
+export async function deleteMenuItem(id: string) {
+  const db = await database();
+  await db.collection("items").deleteOne({ id });
+  return true;
+}
+
+export async function getSessions(limit = 200) {
+  const db = await database();
+  const [sessions, tables] = await Promise.all([
+    db.collection<TableSession>("sessions").find({}).sort({ opened_at: -1 }).limit(limit).project({ _id: 0 }).toArray(),
+    db.collection<RestaurantTable>("tables").find({}).project({ _id: 0 }).toArray(),
+  ]);
+  const sessionIds = sessions.map((s) => s.id);
+  const orders = sessionIds.length > 0
+    ? await db.collection<OrderDoc>("orders").find({ session_id: { $in: sessionIds } }, { projection: { session_id: 1, status: 1, subtotal: 1, _id: 0 } }).toArray()
+    : [];
+  return sessions.map((session) => ({
+    ...session,
+    table_number: tables.find((table) => table.id === session.table_id)?.table_number ?? "Unknown Table",
+    running_total: orders.filter((order) => order.session_id === session.id && order.status !== "rejected" && order.status !== "placed").reduce((sum, order) => sum + order.subtotal, 0),
+    orders_count: orders.filter((order) => order.session_id === session.id).length
+  }));
+}
+
+export async function getSessionDetails(id: string) {
+  const db = await database();
+  const session = await db.collection<TableSession>("sessions").findOne({ id }, { projection: { _id: 0 } });
+  if (!session) return null;
+  const table = await getTableById(session.table_id);
+  const orders = await db.collection<OrderDoc>("orders").find({ session_id: id }).sort({ created_at: 1 }).project({ _id: 0 }).toArray();
+  const invoice = await db.collection<Invoice>("invoices").findOne({ session_id: id }, { projection: { _id: 0 } });
+  return { ...session, ...withTable(session, table ?? undefined), orders: orders.map((order) => withTable(order, table ?? undefined)), invoice: invoice ?? undefined, orders_count: orders.length, running_total: orders.filter((order) => order.status !== "rejected" && order.status !== "placed").reduce((sum, order) => sum + order.subtotal, 0) };
+}
+
+export async function createCustomerOrder(
+  tableToken: string,
+  items: {
+    menu_item_id: string;
+    quantity: number;
+    special_instructions?: string;
+    selected_variant?: { name: string; price: number };
+    selected_addons?: { name: string; price: number }[];
+  }[],
+  notes?: string,
+  customerPhone?: string,
+  couponCode?: string,
+) {
+  const db = await database();
+  const settings = await getSettings();
+  const openStatus = isRestaurantOpen(settings);
+  if (!openStatus.isOpen) {
+    throw new Error(openStatus.reason || "The restaurant is currently closed for ordering.");
+  }
+  const table = await db.collection<RestaurantTable>("tables").findOne({ qr_token: tableToken }, { projection: { _id: 0 } });
+  if (!table) throw new Error("Invalid or expired table QR token");
+  if (table.is_ordering_enabled === false) {
+    throw new Error(`Ordering for ${table.table_number} is currently paused by restaurant staff.`);
+  }
+  if (!items?.length) throw new Error("Order must contain at least one food item.");
+  const now = new Date().toISOString();
+  const normalizedPhone = customerPhone ? normalizeCustomerPhone(customerPhone) : undefined;
+  let session: TableSession | null = await db.collection<TableSession>("sessions").findOne({ table_id: table.id, status: { $in: activeSessionStatuses } }, { projection: { _id: 0 } });
+  if (!session) {
+    const counter = await db.collection("counters").findOneAndUpdate(
+      { id: "numbers" },
+      { $inc: { next_session_number: 1 } },
+      { returnDocument: "after", upsert: true }
+    );
+    const number = Number(counter?.next_session_number ?? 1001);
+    const newSession: TableSession = { id: randomUUID(), table_id: table.id, session_number: number, status: "active", opened_at: now, closed_at: null, customer_phone: normalizedPhone };
+    try {
+      await db.collection("sessions").insertOne(newSession);
+      session = newSession;
+    } catch {
+      // In case of concurrent creation race, fallback to existing active session
+      session = await db.collection<TableSession>("sessions").findOne({ table_id: table.id, status: { $in: activeSessionStatuses } }, { projection: { _id: 0 } });
+      if (!session) session = newSession;
+    }
+    await db.collection("tables").updateOne({ id: table.id }, { $set: { status: "occupied" } });
+  }
+  if (normalizedPhone && !session.customer_phone) {
+    await db.collection<TableSession>("sessions").updateOne({ id: session.id }, { $set: { customer_phone: normalizedPhone } });
+    session.customer_phone = normalizedPhone;
+  }
+  if (!session) throw new Error("Unable to create dining session");
+  const menuIds = items.map((item) => item.menu_item_id);
+  const menuItems = await db.collection<MenuItem>("items").find({ id: { $in: menuIds } }).toArray();
+  const createdItems: OrderItem[] = [];
+  for (const input of items) {
+    const menu = menuItems.find((item) => item.id === input.menu_item_id);
+    if (!menu || !menu.is_available) throw new Error("One or more selected dishes are no longer available.");
+    const quantity = Number(input.quantity);
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_ORDER_ITEM_QUANTITY) {
+      throw new Error(`Each dish quantity must be between 1 and ${MAX_ORDER_ITEM_QUANTITY}.`);
+    }
+
+    const selectedVariant = input.selected_variant
+      ? menu.variants?.find((variant) => variant.name === input.selected_variant?.name)
+      : undefined;
+    if (input.selected_variant && !selectedVariant) {
+      throw new Error(`The selected option for ${menu.name} is no longer available.`);
+    }
+
+    const requestedAddonNames = [...new Set((input.selected_addons || []).map((addon) => addon.name))];
+    const selectedAddons = requestedAddonNames.map((name) => menu.addons?.find((addon) => addon.name === name));
+    if (selectedAddons.some((addon) => !addon)) {
+      throw new Error(`One or more add-ons for ${menu.name} are no longer available.`);
+    }
+    const safeAddons = selectedAddons.filter((addon): addon is MenuItemAddon => Boolean(addon));
+    const basePrice = selectedVariant?.price ?? menu.price;
+    const addonsTotal = safeAddons.reduce((acc, addon) => acc + addon.price, 0);
+    const unitPrice = basePrice + addonsTotal;
+    const lineTotal = unitPrice * quantity;
+    createdItems.push({
+      id: randomUUID(),
+      order_id: "",
+      menu_item_id: menu.id,
+      item_name: menu.name,
+      unit_price: unitPrice,
+      quantity,
+      special_instructions: input.special_instructions?.trim().slice(0, 500) || undefined,
+      selected_variant: selectedVariant ? { name: selectedVariant.name, price: selectedVariant.price } : undefined,
+      selected_addons: safeAddons.length > 0
+        ? safeAddons.map((addon) => ({ name: addon.name, price: addon.price }))
+        : undefined,
+      line_total: lineTotal,
+    });
+  }
+  if (!createdItems.length) throw new Error("No valid menu items found.");
+  const counter = await db.collection("counters").findOneAndUpdate({ id: "numbers" }, { $inc: { next_order_number: 1 } }, { returnDocument: "after" });
+  const orderNumber = Number(counter?.next_order_number ?? 101);
+  const orderId = randomUUID();
+  createdItems.forEach((item) => { item.order_id = orderId; });
+  const subtotal = createdItems.reduce((sum, item) => sum + item.line_total, 0);
+  let couponRedemption: Awaited<ReturnType<typeof redeemCoupon>> | undefined;
+  let normalizedCouponCode: string | undefined;
+  if (couponCode) {
+    normalizedCouponCode = normalizeCouponCode(couponCode);
+    const existingCouponOrder = await db.collection<OrderDoc>("orders").findOne({
+      session_id: session.id,
+      coupon_code: normalizedCouponCode,
+      status: { $ne: "rejected" },
+    });
+    if (existingCouponOrder) throw new Error("This coupon has already been used for this table session.");
+    couponRedemption = await redeemCoupon(normalizedCouponCode, subtotal, normalizedPhone || session.customer_phone);
+  }
+  const order: OrderDoc = {
+    id: orderId,
+    order_number: orderNumber,
+    table_id: table.id,
+    session_id: session.id,
+    status: "placed",
+    notes: notes?.trim().slice(0, 500) || undefined,
+    subtotal,
+    coupon_id: couponRedemption?.coupon.id,
+    coupon_code: normalizedCouponCode,
+    discount: couponRedemption?.discount,
+    created_at: now,
+    updated_at: now,
+    items: createdItems,
+    table_number: table.table_number,
+    customer_phone: normalizedPhone || session.customer_phone,
+  };
+  if (normalizedPhone) await db.collection<CustomerProfile>("customers").updateOne({ phone: normalizedPhone }, { $setOnInsert: { id: randomUUID(), phone: normalizedPhone, total_visits: 0, total_spent: 0, created_at: now }, $set: { updated_at: now } }, { upsert: true });
+  try {
+    await db.collection<OrderDoc>("orders").insertOne(order);
+  } catch (error) {
+    if (couponRedemption) await releaseCouponRedemption(couponRedemption.coupon.id);
+    throw error;
+  }
+  return { order, session, table };
+}
+
+export async function getOrders(filter?: {
+  status?: OrderStatus | "active_kitchen" | "pending_approval";
+  table_id?: string;
+  session_id?: string;
+  limit?: number;
+  skip?: number;
+}) {
+  const db = await database();
+  const query: Record<string, unknown> = {};
+  if (filter?.table_id) query.table_id = filter.table_id;
+  if (filter?.session_id) query.session_id = filter.session_id;
+  if (filter?.status === "active_kitchen") query.status = { $in: ["accepted", "sent_to_kitchen", "preparing", "ready"] };
+  else if (filter?.status === "pending_approval") query.status = "placed";
+  else if (filter?.status) query.status = filter.status;
+
+  const limit = Math.max(1, Math.min(1000, Number(filter?.limit) || 1000));
+  const skip = Math.max(0, Number(filter?.skip) || 0);
+  return db.collection<OrderDoc>("orders").find(query).sort({ created_at: -1 }).skip(skip).limit(limit).project({ _id: 0 }).toArray();
+}
+
+export async function updateOrderStatus(orderId: string, status: OrderStatus) {
+  const db = await database();
+  const currentOrder = await db.collection<OrderDoc>("orders").findOne({ id: orderId }, { projection: { _id: 0 } });
+  if (!currentOrder) throw new Error("Order not found");
+  if (currentOrder.status === "rejected" && status !== "rejected") {
+    throw new Error("Rejected orders cannot be reopened.");
+  }
+
+  const now = new Date().toISOString();
+  const shouldReleaseCoupon = status === "rejected" &&
+    Boolean(currentOrder.coupon_id) &&
+    !currentOrder.coupon_released_at;
+  const updateResult = shouldReleaseCoupon
+    ? await db.collection<OrderDoc>("orders").updateOne(
+        { id: orderId, coupon_released_at: { $exists: false } },
+        { $set: { status, updated_at: now, coupon_released_at: now, discount: 0 } },
+      )
+    : await db.collection<OrderDoc>("orders").updateOne(
+        { id: orderId },
+        { $set: { status, updated_at: now, ...(status === "rejected" ? { discount: 0 } : {}) } },
+      );
+  if (shouldReleaseCoupon && updateResult.modifiedCount === 1 && currentOrder.coupon_id) {
+    try {
+      await releaseCouponRedemption(currentOrder.coupon_id);
+    } catch (error) {
+      await db.collection<OrderDoc>("orders").updateOne(
+        { id: orderId, coupon_released_at: now },
+        { $unset: { coupon_released_at: "" } },
+      );
+      throw error;
+    }
+  }
+  const order = await db.collection<OrderDoc>("orders").findOne({ id: orderId }, { projection: { _id: 0 } });
+  if (!order) throw new Error("Order not found");
+  return order;
+}
+
+export async function generateBill(sessionId: string, discount = 0, pdfUrl?: string) {
+  const db = await database();
+  const session = await db.collection<TableSession>("sessions").findOne({ id: sessionId }, { projection: { _id: 0 } });
+  if (!session) throw new Error("Session not found");
+  const table = await getTableById(session.table_id);
+  if (!table) throw new Error("Table not found for session");
+  const orders = await db.collection<OrderDoc>("orders").find({ session_id: sessionId, status: { $in: billableStatuses } }).toArray();
+  if (!orders.length) throw new Error("No accepted orders found for this dining session.");
+  const itemMap = new Map<string, { item_name: string; unit_price: number; quantity: number; line_total: number }>();
+  orders.flatMap((order) => order.items).forEach((item) => {
+    let displayName = item.item_name;
+    if (item.selected_variant) {
+      const variantSuffix = ` (${item.selected_variant.name})`;
+      if (!displayName.endsWith(variantSuffix)) displayName += variantSuffix;
+    }
+    if (item.selected_addons && item.selected_addons.length > 0) {
+      displayName += ` (+${item.selected_addons.map((a) => a.name).join(", ")})`;
+    }
+    const key = `${displayName}_${item.unit_price}`;
+    const existing = itemMap.get(key);
+    if (existing) {
+      existing.quantity += item.quantity;
+      existing.line_total += item.line_total;
+    } else {
+      itemMap.set(key, { item_name: displayName, unit_price: item.unit_price, quantity: item.quantity, line_total: item.line_total });
+    }
+  });
+  const subtotal = [...itemMap.values()].reduce((sum, item) => sum + item.line_total, 0);
+  const settings = await getSettings();
+  const couponDiscount = orders.reduce((sum, order) => sum + (Number(order.discount) || 0), 0);
+  const manualDiscount = Math.max(0, Number(discount) || 0);
+  const totalDiscount = couponDiscount + manualDiscount;
+
+  // BUG-028 Fix: Tax is calculated on taxable amount after discount
+  const taxableAmount = Math.max(0, subtotal - totalDiscount);
+  const taxRate = (settings.tax_percentage || 5) / 100;
+  const tax = Math.round(taxableAmount * taxRate * 100) / 100;
+
+  // BUG-035 Fix: Service charge applied if configured
+  const serviceChargeRate = Math.max(0, Number(settings.service_charge_percentage || 0)) / 100;
+  const serviceCharge = Math.round(taxableAmount * serviceChargeRate * 100) / 100;
+
+  const grand_total = Math.max(0, Math.round((taxableAmount + tax + serviceCharge) * 100) / 100);
+
+  const existing = await db.collection<Invoice>("invoices").findOne({ session_id: sessionId }, { projection: { _id: 0 } });
+  // BUG-029 Fix: Collision-free invoice number format
+  const invoiceNumber = existing?.invoice_number ?? `INV-${new Date().getFullYear()}-${Date.now().toString(36).toUpperCase()}-${randomUUID().slice(0, 4).toUpperCase()}`;
+
+  // BUG-012 Fix: Preserve initial generated_at and track revision count
+  const invoice: Invoice = {
+    id: existing?.id ?? randomUUID(),
+    invoice_number: invoiceNumber,
+    session_id: sessionId,
+    table_id: table.id,
+    table_number: table.table_number,
+    subtotal,
+    tax,
+    service_charge: serviceCharge,
+    discount: totalDiscount,
+    grand_total,
+    generated_at: existing?.generated_at ?? new Date().toISOString(),
+    pdf_url: pdfUrl || existing?.pdf_url,
+    items: [...itemMap.values()],
+    revisions_count: (existing?.revisions_count ?? 0) + (existing ? 1 : 0),
+  };
+  await db.collection<Invoice>("invoices").replaceOne({ session_id: sessionId }, invoice, { upsert: true });
+  await db.collection("sessions").updateOne({ id: sessionId }, { $set: { status: "bill_generated" } });
+  await db.collection("tables").updateOne({ id: table.id }, { $set: { status: "bill_generated" } });
+  return { invoice, session: { ...session, status: "bill_generated" as SessionStatus }, table: { ...table, status: "bill_generated" as const } };
+}
+
+export async function settlePayment(sessionId: string, method: PaymentMethod, discount = 0, pdfUrl?: string) {
+  const db = await database();
+  const existingSession = await db.collection<TableSession>("sessions").findOne({ id: sessionId }, { projection: { _id: 0 } });
+  if (!existingSession) throw new Error("Session not found");
+  if (existingSession.status === "paid" || existingSession.status === "closed") {
+    const existingInvoice = await db.collection<Invoice>("invoices").findOne({ session_id: sessionId }, { projection: { _id: 0 } });
+    const existingPayment = existingInvoice ? await db.collection<Payment>("payments").findOne({ invoice_id: existingInvoice.id }, { projection: { _id: 0 } }) : null;
+    const existingTable = await getTableById(existingSession.table_id);
+    if (existingInvoice && existingPayment && existingTable) return { invoice: existingInvoice, payment: existingPayment, session: { ...existingSession, status: "paid" as SessionStatus }, table: { ...existingTable, status: "available" as const } };
+  }
+  const result = await generateBill(sessionId, discount, pdfUrl);
+  const payment: Payment = { id: randomUUID(), invoice_id: result.invoice.id, method, amount: result.invoice.grand_total, paid_at: new Date().toISOString() };
+  try {
+    await db.collection<Payment>("payments").insertOne(payment);
+  } catch (error) {
+    if ((error as { code?: number }).code !== 11000) throw error;
+    const alreadyPaid = await db.collection<Payment>("payments").findOne({ invoice_id: result.invoice.id }, { projection: { _id: 0 } });
+    if (!alreadyPaid) throw error;
+    return { invoice: result.invoice, payment: alreadyPaid, session: { ...result.session, status: "paid" as SessionStatus, closed_at: new Date().toISOString() }, table: { ...result.table, status: "available" as const } };
+  }
+  await db.collection("sessions").updateOne({ id: sessionId }, { $set: { status: "paid", closed_at: new Date().toISOString() } });
+  await db.collection("tables").updateOne({ id: result.table.id }, { $set: { status: "available" } });
+  // BUG-013 Fix: Only mark accepted/billable kitchen orders as completed (never unapproved placed orders)
+  await db.collection("orders").updateMany({ session_id: sessionId, status: { $in: billableStatuses } }, { $set: { status: "completed", updated_at: new Date().toISOString() } });
+  await recordCustomerVisit(sessionId, payment.id, payment.amount);
+  return { invoice: result.invoice, payment, session: { ...result.session, status: "paid" as SessionStatus, closed_at: new Date().toISOString() }, table: { ...result.table, status: "available" as const } };
+}
+
+async function recordCustomerVisit(sessionId: string, paymentId: string, amount: number) {
+  const db = await database();
+  const session = await db.collection<TableSession>("sessions").findOne({ id: sessionId }, { projection: { _id: 0 } });
+  if (!session?.customer_phone) return null;
+  const phone = normalizeCustomerPhone(session.customer_phone);
+
+  // BUG-015 Fix: Prevent double-incrementing visit count on retry
+  const existingVisit = await db.collection<CustomerVisit>("customer_visits").findOne({ session_id: sessionId });
+  if (existingVisit) {
+    const existingCustomer = await db.collection<CustomerProfile>("customers").findOne({ phone }, { projection: { _id: 0 } });
+    if (existingCustomer) return existingCustomer;
+  }
+
+  const customerProfile = await db.collection<CustomerProfile>("customers").findOneAndUpdate(
+    { phone },
+    { $setOnInsert: { id: randomUUID(), phone, total_visits: 0, total_spent: 0, created_at: new Date().toISOString(), updated_at: new Date().toISOString() } },
+    { upsert: true, returnDocument: "after", projection: { _id: 0 } },
+  );
+  if (!customerProfile) return null;
+  const visitNumber = customerProfile.total_visits + 1;
+  const visit: CustomerVisit = { id: randomUUID(), customer_id: customerProfile.id, phone, session_id: sessionId, payment_id: paymentId, amount, visit_number: visitNumber, visited_at: new Date().toISOString() };
+  try {
+    await db.collection<CustomerVisit>("customer_visits").insertOne(visit);
+  } catch (error) {
+    if ((error as { code?: number }).code === 11000) return customerProfile;
+    throw error;
+  }
+  await db.collection<CustomerProfile>("customers").updateOne({ id: customerProfile.id }, { $inc: { total_visits: 1, total_spent: amount }, $set: { last_visit_at: visit.visited_at, updated_at: visit.visited_at } });
+  if ([3, 5, 10].includes(visit.visit_number)) {
+    // BUG-031 Fix: 8-char crypto random string to avoid duplicate code collision
+    const code = `VISIT${visit.visit_number}-${randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase()}`;
+    await db.collection<Coupon>("coupons").insertOne({ id: randomUUID(), code, title: `${visit.visit_number} visit reward`, discount_type: visit.visit_number >= 10 ? "fixed" : "percentage", discount_value: visit.visit_number >= 10 ? 500 : visit.visit_number === 5 ? 15 : 10, minimum_order_value: 0, used_count: 0, status: "active", customer_id: customerProfile.id, customer_phone: phone, expires_at: new Date(Date.now() + 30 * 86400000).toISOString(), created_at: new Date().toISOString(), updated_at: new Date().toISOString() });
+  }
+  return customerProfile;
+}
+
+export async function getCustomers(search?: string) {
+  const db = await database();
+  // BUG-001 Fix: Escape regex special characters to prevent regex injection and ReDoS
+  const trimmed = search?.trim() || "";
+  const phoneSearch = trimmed.replace(/\D/g, "");
+  const nameSearch = escapeRegex(trimmed);
+  const query = trimmed ? {
+    $or: [
+      ...(phoneSearch ? [{ phone: { $regex: phoneSearch, $options: "i" } }] : []),
+      { name: { $regex: nameSearch, $options: "i" } }
+    ]
+  } : {};
+  return db.collection<CustomerProfile>("customers").find(query).sort({ last_visit_at: -1, created_at: -1 }).limit(500).project({ _id: 0 }).toArray();
+}
+
+export async function updateCustomer(id: string, name: string) {
+  const db = await database();
+  await db.collection<CustomerProfile>("customers").updateOne({ id }, { $set: { name: name.trim().slice(0, 80), updated_at: new Date().toISOString() } });
+  return db.collection<CustomerProfile>("customers").findOne({ id }, { projection: { _id: 0 } });
+}
+
+export async function getCoupons(status?: string) {
+  const db = await database();
+  const validStatus = status && ["active", "used", "expired", "disabled"].includes(status) ? status as Coupon["status"] : undefined;
+  return db.collection<Coupon>("coupons").find(validStatus ? { status: validStatus } : {}).sort({ created_at: -1 }).limit(500).project({ _id: 0 }).toArray();
+}
+
+export async function createCoupon(input: Pick<Coupon, "title" | "discount_type" | "discount_value" | "minimum_order_value" | "max_uses" | "expires_at" | "customer_phone"> & { code?: string; max_discount_amount?: number }) {
+  const db = await database();
+  const now = new Date().toISOString();
+  const phone = input.customer_phone ? normalizeCustomerPhone(input.customer_phone) : undefined;
+  const customCode = input.code?.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+  const code = customCode && customCode.length >= 2 ? customCode : `SAVE-${randomUUID().slice(0, 6).toUpperCase()}`;
+
+  const coupon: Coupon = {
+    id: randomUUID(),
+    code,
+    title: input.title.trim().slice(0, 100),
+    discount_type: input.discount_type,
+    discount_value: Math.max(0, Number(input.discount_value) || 0),
+    minimum_order_value: Math.max(0, Number(input.minimum_order_value) || 0),
+    max_discount_amount: input.max_discount_amount ? Math.max(1, Number(input.max_discount_amount)) : undefined,
+    max_uses: input.max_uses ? Math.max(1, Number(input.max_uses)) : undefined,
+    used_count: 0,
+    status: "active",
+    customer_phone: phone,
+    expires_at: input.expires_at || undefined,
+    created_at: now,
+    updated_at: now,
+  };
+  if (phone) coupon.customer_id = (await db.collection<CustomerProfile>("customers").findOne({ phone }, { projection: { id: 1 } }))?.id;
+  await db.collection<Coupon>("coupons").insertOne(coupon);
+  return coupon;
+}
+
+export async function updateCouponStatus(id: string, status: "active" | "disabled") {
+  const db = await database();
+  await db.collection<Coupon>("coupons").updateOne({ id }, { $set: { status, updated_at: new Date().toISOString() } });
+  return db.collection<Coupon>("coupons").findOne({ id }, { projection: { _id: 0 } });
+}
+
+export async function deleteCoupon(id: string) {
+  const db = await database();
+  await db.collection<Coupon>("coupons").deleteOne({ id });
+  return { success: true };
+}
+
+export async function attachInvoiceUrl(invoiceId: string, pdfUrl: string) {
+  const db = await database();
+  await db.collection<Invoice>("invoices").updateOne({ id: invoiceId }, { $set: { pdf_url: pdfUrl } });
+  return db.collection<Invoice>("invoices").findOne({ id: invoiceId }, { projection: { _id: 0 } });
+}
+
+export async function getReports(range: "today" | "week" | "all" = "today"): Promise<ReportsSummary> {
+  const db = await database();
+
+  let startDate: Date | null = null;
+  if (range === "today") {
+    startDate = new Date();
+    startDate.setHours(0, 0, 0, 0);
+  } else if (range === "week") {
+    startDate = new Date();
+    startDate.setDate(startDate.getDate() - 7);
+    startDate.setHours(0, 0, 0, 0);
+  }
+
+  // BUG-044 Fix: Push startDate filter into MongoDB queries rather than loading 30,000 documents into Node.js memory
+  const orderQuery = startDate ? { created_at: { $gte: startDate.toISOString() } } : {};
+  const paymentQuery = startDate ? { paid_at: { $gte: startDate.toISOString() } } : {};
+  const invoiceQuery = startDate ? { generated_at: { $gte: startDate.toISOString() } } : {};
+
+  const [filteredOrders, filteredPayments, tables, filteredInvoices, categories, items] = await Promise.all([
+    db.collection<OrderDoc>("orders").find(orderQuery).sort({ created_at: -1 }).limit(5000).toArray(),
+    db.collection<Payment>("payments").find(paymentQuery).sort({ paid_at: -1 }).limit(5000).toArray(),
+    db.collection<RestaurantTable>("tables").find({}).toArray(),
+    db.collection<Invoice>("invoices").find(invoiceQuery).sort({ generated_at: -1 }).limit(5000).toArray(),
+    db.collection<MenuCategory>("categories").find({}).toArray(),
+    db.collection<MenuItem>("items").find({}).toArray(),
+  ]);
+
+  // 1. Top Selling Dishes & Total Items Sold
+  const itemMap = new Map<string, { name: string; quantity: number; revenue: number }>();
+  let totalItemsSold = 0;
+  filteredOrders
+    .filter((order) => order.status !== "rejected")
+    .forEach((order) => {
+      (order.items || []).forEach((item) => {
+        if (!item?.item_name) return;
+        const qty = Number(item.quantity) || 1;
+        const rev = Number(item.line_total) || (Number(item.unit_price) * qty) || 0;
+        totalItemsSold += qty;
+        const current = itemMap.get(item.item_name) ?? { name: item.item_name, quantity: 0, revenue: 0 };
+        current.quantity += qty;
+        current.revenue += rev;
+        itemMap.set(item.item_name, current);
+      });
+    });
+
+  // 2. Payment Method Totals
+  const cashAmount = filteredPayments.filter((p) => p.method === "cash").reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+  const upiAmount = filteredPayments.filter((p) => p.method === "upi").reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+  const cardAmount = filteredPayments.filter((p) => p.method === "card").reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+
+  // 3. Table Performance Breakdown
+  const tableMap = new Map<string, { table_number: string; orders_count: number; revenue: number }>();
+  filteredOrders
+    .filter((order) => order.status !== "rejected")
+    .forEach((order) => {
+      const tNum = order.table_number || "Takeaway / Direct";
+      const current = tableMap.get(tNum) ?? { table_number: tNum, orders_count: 0, revenue: 0 };
+      current.orders_count += 1;
+      current.revenue += Number(order.subtotal) || 0;
+      tableMap.set(tNum, current);
+    });
+
+  // 4. Hourly Sales & Rush Trend (10 AM to 11 PM)
+  const hourlyMap = new Map<number, { orders_count: number; revenue: number }>();
+  for (let h = 10; h <= 23; h++) {
+    hourlyMap.set(h, { orders_count: 0, revenue: 0 });
+  }
+  filteredOrders
+    .filter((order) => order.status !== "rejected")
+    .forEach((order) => {
+      const h = new Date(order.created_at).getHours();
+      const current = hourlyMap.get(h) ?? { orders_count: 0, revenue: 0 };
+      current.orders_count += 1;
+      current.revenue += Number(order.subtotal) || 0;
+      hourlyMap.set(h, current);
+    });
+
+  const hourly_sales = [...hourlyMap.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([hour, data]) => {
+      const meridiem = hour >= 12 ? "PM" : "AM";
+      const h12 = hour % 12 === 0 ? 12 : hour % 12;
+      return {
+        hour,
+        label: `${h12} ${meridiem}`,
+        orders_count: data.orders_count,
+        revenue: data.revenue,
+      };
+    });
+
+  // 5. Category-wise Culinary Revenue Share
+  const itemCategoryMap = new Map<string, string>();
+  items.forEach((it) => {
+    const cat = categories.find((c) => c.id === it.category_id);
+    itemCategoryMap.set(it.name.toLowerCase(), cat?.name || "Specialties");
+  });
+
+  const categoryMap = new Map<string, { items_count: number; revenue: number }>();
+  let totalCatRevenue = 0;
+  filteredOrders
+    .filter((order) => order.status !== "rejected")
+    .forEach((order) => {
+      (order.items || []).forEach((it) => {
+        const catName = itemCategoryMap.get(it.item_name.toLowerCase()) || "Specialties";
+        const current = categoryMap.get(catName) ?? { items_count: 0, revenue: 0 };
+        const qty = Number(it.quantity) || 1;
+        const rev = Number(it.line_total) || (Number(it.unit_price) * qty) || 0;
+        current.items_count += qty;
+        current.revenue += rev;
+        totalCatRevenue += rev;
+        categoryMap.set(catName, current);
+      });
+    });
+
+  const category_sales = [...categoryMap.entries()]
+    .map(([category_name, data]) => ({
+      category_name,
+      items_count: data.items_count,
+      revenue: data.revenue,
+      percentage: totalCatRevenue > 0 ? Math.round((data.revenue / totalCatRevenue) * 100) : 0,
+    }))
+    .sort((a, b) => b.revenue - a.revenue);
+
+  // 6. Dietary Demand (Vegetarian vs Non-Vegetarian)
+  const itemVegMap = new Map<string, boolean>();
+  items.forEach((it) => itemVegMap.set(it.name.toLowerCase(), Boolean(it.is_vegetarian)));
+
+  let vegQty = 0;
+  let nonVegQty = 0;
+  let vegRev = 0;
+  let nonVegRev = 0;
+
+  filteredOrders
+    .filter((order) => order.status !== "rejected")
+    .forEach((order) => {
+      (order.items || []).forEach((it) => {
+        const isVeg = itemVegMap.get(it.item_name.toLowerCase()) ?? true;
+        const qty = Number(it.quantity) || 1;
+        const rev = Number(it.line_total) || (Number(it.unit_price) * qty) || 0;
+        if (isVeg) {
+          vegQty += qty;
+          vegRev += rev;
+        } else {
+          nonVegQty += qty;
+          nonVegRev += rev;
+        }
+      });
+    });
+
+  const totalDietQty = vegQty + nonVegQty;
+  const diet_breakdown = {
+    veg_quantity: vegQty,
+    non_veg_quantity: nonVegQty,
+    veg_revenue: vegRev,
+    non_veg_revenue: nonVegRev,
+    veg_percentage: totalDietQty > 0 ? Math.round((vegQty / totalDietQty) * 100) : 50,
+  };
+
+  // 7. Taxes & Discounts
+  const totalTax = filteredInvoices.reduce((sum, inv) => sum + (Number(inv.tax) || 0), 0);
+  const totalDiscount = filteredInvoices.reduce((sum, inv) => sum + (Number(inv.discount) || 0), 0);
+  const grossSubtotal = filteredInvoices.reduce((sum, inv) => sum + (Number(inv.subtotal) || 0), 0);
+
+  const activeTablesCount = tables.filter((t) => t.status !== "available").length;
+
+  return {
+    range,
+    today_sales: filteredPayments.reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0),
+    today_orders: filteredOrders.length,
+    average_order_value: filteredOrders.length
+      ? filteredOrders.reduce((sum, order) => sum + (Number(order.subtotal) || 0), 0) / filteredOrders.length
+      : 0,
+    cancelled_orders: filteredOrders.filter((order) => order.status === "rejected").length,
+    total_items_sold: totalItemsSold,
+    active_tables_count: activeTablesCount,
+    total_tables_count: tables.length,
+    payment_methods: {
+      cash: cashAmount,
+      upi: upiAmount,
+      card: cardAmount,
+    },
+    top_items: [...itemMap.values()].sort((a, b) => b.revenue - a.revenue).slice(0, 10),
+    table_sales: [...tableMap.values()].sort((a, b) => b.revenue - a.revenue),
+    recent_cancelled: filteredOrders.filter((order) => order.status === "rejected") as Order[],
+    hourly_sales,
+    category_sales,
+    diet_breakdown,
+    tax_and_discounts: {
+      total_tax_collected: totalTax,
+      total_discount_given: totalDiscount,
+      gross_subtotal: grossSubtotal,
+    },
+  };
+}
+
+export async function resetDemoDatabase() {
+  const db = await database();
+  await clearAllMockData(db);
+  return { tables: [] };
+}
+
+// ---------------------------------------------------------------------------
+// SERVICE REQUESTS (Calling Waiter / Water / Cutlery / Bill)
+// ---------------------------------------------------------------------------
+export async function createServiceRequest(
+  tableTokenOrId: string,
+  type: ServiceRequestType,
+  notes?: string
+): Promise<ServiceRequest> {
+  const db = await database();
+  let table = await db.collection<RestaurantTable>("tables").findOne({ qr_token: tableTokenOrId }, { projection: { _id: 0 } });
+  if (!table) {
+    table = await db.collection<RestaurantTable>("tables").findOne({ id: tableTokenOrId }, { projection: { _id: 0 } });
+  }
+  if (!table) throw new Error("Table not found for service request.");
+
+  const request: ServiceRequest = {
+    id: randomUUID(),
+    table_id: table.id,
+    table_number: table.table_number,
+    type,
+    status: "pending",
+    notes: notes?.trim() || undefined,
+    created_at: new Date().toISOString(),
+    acknowledged_at: null,
+    resolved_at: null,
+  };
+
+  await db.collection("service_requests").insertOne(request);
+  return request;
+}
+
+export async function getServiceRequests(filter?: { status?: ServiceRequestStatus | "active"; table_id?: string }): Promise<ServiceRequest[]> {
+  const db = await database();
+  const query: Record<string, unknown> = {};
+  if (filter?.table_id) query.table_id = filter.table_id;
+  if (filter?.status === "active") {
+    query.status = { $in: ["pending", "acknowledged"] };
+  } else if (filter?.status) {
+    query.status = filter.status;
+  }
+  return db
+    .collection<ServiceRequest>("service_requests")
+    .find(query, { projection: { _id: 0 } })
+    .sort({ created_at: -1 })
+    .limit(100)
+    .toArray();
+}
+
+export async function updateServiceRequestStatus(id: string, status: ServiceRequestStatus): Promise<ServiceRequest> {
+  const db = await database();
+  const now = new Date().toISOString();
+  const updates: Partial<ServiceRequest> = { status };
+  if (status === "acknowledged") updates.acknowledged_at = now;
+  if (status === "resolved" || status === "cancelled") updates.resolved_at = now;
+  await db.collection("service_requests").updateOne({ id }, { $set: updates });
+  const updated = await db.collection<ServiceRequest>("service_requests").findOne({ id }, { projection: { _id: 0 } });
+  if (!updated) throw new Error("Service request not found.");
+  return updated;
+}
+
+// ---------------------------------------------------------------------------
+// CUSTOMER DINING REVIEWS & RATINGS
+// ---------------------------------------------------------------------------
+export async function createCustomerReview(data: {
+  table_token_or_id: string;
+  customer_name?: string;
+  customer_phone?: string;
+  rating: number;
+  tags?: string[];
+  comment?: string;
+}): Promise<CustomerReview> {
+  const db = await database();
+  let table = await db.collection<RestaurantTable>("tables").findOne({ qr_token: data.table_token_or_id }, { projection: { _id: 0 } });
+  if (!table) {
+    table = await db.collection<RestaurantTable>("tables").findOne({ id: data.table_token_or_id }, { projection: { _id: 0 } });
+  }
+  if (!table) throw new Error("Table not found for review.");
+
+  const activeSession = await db.collection<TableSession>("sessions").findOne(
+    { table_id: table.id, status: { $in: activeSessionStatuses } },
+    { projection: { _id: 0 } }
+  );
+
+  const review: CustomerReview = {
+    id: randomUUID(),
+    table_id: table.id,
+    table_number: table.table_number,
+    session_id: activeSession?.id,
+    customer_name: data.customer_name?.trim() || undefined,
+    customer_phone: data.customer_phone?.trim() || undefined,
+    rating: Math.max(1, Math.min(5, Math.round(Number(data.rating) || 5))),
+    tags: Array.isArray(data.tags) ? data.tags.filter(Boolean) : [],
+    comment: data.comment?.trim() || "",
+    created_at: new Date().toISOString(),
+  };
+
+  await db.collection("reviews").insertOne(review);
+  return review;
+}
+
+export async function getCustomerReviews(limit = 100): Promise<CustomerReview[]> {
+  const db = await database();
+  return db
+    .collection<CustomerReview>("reviews")
+    .find({}, { projection: { _id: 0 } })
+    .sort({ created_at: -1 })
+    .limit(limit)
+    .toArray();
+}
+
+export async function getReviewStats(): Promise<ReviewStats> {
+  const db = await database();
+  const reviews = await db.collection<CustomerReview>("reviews").find({}).project({ _id: 0 }).toArray();
+  const total_reviews = reviews.length;
+  if (total_reviews === 0) {
+    return {
+      average_rating: 5.0,
+      total_reviews: 0,
+      distribution: { stars_5: 0, stars_4: 0, stars_3: 0, stars_2: 0, stars_1: 0 },
+    };
+  }
+  const sum = reviews.reduce((acc, r) => acc + (Number(r.rating) || 5), 0);
+  const average_rating = Math.round((sum / total_reviews) * 10) / 10;
+  const distribution = {
+    stars_5: reviews.filter((r) => r.rating === 5).length,
+    stars_4: reviews.filter((r) => r.rating === 4).length,
+    stars_3: reviews.filter((r) => r.rating === 3).length,
+    stars_2: reviews.filter((r) => r.rating === 2).length,
+    stars_1: reviews.filter((r) => r.rating === 1).length,
+  };
+  return { average_rating, total_reviews, distribution };
+}

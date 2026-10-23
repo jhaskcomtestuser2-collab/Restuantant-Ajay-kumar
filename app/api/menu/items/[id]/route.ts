@@ -1,0 +1,5 @@
+import { NextResponse } from "next/server";
+import { authErrorStatus, requireStaff } from "@/lib/auth";
+import { deleteMenuItem, updateMenuItem } from "@/lib/mongo-store";
+export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) { try { await requireStaff(request, ["manager", "kitchen"]); const { id } = await context.params; return NextResponse.json({ item: await updateMenuItem(id, await request.json()) }); } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Failed to update menu item" }, { status: authErrorStatus(error, 400) }); } }
+export async function DELETE(request: Request, context: { params: Promise<{ id: string }> }) { try { await requireStaff(request, ["manager"]); await deleteMenuItem((await context.params).id); return NextResponse.json({ success: true }); } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Failed to delete menu item" }, { status: authErrorStatus(error, 400) }); } }
