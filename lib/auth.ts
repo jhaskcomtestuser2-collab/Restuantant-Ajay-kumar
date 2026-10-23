@@ -125,4 +125,53 @@ export async function hasAnyStaffAccount(): Promise<boolean> {
   return count > 0;
 }
 
+export async function resetStaffPasswordWithMasterPin(email: string, pin: string, newPassword: string) {
+  const masterPin = (process.env.MASTER_OWNER_PIN || "2402").trim();
+  const cleanEmail = email.trim().toLowerCase();
+
+  if (!cleanEmail || !cleanEmail.includes("@")) {
+    throw new AuthError("Enter a valid email address.", 400);
+  }
+  if (!pin || pin.trim() !== masterPin) {
+    throw new AuthError("Invalid Master Owner PIN / Security Key.", 403);
+  }
+  if (!newPassword || newPassword.length < 8) {
+    throw new AuthError("New password must be at least 8 characters.", 400);
+  }
+
+  const db = await getMongoDb();
+  const existingUser = await db.collection("users").findOne<{ id: string; email: string }>({ email: cleanEmail });
+  const newHash = await hashPassword(newPassword);
+  const now = new Date().toISOString();
+
+  if (existingUser) {
+    await db.collection("users").updateOne(
+      { email: cleanEmail },
+      { $set: { password_hash: newHash, updated_at: now } }
+    );
+    return {
+      action: "updated",
+      message: `Password updated successfully for ${cleanEmail}. You can now sign in.`,
+    };
+  } else {
+    // Bootstrap / authorize new staff account with Master Owner PIN
+    const settings = await db.collection("settings").findOne({}, { projection: { id: 1 } });
+    const newUser = {
+      id: randomUUID(),
+      email: cleanEmail,
+      password_hash: newHash,
+      full_name: cleanEmail.split("@")[0] || "Restaurant Manager",
+      role: "manager" as StaffRole,
+      restaurant_id: String(settings?.id ?? "restaurant-default"),
+      created_at: now,
+      updated_at: now,
+    };
+    await db.collection("users").insertOne(newUser);
+    return {
+      action: "created",
+      message: `Staff account authorized and created for ${cleanEmail}. You can now sign in.`,
+    };
+  }
+}
+
 export { SESSION_COOKIE };

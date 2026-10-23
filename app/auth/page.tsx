@@ -17,11 +17,14 @@ const typingPhrases = [
 
 export default function AuthPage() {
   const router = useRouter();
-  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [mode, setMode] = useState<"login" | "signup" | "forgot">("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [masterPin, setMasterPin] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showMasterPin, setShowMasterPin] = useState(false);
   const [agreedToPolicy, setAgreedToPolicy] = useState(false);
   const [showPolicyModal, setShowPolicyModal] = useState(false);
   const [error, setError] = useState("");
@@ -70,7 +73,7 @@ export default function AuthPage() {
     return () => window.clearTimeout(timer);
   }, [displayText, isDeleting, phraseIndex]);
 
-  function selectMode(nextMode: "login" | "signup") {
+  function selectMode(nextMode: "login" | "signup" | "forgot") {
     setMode(nextMode);
     setError("");
     setNotice("");
@@ -80,6 +83,41 @@ export default function AuthPage() {
     event.preventDefault();
     setError("");
     setNotice("");
+
+    if (mode === "forgot") {
+      if (!email.includes("@")) return setError("Enter a valid email address.");
+      if (!masterPin.trim()) return setError("Enter the Master Owner PIN / Security Key.");
+      if (password.length < 8) return setError("Use a password with at least 8 characters.");
+      if (password !== confirmPassword) return setError("Passwords do not match.");
+
+      setBusy(true);
+      try {
+        const response = await fetch("/api/auth/reset-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email,
+            master_pin: masterPin.trim(),
+            new_password: password,
+          }),
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          setError(data.error || "Password reset failed.");
+          return;
+        }
+        setNotice(data.message || "Password updated successfully. You can now sign in.");
+        setMode("login");
+        setPassword("");
+        setConfirmPassword("");
+        setMasterPin("");
+      } catch (authError) {
+        setError(authError instanceof Error ? authError.message : "Password reset failed.");
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
 
     if (mode === "signup" && name.trim().length < 2) return setError("Enter your full name.");
     if (!email.includes("@")) return setError("Enter a valid email address.");
@@ -247,12 +285,22 @@ export default function AuthPage() {
 
             {/* Header copy */}
             <div key={mode} className="auth-copy-enter mt-8">
-              <p className="eyebrow">{mode === "login" ? "Welcome back" : "Get started"}</p>
+              <p className="eyebrow">
+                {mode === "login" ? "Welcome back" : mode === "signup" ? "Get started" : "Owner PIN Recovery"}
+              </p>
               <h2 className="home-display mt-2.5 text-3xl leading-[1.05] tracking-[-0.04em] text-[#242424] sm:text-4xl">
-                {mode === "login" ? "Sign in to your workspace." : "Create a staff account."}
+                {mode === "login"
+                  ? "Sign in to your workspace."
+                  : mode === "signup"
+                  ? "Create a staff account."
+                  : "Reset workspace password."}
               </h2>
               <p className="mt-3 text-sm leading-6 text-[#707070]">
-                {mode === "login" ? "Use your restaurant workspace credentials to continue." : "Set up secure access for your restaurant team."}
+                {mode === "login"
+                  ? "Use your restaurant workspace credentials to continue."
+                  : mode === "signup"
+                  ? "Set up secure access for your restaurant team."
+                  : "Enter your staff email and Master Owner PIN to reset or authorize your password without email."}
               </p>
             </div>
 
@@ -296,8 +344,62 @@ export default function AuthPage() {
                 </div>
               </label>
 
+              {mode === "forgot" && (
+                <label className="auth-field-enter block text-sm font-extrabold text-[#242424]">
+                  Master Owner PIN / Security Key
+                  <div className="relative mt-2">
+                    <input
+                      type={showMasterPin ? "text" : "password"}
+                      value={masterPin}
+                      onChange={(e) => setMasterPin(e.target.value)}
+                      className="workspace-input w-full pl-11 pr-11 py-3.5 font-normal text-sm font-mono tracking-wider"
+                      placeholder="Enter Master Owner PIN"
+                      required
+                    />
+                    <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#ff7a00]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                    </svg>
+                    <button
+                      type="button"
+                      onClick={() => setShowMasterPin(!showMasterPin)}
+                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700"
+                      aria-label={showMasterPin ? "Hide PIN" : "Show PIN"}
+                    >
+                      {showMasterPin ? (
+                        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                          <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                          <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                          <line x1="2" x2="22" y1="2" y2="22" />
+                        </svg>
+                      ) : (
+                        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                          <circle cx="12" cy="12" r="3" />
+                        </svg>
+                      )}
+                    </button>
+                  </div>
+                  <span className="mt-1.5 block text-xs font-normal text-[#858585]">
+                    Secret PIN configured by restaurant management in .env.local (default: 2402).
+                  </span>
+                </label>
+              )}
+
               <label className="block text-sm font-extrabold text-[#242424]">
-                Password
+                <div className="flex items-center justify-between">
+                  <span>{mode === "forgot" ? "New Password" : "Password"}</span>
+                  {mode === "login" && (
+                    <button
+                      type="button"
+                      onClick={() => selectMode("forgot")}
+                      className="text-xs font-bold text-[#ff7a00] hover:text-[#d86400] transition hover:underline"
+                    >
+                      Forgot password?
+                    </button>
+                  )}
+                </div>
                 <div className="relative mt-2">
                   <input
                     type={showPassword ? "text" : "password"}
@@ -337,30 +439,52 @@ export default function AuthPage() {
                 <span className="mt-1.5 block text-xs font-normal text-[#858585]">Use at least 8 characters.</span>
               </label>
 
-              {/* One-Tick Privacy & Policy Checkbox */}
-              <div className="flex items-start gap-3 pt-1">
-                <div className="flex h-5 items-center">
-                  <input
-                    id="policy-consent"
-                    type="checkbox"
-                    checked={agreedToPolicy}
-                    onChange={(e) => setAgreedToPolicy(e.target.checked)}
-                    className="h-4 w-4 rounded border-gray-300 text-[#ff7a00] focus:ring-[#ff7a00] cursor-pointer"
-                    required={mode === "signup"}
-                  />
-                </div>
-                <label htmlFor="policy-consent" className="text-xs leading-5 text-[#555] select-none cursor-pointer">
-                  I agree to the{" "}
-                  <button
-                    type="button"
-                    onClick={() => setShowPolicyModal(true)}
-                    className="font-bold text-[#ff7a00] underline underline-offset-2 hover:text-[#d86400]"
-                  >
-                    Privacy Policy & Terms of Service
-                  </button>
-                  {mode === "signup" && <span className="text-[#ff7a00] ml-0.5">*</span>}
+              {mode === "forgot" && (
+                <label className="auth-field-enter block text-sm font-extrabold text-[#242424]">
+                  Confirm New Password
+                  <div className="relative mt-2">
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      value={confirmPassword}
+                      onChange={(event) => setConfirmPassword(event.target.value)}
+                      className="workspace-input w-full pl-11 pr-4 py-3.5 font-normal text-sm"
+                      placeholder="Re-enter new password"
+                      minLength={8}
+                      required
+                    />
+                    <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-stone-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M20 6 9 17l-5-5" />
+                    </svg>
+                  </div>
                 </label>
-              </div>
+              )}
+
+              {/* One-Tick Privacy & Policy Checkbox for Signup */}
+              {mode === "signup" && (
+                <div className="flex items-start gap-3 pt-1">
+                  <div className="flex h-5 items-center">
+                    <input
+                      id="policy-consent"
+                      type="checkbox"
+                      checked={agreedToPolicy}
+                      onChange={(e) => setAgreedToPolicy(e.target.checked)}
+                      className="h-4 w-4 rounded border-gray-300 text-[#ff7a00] focus:ring-[#ff7a00] cursor-pointer"
+                      required
+                    />
+                  </div>
+                  <label htmlFor="policy-consent" className="text-xs leading-5 text-[#555] select-none cursor-pointer">
+                    I agree to the{" "}
+                    <button
+                      type="button"
+                      onClick={() => setShowPolicyModal(true)}
+                      className="font-bold text-[#ff7a00] underline underline-offset-2 hover:text-[#d86400]"
+                    >
+                      Privacy Policy & Terms of Service
+                    </button>
+                    <span className="text-[#ff7a00] ml-0.5">*</span>
+                  </label>
+                </div>
+              )}
 
               {error && (
                 <p className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm leading-6 text-rose-800 animate-badge-glow" role="alert">
@@ -383,11 +507,17 @@ export default function AuthPage() {
                   {busy ? (
                     <>
                       <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                      <span>Authenticating...</span>
+                      <span>{mode === "forgot" ? "Resetting password..." : "Authenticating..."}</span>
                     </>
                   ) : (
                     <>
-                      <span>{mode === "login" ? "Sign in to workspace" : "Create staff account"}</span>
+                      <span>
+                        {mode === "login"
+                          ? "Sign in to workspace"
+                          : mode === "signup"
+                          ? "Create staff account"
+                          : "Reset Password & Save"}
+                      </span>
                       <span className="transition-transform duration-300 group-hover:translate-x-1.5" aria-hidden="true">→</span>
                     </>
                   )}
@@ -395,6 +525,16 @@ export default function AuthPage() {
                 {/* Hover Sheen Sweep Effect */}
                 <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
               </button>
+
+              {mode === "forgot" && (
+                <button
+                  type="button"
+                  onClick={() => selectMode("login")}
+                  className="mt-3 text-center text-xs font-bold text-stone-600 hover:text-[#ff7a00] block w-full py-1.5 transition"
+                >
+                  ← Return to Sign in
+                </button>
+              )}
             </form>
 
             <p className="mt-6 flex items-center justify-center gap-2 text-center text-xs leading-5 text-[#858585]">
