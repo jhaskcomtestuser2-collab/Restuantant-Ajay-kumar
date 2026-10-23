@@ -29,19 +29,22 @@ export function normalizeCustomerPhone(value: unknown) {
 
 const defaultSettings: RestaurantSettings = {
   id: "restaurant-default",
-  name: "ZCafe & Restro",
-  hotel_name: "The Grand Heritage Hotel",
+  name: "Z CAFE & RESTRO",
+  hotel_name: "Z CAFE & RESTRO",
   tagline: "Fresh food. Easy ordering.",
   logo: "Z",
-  address: "42 Heritage Boulevard, Ground Floor, Food Street, Bangalore, KA 560001",
+  address: "First Floor, Z CAFE & RESTRO, Beur Jail Road, Anisabad, Patna, Bihar 800002",
+  city: "Patna",
+  state: "Bihar",
+  pincode: "800002",
   phone: "+91 98765 43210",
-  gst_number: "29AABCT3518Q1Z4",
+  gst_number: "10KZPPK2402C1ZU",
   tax_percentage: 5,
   currency: "INR",
   invoice_footer: "Thank you for dining with us! We hope to serve you again soon.",
-  opening_hours: "11:00 AM - 11:30 PM",
+  opening_hours: "11:00 AM - 11:00 PM",
   opening_time: "11:00",
-  closing_time: "23:30",
+  closing_time: "23:00",
   is_ordering_enabled: true,
   closed_message: "The kitchen is closed. QR ordering opens tomorrow at 11:00 AM.",
   upi_id: "zcafe@upi",
@@ -90,6 +93,34 @@ async function ensureStoreInitialized(db: Db): Promise<void> {
       if (!existingSettings) {
         await settings.insertOne(defaultSettings);
       } else {
+        // Automatically migrate old mock/dummy address or GSTIN to official details
+        const shouldUpdateOfficialDetails =
+          !existingSettings.address ||
+          existingSettings.address.includes("Heritage Boulevard") ||
+          existingSettings.address.includes("Bangalore") ||
+          existingSettings.gst_number === "29AABCT3518Q1Z4" ||
+          !existingSettings.gst_number ||
+          existingSettings.name === "ZCafe & Restro";
+
+        if (shouldUpdateOfficialDetails) {
+          await settings.updateOne(
+            { id: existingSettings.id },
+            {
+              $set: {
+                name: "Z CAFE & RESTRO",
+                hotel_name: "Z CAFE & RESTRO",
+                address: "First Floor, Z CAFE & RESTRO, Beur Jail Road, Anisabad, Patna, Bihar 800002",
+                city: "Patna",
+                state: "Bihar",
+                pincode: "800002",
+                gst_number: "10KZPPK2402C1ZU",
+                updated_at: new Date().toISOString(),
+              },
+            }
+          );
+          cachedSettings = null;
+        }
+
         // Ensure all critical operational fields exist on settings
         const missing: Partial<RestaurantSettings> = {};
         if (!existingSettings.opening_time) missing.opening_time = defaultSettings.opening_time;

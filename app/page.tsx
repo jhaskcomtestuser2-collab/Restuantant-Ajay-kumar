@@ -277,10 +277,10 @@ export default function HomePage() {
     };
   }, [statusCycleKey]);
 
-  const brand = settings?.name || "ZCafe & Restro";
+  const brand = settings?.name || "Z CAFE & RESTRO";
   const tagline = settings?.tagline || "Fresh food. Easy ordering.";
-  const openingHours = settings?.opening_hours || "Ask staff for today’s service hours";
-  const address = settings?.address || "Restaurant address available from staff";
+  const openingHours = settings?.opening_hours || "11:00 AM - 11:00 PM";
+  const address = settings?.address || "First Floor, Z CAFE & RESTRO, Beur Jail Road, Anisabad, Patna, Bihar 800002";
   const phone = settings?.phone || "";
   const activeTable = tables[selectedTableIndex] || null;
   const qrTargetUrl = activeTable
@@ -821,6 +821,10 @@ export default function HomePage() {
               </span>
               <dt className="mt-6 text-xs font-extrabold uppercase tracking-[.2em] text-[#d86400]">Address</dt>
               <dd className="mt-3 text-lg font-extrabold leading-7 text-[#242424]">{address}</dd>
+              <div className="mt-4 pt-3 border-t border-[#f0e8df] flex items-center gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500">GSTIN:</span>
+                <span className="font-mono text-xs font-bold text-stone-800">{settings?.gst_number || "10KZPPK2402C1ZU"}</span>
+              </div>
             </div>
             <div className="visit-detail-card interactive-card surface-card p-7 sm:p-8">
               <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#fff0df] text-[#d86400]" aria-hidden="true">
@@ -850,7 +854,10 @@ export default function HomePage() {
             <a href="#visit" className="hover:text-[#b65300]">Visit us</a>
             <Link href="/auth" className="hover:text-[#b65300]">Staff sign in</Link>
           </nav>
-          <p className="text-center text-[11px] text-[#929292]">© {brand}. All rights reserved.</p>
+          <div className="text-center sm:text-right text-[11px] text-[#929292] space-y-0.5">
+            <p>© {brand}. All rights reserved.</p>
+            <p className="font-mono text-[10px] text-stone-500">GSTIN: {settings?.gst_number || "10KZPPK2402C1ZU"}</p>
+          </div>
         </div>
       </footer>
     </main>

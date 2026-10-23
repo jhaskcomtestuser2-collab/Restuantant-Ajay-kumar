@@ -27,9 +27,9 @@ export default function CustomerTableMenu({
 }) {
   const [loading, setLoading] = useState(true);
   const [table, setTable] = useState<RestaurantTable | null>(null);
-  const [restaurantName, setRestaurantName] = useState("ZCafe & Restro");
+  const [restaurantName, setRestaurantName] = useState("Z CAFE & RESTRO");
   const [restaurantTagline, setRestaurantTagline] = useState("Fresh food. Thoughtful service.");
-  const [restaurantAddress, setRestaurantAddress] = useState("Heritage Boulevard, Bangalore");
+  const [restaurantAddress, setRestaurantAddress] = useState("Beur Jail Road, Anisabad, Patna");
   const [categories, setCategories] = useState<MenuCategory[]>([]);
   const [items, setItems] = useState<MenuItem[]>([]);
   const [activeOrders, setActiveOrders] = useState<Order[]>([]);
@@ -278,7 +278,14 @@ export default function CustomerTableMenu({
         setTable(tableData.table);
         if (tableData.settings?.name) setRestaurantName(tableData.settings.name);
         if (tableData.settings?.tagline) setRestaurantTagline(tableData.settings.tagline);
-        if (tableData.settings?.address) setRestaurantAddress(tableData.settings.address.split(",")[0] || tableData.settings.address);
+        if (tableData.settings?.address) {
+          const rawAddr = tableData.settings.address;
+          if (rawAddr.includes("Anisabad") || rawAddr.includes("Patna")) {
+            setRestaurantAddress("Beur Jail Road, Anisabad, Patna");
+          } else {
+            setRestaurantAddress(rawAddr.split(",")[0] || rawAddr);
+          }
+        }
         if (typeof tableData.settings?.is_open === "boolean") setIsOpen(tableData.settings.is_open);
         if (tableData.settings?.closed_reason) setClosedReason(tableData.settings.closed_reason);
         if (tableData.settings?.opening_hours) setOpeningHours(tableData.settings.opening_hours);

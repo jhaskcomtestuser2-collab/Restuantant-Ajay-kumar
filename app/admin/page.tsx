@@ -768,7 +768,7 @@ export default function AdminPortal() {
 
   const uploadInvoiceToCloudinary = async (inv: Invoice): Promise<string | null> => {
     try {
-      const invHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Invoice ${inv.invoice_number}</title><style>body{font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;padding:32px;max-width:440px;margin:auto;border:1px solid #e5e5e5;border-radius:16px;color:#1c1917}h2{text-align:center;margin:6px 0 2px;color:#ff7a00}p{margin:4px 0;font-size:12px;color:#57534e}.hotel{font-size:11px;text-align:center;color:#78716c;margin-bottom:12px}.divider{border-top:1px dashed #d6d3d1;margin:12px 0}.items-table{width:100%;font-size:12px;border-collapse:collapse;margin:12px 0}.items-table td{padding:4px 0}.total-section{background:#f5f5f4;padding:12px;border-radius:8px;margin-top:12px;font-size:12px}.grand-total{font-size:16px;font-weight:800;color:#ff7a00;border-top:1px solid #e7e5e4;padding-top:6px;margin-top:6px}.footer{text-align:center;font-size:11px;color:#a8a29e;margin-top:20px}</style></head><body><h2>${settings?.hotel_name || settings?.name || 'Restaurant'}</h2><div class="hotel">${settings?.address || ''}<br>GSTIN: ${settings?.gst_number || ''} | Phone: ${settings?.phone || ''}</div><div class="divider"></div><div style="font-size:12px"><p><b>Invoice:</b> ${inv.invoice_number}</p><p><b>Table / Room:</b> ${inv.table_number || ''}</p><p><b>Date:</b> ${new Date(inv.generated_at).toLocaleString()}</p></div><div class="divider"></div><table class="items-table">${(inv.items || []).map((it: any) => `<tr><td>${it.item_name} ×${it.quantity}</td><td style="text-align:right">₹${Number(it.line_total).toFixed(2)}</td></tr>`).join('')}</table><div class="total-section"><div style="display:flex;justify-content:space-between"><span>Subtotal:</span><span>₹${Number(inv.subtotal).toFixed(2)}</span></div><div style="display:flex;justify-content:space-between"><span>Tax (${settings?.tax_percentage || 5}%):</span><span>₹${Number(inv.tax).toFixed(2)}</span></div>${Number(inv.discount) > 0 ? `<div style="display:flex;justify-content:space-between;color:#b91c1c"><span>Discount:</span><span>-₹${Number(inv.discount).toFixed(2)}</span></div>` : ''}<div class="grand-total" style="display:flex;justify-content:space-between"><span>Grand Total:</span><span>₹${Number(inv.grand_total).toFixed(2)}</span></div></div><div class="footer">${settings?.invoice_footer || 'Thank you for dining with us! We hope to serve you again soon.'}</div></body></html>`;
+      const invHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Invoice ${inv.invoice_number}</title><style>body{font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;padding:32px;max-width:440px;margin:auto;border:1px solid #e5e5e5;border-radius:16px;color:#1c1917}h2{text-align:center;margin:6px 0 2px;color:#ff7a00}p{margin:4px 0;font-size:12px;color:#57534e}.hotel{font-size:11px;text-align:center;color:#78716c;margin-bottom:12px}.divider{border-top:1px dashed #d6d3d1;margin:12px 0}.items-table{width:100%;font-size:12px;border-collapse:collapse;margin:12px 0}.items-table td{padding:4px 0}.total-section{background:#f5f5f4;padding:12px;border-radius:8px;margin-top:12px;font-size:12px}.grand-total{font-size:16px;font-weight:800;color:#ff7a00;border-top:1px solid #e7e5e4;padding-top:6px;margin-top:6px}.footer{text-align:center;font-size:11px;color:#a8a29e;margin-top:20px}</style></head><body><h2>${settings?.name || settings?.hotel_name || 'Z CAFE & RESTRO'}</h2><div class="hotel">${settings?.address || 'First Floor, Z CAFE & RESTRO, Beur Jail Road, Anisabad, Patna, Bihar 800002'}<br>GSTIN: ${settings?.gst_number || '10KZPPK2402C1ZU'} | Phone: ${settings?.phone || '+91 98765 43210'}</div><div class="divider"></div><div style="font-size:12px"><p><b>Invoice:</b> ${inv.invoice_number}</p><p><b>Table / Room:</b> ${inv.table_number || ''}</p><p><b>Date:</b> ${new Date(inv.generated_at).toLocaleString()}</p></div><div class="divider"></div><table class="items-table">${(inv.items || []).map((it: any) => `<tr><td>${it.item_name} ×${it.quantity}</td><td style="text-align:right">₹${Number(it.line_total).toFixed(2)}</td></tr>`).join('')}</table><div class="total-section"><div style="display:flex;justify-content:space-between"><span>Subtotal:</span><span>₹${Number(inv.subtotal).toFixed(2)}</span></div><div style="display:flex;justify-content:space-between"><span>Tax (${settings?.tax_percentage || 5}%):</span><span>₹${Number(inv.tax).toFixed(2)}</span></div>${Number(inv.discount) > 0 ? `<div style="display:flex;justify-content:space-between;color:#b91c1c"><span>Discount:</span><span>-₹${Number(inv.discount).toFixed(2)}</span></div>` : ''}<div class="grand-total" style="display:flex;justify-content:space-between"><span>Grand Total:</span><span>₹${Number(inv.grand_total).toFixed(2)}</span></div></div><div class="footer">${settings?.invoice_footer || 'Thank you for dining with us! We hope to serve you again soon.'}</div></body></html>`;
       const blob = new Blob([invHtml], { type: "text/html" });
       const file = new File([blob], `${inv.invoice_number}.html`, { type: "text/html" });
       const fd = new FormData();
@@ -5611,13 +5611,13 @@ export default function AdminPortal() {
               {/* Restaurant Header */}
               <div className="text-center pb-3 border-b border-dashed border-stone-300">
                 <h4 className="font-display font-black text-base text-stone-900">
-                  {settings?.name || "ZCafe & Restro"}
+                  {settings?.name || "Z CAFE & RESTRO"}
                 </h4>
                 <div className="text-[11px] text-stone-500 mt-0.5">
-                  {settings?.address}
+                  {settings?.address || "First Floor, Z CAFE & RESTRO, Beur Jail Road, Anisabad, Patna, Bihar 800002"}
                 </div>
                 <div className="text-[11px] text-stone-500">
-                  Phone: {settings?.phone} • GSTIN: {settings?.gst_number}
+                  Phone: {settings?.phone || "+91 98765 43210"} • GSTIN: {settings?.gst_number || "10KZPPK2402C1ZU"}
                 </div>
               </div>
 
@@ -5690,7 +5690,7 @@ export default function AdminPortal() {
               </div>
 
               <div className="text-center text-[10px] text-stone-500 pt-2 border-t border-dashed border-stone-300">
-                {settings?.invoice_footer || "Thank you for dining at ZCafe & Restro!"}
+                {settings?.invoice_footer || "Thank you for dining at Z CAFE & RESTRO!"}
               </div>
             </div>
 

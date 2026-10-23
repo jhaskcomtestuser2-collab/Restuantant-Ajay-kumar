@@ -1,8 +1,34 @@
 import { MongoClient } from "mongodb";
+import fs from "fs";
+import path from "path";
+
+// Automatically load .env.local or .env for standalone execution outside Next.js
+for (const envFileName of [".env.local", ".env"]) {
+  const envPath = path.resolve(process.cwd(), envFileName);
+  if (fs.existsSync(envPath)) {
+    try {
+      if (typeof process.loadEnvFile === "function") {
+        process.loadEnvFile(envPath);
+      } else {
+        const content = fs.readFileSync(envPath, "utf-8");
+        for (const line of content.split(/\r?\n/)) {
+          const trimmed = line.trim();
+          if (!trimmed || trimmed.startsWith("#")) continue;
+          const eqIdx = trimmed.indexOf("=");
+          if (eqIdx !== -1) {
+            const key = trimmed.slice(0, eqIdx).trim();
+            const val = trimmed.slice(eqIdx + 1).trim();
+            if (!process.env[key]) process.env[key] = val;
+          }
+        }
+      }
+    } catch {}
+  }
+}
 
 const uri = process.env.MONGODB_URI;
 const dbName = process.env.MONGODB_DB || "restaurant_qr";
-if (!uri) throw new Error("Set MONGODB_URI before running db:setup");
+if (!uri) throw new Error("Set MONGODB_URI in .env.local or environment variables before running db:setup");
 
 const validators = {
   users: {
@@ -290,19 +316,22 @@ try {
     {
       $setOnInsert: {
         id: "restaurant-default",
-        name: "ZCafe & Restro",
-        hotel_name: "The Grand Heritage Hotel",
+        name: "Z CAFE & RESTRO",
+        hotel_name: "Z CAFE & RESTRO",
         tagline: "Fresh food. Easy ordering.",
         logo: "Z",
-        address: "42 Heritage Boulevard, Ground Floor, Food Street, Bangalore, KA 560001",
+        address: "First Floor, Z CAFE & RESTRO, Beur Jail Road, Anisabad, Patna, Bihar 800002",
+        city: "Patna",
+        state: "Bihar",
+        pincode: "800002",
         phone: "+91 98765 43210",
-        gst_number: "29AABCT3518Q1Z4",
+        gst_number: "10KZPPK2402C1ZU",
         tax_percentage: 5,
         currency: "INR",
         invoice_footer: "Thank you for dining with us! We hope to serve you again soon.",
-        opening_hours: "11:00 AM - 11:30 PM",
+        opening_hours: "11:00 AM - 11:00 PM",
         opening_time: "11:00",
-        closing_time: "23:30",
+        closing_time: "23:00",
         is_ordering_enabled: true,
         closed_message: "The kitchen is closed. QR ordering opens tomorrow at 11:00 AM.",
         updated_at: new Date().toISOString(),
