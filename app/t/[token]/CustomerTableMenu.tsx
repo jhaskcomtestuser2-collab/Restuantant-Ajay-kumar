@@ -1858,7 +1858,7 @@ export default function CustomerTableMenu({
                     <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
                     </svg>
-                    <span>Split Bill &amp; UPI QR</span>
+                    <span>Split Bill</span>
                   </button>
                 </div>
 
@@ -1959,37 +1959,16 @@ export default function CustomerTableMenu({
                       <div className="text-3xl font-black text-emerald-700 my-1">
                         ₹{perHead}
                       </div>
-                      <p className="text-[11px] text-emerald-900/80">Scan the dynamic QR below to pay your share directly</p>
+                      <p className="text-[11px] text-emerald-900/80">Equally split among {splitDiners} {splitDiners === 1 ? "person" : "diners"}</p>
                     </div>
 
-                    {/* Dynamic UPI QR Code */}
-                    <div className="flex flex-col items-center justify-center p-4 bg-white border border-stone-200 rounded-2xl shadow-xs">
-                      <QRCodeSVG
-                        value={upiUri}
-                        size={170}
-                        tableNumber={table?.table_number}
-                        restaurantName={restaurantName}
-                        showDownload={false}
-                      />
-                      <span className="text-[11px] font-mono text-stone-500 mt-2 flex items-center gap-1.5">
-                        UPI: <strong className="text-stone-800">{upiId}</strong>
-                        <button
-                          type="button"
-                          onClick={handleCopyUpi}
-                          className="text-[10px] text-[#ff7a00] font-bold underline ml-1"
-                        >
-                          {copiedUpi ? "Copied!" : "Copy"}
-                        </button>
-                      </span>
-                    </div>
-
-                    {/* Direct UPI Mobile Link */}
-                    <a
-                      href={upiUri}
-                      className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-bold text-center block shadow-lg shadow-emerald-600/20 text-sm active:scale-95 transition"
+                    <button
+                      type="button"
+                      onClick={() => setShowSplitBillModal(false)}
+                      className="w-full py-3.5 bg-stone-900 hover:bg-stone-800 text-white rounded-2xl font-bold text-center block text-sm transition"
                     >
-                      Pay ₹{perHead} with Any UPI App &rarr;
-                    </a>
+                      Done
+                    </button>
                   </>
                 );
               })()}

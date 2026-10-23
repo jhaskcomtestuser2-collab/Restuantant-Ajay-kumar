@@ -5654,40 +5654,47 @@ export default function AdminPortal() {
               </div>
 
               {/* Calculations */}
-              <div className="space-y-1.5 pt-1 text-xs text-stone-700">
-                <div className="flex justify-between">
-                  <span>Subtotal:</span>
-                  <span className="font-bold">₹{(selectedSessionForBill.running_total || 0).toFixed(0)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Tax ({settings?.tax_percentage ?? 5}%):</span>
-                  <span>
-                    ₹{(((selectedSessionForBill.running_total || 0) * (settings?.tax_percentage ?? 5)) / 100).toFixed(2)}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span>Discount:</span>
-                  <input
-                    type="number"
-                    min="0"
-                    value={billDiscount}
-                    onChange={(e) => setBillDiscount(Number(e.target.value))}
-                    className="w-20 p-1 border border-stone-300 rounded text-right bg-white font-mono"
-                    placeholder="0"
-                  />
-                </div>
-                <div className="flex justify-between text-base font-black text-stone-900 pt-2 border-t border-dashed border-stone-300">
-                  <span>Grand Total:</span>
-                  <span className="text-[#ff7a00]">
-                    ₹{Math.max(
-                      0,
-                      (selectedSessionForBill.running_total || 0) +
-                      ((selectedSessionForBill.running_total || 0) * (settings?.tax_percentage ?? 5)) / 100 -
-                      billDiscount
-                    ).toFixed(2)}
-                  </span>
-                </div>
-              </div>
+              {(() => {
+                const billOrders = sessionDetail?.orders?.filter((o) => o.status !== "rejected") || [];
+                const computedSubtotal = billOrders.length > 0
+                  ? billOrders.reduce((sum, o) => sum + (o.subtotal || 0), 0)
+                  : (sessionDetail?.session?.running_total ?? selectedSessionForBill.running_total ?? 0);
+                const taxRate = settings?.tax_percentage ?? 5;
+                const computedTax = (computedSubtotal * taxRate) / 100;
+                const computedGrandTotal = Math.max(0, computedSubtotal + computedTax - billDiscount);
+
+                return (
+                  <div className="space-y-1.5 pt-1 text-xs text-stone-700">
+                    <div className="flex justify-between">
+                      <span>Subtotal:</span>
+                      <span className="font-bold">₹{computedSubtotal.toFixed(0)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Tax ({taxRate}%):</span>
+                      <span>
+                        ₹{computedTax.toFixed(2)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <span>Discount:</span>
+                      <input
+                        type="number"
+                        min="0"
+                        value={billDiscount}
+                        onChange={(e) => setBillDiscount(Number(e.target.value))}
+                        className="w-20 p-1 border border-stone-300 rounded text-right bg-white font-mono"
+                        placeholder="0"
+                      />
+                    </div>
+                    <div className="flex justify-between text-base font-black text-stone-900 pt-2 border-t border-dashed border-stone-300">
+                      <span>Grand Total:</span>
+                      <span className="text-[#ff7a00]">
+                        ₹{computedGrandTotal.toFixed(2)}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })()}
 
               <div className="text-center text-[10px] text-stone-500 pt-2 border-t border-dashed border-stone-300">
                 {settings?.invoice_footer || "Thank you for dining at Z CAFE & RESTRO!"}
@@ -5734,12 +5741,13 @@ export default function AdminPortal() {
 
               {/* Dynamic UPI & Split Bill Helper (Feature 4) */}
               {(() => {
-                const finalTotal = Math.max(
-                  0,
-                  (selectedSessionForBill.running_total || 0) +
-                  ((selectedSessionForBill.running_total || 0) * (settings?.tax_percentage ?? 5)) / 100 -
-                  billDiscount
-                );
+                const billOrders = sessionDetail?.orders?.filter((o) => o.status !== "rejected") || [];
+                const computedSubtotal = billOrders.length > 0
+                  ? billOrders.reduce((sum, o) => sum + (o.subtotal || 0), 0)
+                  : (sessionDetail?.session?.running_total ?? selectedSessionForBill.running_total ?? 0);
+                const taxRate = settings?.tax_percentage ?? 5;
+                const computedTax = (computedSubtotal * taxRate) / 100;
+                const finalTotal = Math.max(0, computedSubtotal + computedTax - billDiscount);
                 const splitAmount = Math.ceil(finalTotal / splitWays);
                 const upiVpa = settings?.upi_id || "zcafe@upi";
                 const upiUrl = `upi://pay?pa=${upiVpa}&pn=${encodeURIComponent(settings?.name || "ZCafe")}&am=${finalTotal.toFixed(2)}&cu=INR`;

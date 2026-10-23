@@ -11,7 +11,7 @@ import type { Db } from "mongodb";
 
 type OrderDoc = Order & { items: OrderItem[] };
 const activeSessionStatuses: SessionStatus[] = ["active", "bill_generated"];
-const billableStatuses: OrderStatus[] = ["accepted", "sent_to_kitchen", "preparing", "ready", "completed"];
+const billableStatuses: OrderStatus[] = ["placed", "accepted", "sent_to_kitchen", "preparing", "ready", "completed"];
 const MAX_ORDER_ITEM_QUANTITY = 99;
 
 export function escapeRegex(str: string): string {
@@ -548,7 +548,7 @@ export async function getSessions(limit = 200) {
   return sessions.map((session) => ({
     ...session,
     table_number: tables.find((table) => table.id === session.table_id)?.table_number ?? "Unknown Table",
-    running_total: orders.filter((order) => order.session_id === session.id && order.status !== "rejected" && order.status !== "placed").reduce((sum, order) => sum + order.subtotal, 0),
+    running_total: orders.filter((order) => order.session_id === session.id && order.status !== "rejected").reduce((sum, order) => sum + order.subtotal, 0),
     orders_count: orders.filter((order) => order.session_id === session.id).length
   }));
 }
@@ -560,7 +560,7 @@ export async function getSessionDetails(id: string) {
   const table = await getTableById(session.table_id);
   const orders = await db.collection<OrderDoc>("orders").find({ session_id: id }).sort({ created_at: 1 }).project({ _id: 0 }).toArray();
   const invoice = await db.collection<Invoice>("invoices").findOne({ session_id: id }, { projection: { _id: 0 } });
-  return { ...session, ...withTable(session, table ?? undefined), orders: orders.map((order) => withTable(order, table ?? undefined)), invoice: invoice ?? undefined, orders_count: orders.length, running_total: orders.filter((order) => order.status !== "rejected" && order.status !== "placed").reduce((sum, order) => sum + order.subtotal, 0) };
+  return { ...session, ...withTable(session, table ?? undefined), orders: orders.map((order) => withTable(order, table ?? undefined)), invoice: invoice ?? undefined, orders_count: orders.length, running_total: orders.filter((order) => order.status !== "rejected").reduce((sum, order) => sum + order.subtotal, 0) };
 }
 
 export async function createCustomerOrder(
