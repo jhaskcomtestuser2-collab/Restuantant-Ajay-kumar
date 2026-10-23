@@ -67,6 +67,7 @@ export async function POST(request: Request) {
       message: `Order #ORD-${result.order.order_number} placed successfully.`,
     }, { status: 201 });
   } catch (error) {
+    console.error("[POST /api/orders error]:", error);
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Failed to place order" },
       { status: 400 },
