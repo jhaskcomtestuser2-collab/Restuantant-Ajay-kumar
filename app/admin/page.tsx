@@ -1192,23 +1192,6 @@ export default function AdminPortal() {
                   <span>Settings</span>
                 </div>
               </button>
-
-              <Link
-                href="/presentation"
-                target="_blank"
-                onClick={() => setMobileSidebarOpen(false)}
-                className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold text-amber-400 hover:bg-[#292929] transition border border-amber-500/30 mt-2"
-              >
-                <div className="flex items-center gap-3">
-                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M2 3h20" />
-                    <path d="M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3" />
-                    <path d="m7 21 5-5 5 5" />
-                  </svg>
-                  <span>System Presentation</span>
-                </div>
-                <span className="text-xs font-mono">↗</span>
-              </Link>
             </nav>
 
             {/* Drawer Footer */}
@@ -1457,22 +1440,6 @@ export default function AdminPortal() {
                 <span>Settings</span>
               </div>
             </button>
-
-            <Link
-              href="/presentation"
-              target="_blank"
-              className="w-full flex items-center justify-between px-4 py-3 rounded-2xl font-bold text-amber-400 hover:bg-[#292929] transition border border-amber-500/30 mt-3"
-            >
-              <div className="flex items-center gap-3">
-                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M2 3h20" />
-                  <path d="M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3" />
-                  <path d="m7 21 5-5 5 5" />
-                </svg>
-                <span>System Presentation</span>
-              </div>
-              <span className="text-xs font-mono">↗</span>
-            </Link>
           </nav>
         </div>
 
