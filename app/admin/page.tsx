@@ -5531,31 +5531,60 @@ export default function AdminPortal() {
       {/* MODAL: ADD / EDIT MENU ITEM */}
       {/* ------------------------------------------------------------- */}
       {isAddItemModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div data-active-dialog="true" role="dialog" aria-modal="true" aria-labelledby="item-admin-dialog-title" tabIndex={-1} className="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
-            <div className="flex justify-between items-center pb-2 border-b border-stone-200">
-              <h3 id="item-admin-dialog-title" className="font-display font-extrabold text-stone-900 text-base">
-                {editingItem ? "Edit Menu Dish" : "Add New Dish"}
-              </h3>
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200">
+          <div
+            data-active-dialog="true"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="item-admin-dialog-title"
+            tabIndex={-1}
+            className="max-h-[92vh] w-full max-w-xl space-y-5 overflow-y-auto rounded-[28px] bg-white p-5 sm:p-7 shadow-2xl border border-stone-100"
+          >
+            {/* Modal Header */}
+            <div className="flex justify-between items-start pb-3.5 border-b border-stone-100">
+              <div>
+                <h3 id="item-admin-dialog-title" className="font-display font-black text-stone-900 text-lg sm:text-xl">
+                  {editingItem ? "Edit Menu Dish" : "Add New Dish"}
+                </h3>
+                <p className="text-xs text-stone-500 mt-0.5">
+                  Configure dish details, category, pricing, and guest modifiers
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAddItemModalOpen(false)}
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-stone-100 text-stone-400 hover:bg-stone-200 hover:text-stone-700 transition"
+                aria-label="Close dialog"
+              >
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
             </div>
 
             <form onSubmit={handleSaveMenuItem} className="space-y-4 text-xs">
+              {/* Dish Name & Category Row */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="font-bold text-stone-700 block mb-1">Dish Name</label>
+                  <label className="font-bold text-stone-700 block mb-1.5">
+                    Dish Name <span className="text-[#ff7a00]">*</span>
+                  </label>
                   <input
                     type="text"
                     value={newItemName}
                     onChange={(e) => setNewItemName(e.target.value)}
-                    placeholder="e.g. Butter Chicken or Paneer Tikka"
-                    className="w-full p-3 border border-stone-300 rounded-xl bg-stone-50 outline-none"
+                    placeholder="e.g. Artisanal Truffle Pizza"
+                    className="w-full px-3.5 py-2.5 border border-stone-200 rounded-xl bg-stone-50/60 focus:bg-white focus:border-[#ff7a00] focus:ring-2 focus:ring-[#ff7a00]/20 transition outline-none text-xs font-medium"
                     required
                   />
                 </div>
 
                 <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="font-bold text-stone-700">Category</label>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="font-bold text-stone-700">
+                      Category <span className="text-[#ff7a00]">*</span>
+                    </label>
                     {!isInlineCategoryOpen ? (
                       <button
                         type="button"
@@ -5563,7 +5592,7 @@ export default function AdminPortal() {
                         className="text-[11px] font-bold text-[#ff7a00] hover:text-[#e96f00] transition flex items-center gap-1 cursor-pointer"
                         title="Create new category without leaving this modal"
                       >
-                        <span>+ New Category</span>
+                        + New Category
                       </button>
                     ) : (
                       <button
@@ -5580,13 +5609,13 @@ export default function AdminPortal() {
                   </div>
 
                   {isInlineCategoryOpen ? (
-                    <div className="flex items-center gap-1.5 p-1 bg-orange-50/70 rounded-xl border border-orange-200 shadow-inner">
+                    <div className="flex items-center gap-2 p-1.5 bg-orange-50/80 rounded-xl border border-amber-300">
                       <input
                         type="text"
                         value={inlineCategoryName}
                         onChange={(e) => setInlineCategoryName(e.target.value)}
-                        placeholder="New category (e.g. Desserts)"
-                        className="flex-1 px-3 py-2 text-xs bg-white border border-stone-200 rounded-lg outline-none focus:border-[#ff7a00]"
+                        placeholder="New category name"
+                        className="flex-1 min-w-0 px-3 py-1.5 text-xs bg-white border border-stone-200 rounded-lg outline-none focus:border-[#ff7a00] focus:ring-1 focus:ring-[#ff7a00]/30"
                         autoFocus
                         onKeyDown={(e) => {
                           if (e.key === "Enter") {
@@ -5599,9 +5628,9 @@ export default function AdminPortal() {
                         type="button"
                         onClick={handleQuickCreateCategory}
                         disabled={isCreatingInlineCategory || !inlineCategoryName.trim()}
-                        className="px-3 py-2 bg-[#ff7a00] hover:bg-[#e96f00] text-white text-xs font-bold rounded-lg transition disabled:opacity-50 cursor-pointer shrink-0 shadow-xs"
+                        className="px-3 py-1.5 bg-[#ff7a00] hover:bg-[#e96f00] text-white text-xs font-bold rounded-lg transition disabled:opacity-50 cursor-pointer shrink-0 shadow-xs"
                       >
-                        {isCreatingInlineCategory ? "Adding…" : "Add"}
+                        {isCreatingInlineCategory ? "Adding..." : "Add"}
                       </button>
                     </div>
                   ) : (
@@ -5614,7 +5643,7 @@ export default function AdminPortal() {
                           setNewItemCategory(e.target.value);
                         }
                       }}
-                      className="w-full p-3 border border-stone-300 rounded-xl bg-stone-50 outline-none focus:bg-white focus:border-[#ff7a00] transition"
+                      className="w-full px-3.5 py-2.5 border border-stone-200 rounded-xl bg-stone-50/60 focus:bg-white focus:border-[#ff7a00] focus:ring-2 focus:ring-[#ff7a00]/20 transition outline-none text-xs font-medium cursor-pointer"
                       required
                     >
                       <option value="">Select Category</option>
@@ -5624,113 +5653,204 @@ export default function AdminPortal() {
                         </option>
                       ))}
                       <option value="__create_new__" className="font-bold text-[#ff7a00]">
-                        + Create New Category…
+                        + Create New Category...
                       </option>
                     </select>
                   )}
                 </div>
+              </div>
 
+              {/* Price & Diet Type Row */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="font-bold text-stone-700 block mb-1">Price (₹)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={newItemPrice}
-                    onChange={(e) => setNewItemPrice(Number(e.target.value))}
-                    className="w-full p-3 border border-stone-300 rounded-xl bg-stone-50 outline-none font-mono"
-                    required
-                  />
+                  <label className="font-bold text-stone-700 block mb-1.5">
+                    Price (INR) <span className="text-[#ff7a00]">*</span>
+                  </label>
+                  <div className="relative flex items-center">
+                    <span className="absolute left-3.5 text-stone-400 font-bold select-none text-sm">
+                      ₹
+                    </span>
+                    <input
+                      type="number"
+                      min="0"
+                      value={newItemPrice}
+                      onChange={(e) => setNewItemPrice(Number(e.target.value))}
+                      placeholder="250"
+                      className="w-full pl-8 pr-3.5 py-2.5 border border-stone-200 rounded-xl bg-stone-50/60 font-mono text-xs font-bold text-stone-900 focus:bg-white focus:border-[#ff7a00] focus:ring-2 focus:ring-[#ff7a00]/20 transition outline-none"
+                      required
+                    />
+                  </div>
                 </div>
 
                 <div>
-                  <label className="font-bold text-stone-700 block mb-1">Diet Type</label>
-                  <div className="flex gap-4 items-center pt-2">
-                    <label className="flex items-center gap-1.5 cursor-pointer">
-                      <input
-                        type="radio"
-                        checked={newItemVeg}
-                        onChange={() => setNewItemVeg(true)}
-                      />
-                      <span className="text-emerald-700 font-bold">Vegetarian</span>
-                    </label>
-                    <label className="flex items-center gap-1.5 cursor-pointer">
-                      <input
-                        type="radio"
-                        checked={!newItemVeg}
-                        onChange={() => setNewItemVeg(false)}
-                      />
-                      <span className="text-rose-700 font-bold">Non-Veg</span>
-                    </label>
+                  <label className="font-bold text-stone-700 block mb-1.5">
+                    Diet Classification <span className="text-[#ff7a00]">*</span>
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setNewItemVeg(true)}
+                      className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                        newItemVeg
+                          ? "border-emerald-500 bg-emerald-50 text-emerald-800 shadow-xs ring-1 ring-emerald-500/30"
+                          : "border-stone-200 bg-stone-50/60 text-stone-600 hover:bg-stone-100"
+                      }`}
+                    >
+                      <span className="flex h-3.5 w-3.5 items-center justify-center rounded-sm border border-emerald-600 p-0.5">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+                      </span>
+                      <span>Vegetarian</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setNewItemVeg(false)}
+                      className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                        !newItemVeg
+                          ? "border-rose-500 bg-rose-50 text-rose-800 shadow-xs ring-1 ring-rose-500/30"
+                          : "border-stone-200 bg-stone-50/60 text-stone-600 hover:bg-stone-100"
+                      }`}
+                    >
+                      <span className="flex h-3.5 w-3.5 items-center justify-center rounded-sm border border-rose-600 p-0.5">
+                        <span className="h-1.5 w-1.5 rounded-full bg-rose-600" />
+                      </span>
+                      <span>Non-Veg</span>
+                    </button>
                   </div>
                 </div>
               </div>
 
+              {/* Description */}
               <div>
-                <label className="font-bold text-stone-700 block mb-1">Description</label>
+                <label className="font-bold text-stone-700 block mb-1.5">
+                  Culinary Description
+                </label>
                 <textarea
                   rows={2}
                   value={newItemDesc}
                   onChange={(e) => setNewItemDesc(e.target.value)}
-                  placeholder="Ingredients and culinary preparation details..."
-                  className="w-full p-3 border border-stone-300 rounded-xl bg-stone-50 outline-none"
+                  placeholder="Fresh farm ingredients, authentic spice blend, slow wood-fired crust..."
+                  className="w-full px-3.5 py-2.5 border border-stone-200 rounded-xl bg-stone-50/60 focus:bg-white focus:border-[#ff7a00] focus:ring-2 focus:ring-[#ff7a00]/20 transition outline-none text-xs"
                 />
               </div>
 
+              {/* Dish Image Upload & URL */}
               <div>
-                <label className="font-bold text-stone-700 block mb-1">Dish Image</label>
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  onChange={(e) => handleImageUpload(e.target.files?.[0])}
-                  className="w-full p-2.5 border border-stone-300 rounded-xl bg-stone-50 outline-none text-[11px]"
-                />
-                {newItemImage && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={newItemImage}
-                    alt="Preview"
-                    className="mt-2.5 h-24 w-full rounded-xl object-cover border border-stone-200"
-                  />
+                <label className="font-bold text-stone-700 block mb-1.5">Dish Image</label>
+                {newItemImage ? (
+                  <div className="relative rounded-2xl overflow-hidden border border-stone-200 bg-stone-100">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={newItemImage}
+                      alt="Dish preview"
+                      className="h-32 w-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent flex items-end justify-between p-3">
+                      <span className="text-[11px] font-medium text-white/90 truncate max-w-[70%]">
+                        {isUploadingImage ? "Uploading to Cloudinary..." : "Image loaded"}
+                      </span>
+                      <div className="flex gap-2">
+                        <label className="px-2.5 py-1 bg-white/90 hover:bg-white text-stone-900 rounded-lg text-[11px] font-bold cursor-pointer transition shadow-xs">
+                          Change
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp"
+                            onChange={(e) => handleImageUpload(e.target.files?.[0])}
+                            className="hidden"
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setNewItemImage("")}
+                          className="px-2.5 py-1 bg-rose-600/90 hover:bg-rose-600 text-white rounded-lg text-[11px] font-bold transition shadow-xs"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <label className="flex flex-col items-center justify-center p-5 border-2 border-dashed border-stone-200 hover:border-[#ff7a00] rounded-2xl bg-stone-50/50 hover:bg-orange-50/30 transition cursor-pointer group">
+                    <svg className="w-8 h-8 text-stone-400 group-hover:text-[#ff7a00] transition mb-1.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="3" y="3" width="18" height="18" rx="2" />
+                      <circle cx="8.5" cy="8.5" r="1.5" />
+                      <polyline points="21 15 16 10 5 21" />
+                    </svg>
+                    <span className="font-bold text-stone-700 text-xs group-hover:text-[#ff7a00] transition">
+                      Click to upload photo or drag &amp; drop
+                    </span>
+                    <span className="text-[10px] text-stone-400 mt-0.5">
+                      JPG, PNG, or WebP up to 5 MB
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={(e) => handleImageUpload(e.target.files?.[0])}
+                      className="hidden"
+                    />
+                  </label>
                 )}
-                <input
-                  type="url"
-                  value={newItemImage}
-                  onChange={(e) => setNewItemImage(e.target.value)}
-                  placeholder="Or enter direct image URL: https://..."
-                  className="mt-2 w-full p-2.5 border border-stone-300 rounded-xl bg-stone-50 outline-none text-[11px]"
-                />
+
+                <div className="mt-2 flex items-center gap-2">
+                  <span className="text-[10px] text-stone-400 uppercase font-bold tracking-wider shrink-0">
+                    Or URL:
+                  </span>
+                  <input
+                    type="url"
+                    value={newItemImage}
+                    onChange={(e) => setNewItemImage(e.target.value)}
+                    placeholder="https://images.unsplash.com/..."
+                    className="flex-1 px-3 py-1.5 border border-stone-200 rounded-xl bg-stone-50/50 text-[11px] outline-none focus:bg-white focus:border-[#ff7a00] transition font-mono"
+                  />
+                </div>
               </div>
 
-              {/* Portion Variants (Feature 3) */}
-              <div className="rounded-2xl border border-blue-200 bg-blue-50/40 p-3.5 space-y-2.5">
+              {/* Portion Variants (Optional) */}
+              <div className="rounded-2xl border border-indigo-100 bg-indigo-50/40 p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <div>
-                    <label className="font-bold text-blue-950 block">Portion Variants (Optional)</label>
-                    <span className="text-[10px] text-blue-700">e.g. Half / Full, Regular / Large portions</span>
+                    <label className="font-bold text-indigo-950 block text-xs">
+                      Portion Variants (Optional)
+                    </label>
+                    <span className="text-[10px] text-indigo-600 block">
+                      e.g. Regular / Large, Half / Full plates
+                    </span>
                   </div>
                   <button
                     type="button"
-                    onClick={() => setNewItemVariants([...newItemVariants, { id: `var_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`, name: "", price: newItemPrice }])}
-                    className="rounded-lg bg-blue-600 px-2.5 py-1 text-[11px] font-bold text-white shadow-xs hover:bg-blue-700"
+                    onClick={() =>
+                      setNewItemVariants([
+                        ...newItemVariants,
+                        {
+                          id: `var_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+                          name: "",
+                          price: newItemPrice,
+                        },
+                      ])
+                    }
+                    className="rounded-xl bg-indigo-600 hover:bg-indigo-700 px-3 py-1.5 text-[11px] font-bold text-white shadow-xs transition"
                   >
                     + Add Variant
                   </button>
                 </div>
+
                 {newItemVariants.map((v, vIdx) => (
                   <div key={vIdx} className="flex items-center gap-2">
                     <input
                       type="text"
-                      placeholder="Variant name (e.g. Half)"
+                      placeholder="Variant name (e.g. Half Portion)"
                       value={v.name}
                       onChange={(e) => {
                         const copy = [...newItemVariants];
                         copy[vIdx].name = e.target.value;
                         setNewItemVariants(copy);
                       }}
-                      className="flex-1 rounded-xl border border-stone-300 bg-white p-2 text-xs outline-none"
+                      className="flex-1 rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-indigo-500"
                     />
-                    <div className="flex items-center gap-1">
-                      <span className="text-xs text-stone-500">₹</span>
+                    <div className="relative flex items-center w-28">
+                      <span className="absolute left-2.5 text-stone-400 font-bold text-xs select-none">
+                        ₹
+                      </span>
                       <input
                         type="number"
                         min="0"
@@ -5741,50 +5861,70 @@ export default function AdminPortal() {
                           copy[vIdx].price = Number(e.target.value);
                           setNewItemVariants(copy);
                         }}
-                        className="w-20 rounded-xl border border-stone-300 bg-white p-2 font-mono text-xs outline-none"
+                        className="w-full pl-6 pr-2.5 py-1.5 rounded-xl border border-stone-200 bg-white font-mono text-xs font-bold outline-none focus:border-indigo-500"
                       />
                     </div>
                     <button
                       type="button"
                       onClick={() => setNewItemVariants(newItemVariants.filter((_, i) => i !== vIdx))}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg bg-rose-100 text-rose-700 hover:bg-rose-200"
+                      className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 transition"
+                      aria-label="Remove variant"
                     >
-                      ✕
+                      <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                        <line x1="18" y1="6" x2="6" y2="18" />
+                        <line x1="6" y1="6" x2="18" y2="18" />
+                      </svg>
                     </button>
                   </div>
                 ))}
               </div>
 
-              {/* Add-ons & Modifiers (Feature 3) */}
-              <div className="rounded-2xl border border-amber-200 bg-amber-50/40 p-3.5 space-y-2.5">
+              {/* Customizer Add-ons (Optional) */}
+              <div className="rounded-2xl border border-amber-200/80 bg-amber-50/40 p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <div>
-                    <label className="font-bold text-amber-950 block">Customizer Add-ons (Optional)</label>
-                    <span className="text-[10px] text-amber-800">e.g. Extra Cheese, Garlic Dip, Crispy Bacon</span>
+                    <label className="font-bold text-amber-950 block text-xs">
+                      Customizer Add-ons (Optional)
+                    </label>
+                    <span className="text-[10px] text-amber-800 block">
+                      e.g. Extra Mozzarella, Truffle Dip, Sautéed Mushrooms
+                    </span>
                   </div>
                   <button
                     type="button"
-                    onClick={() => setNewItemAddons([...newItemAddons, { id: `add_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`, name: "", price: 40 }])}
-                    className="rounded-lg bg-[#ff7a00] px-2.5 py-1 text-[11px] font-bold text-white shadow-xs hover:bg-[#e96f00]"
+                    onClick={() =>
+                      setNewItemAddons([
+                        ...newItemAddons,
+                        {
+                          id: `add_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+                          name: "",
+                          price: 40,
+                        },
+                      ])
+                    }
+                    className="rounded-xl bg-[#ff7a00] hover:bg-[#e96f00] px-3 py-1.5 text-[11px] font-bold text-white shadow-xs transition"
                   >
                     + Add Add-on
                   </button>
                 </div>
+
                 {newItemAddons.map((a, aIdx) => (
                   <div key={aIdx} className="flex items-center gap-2">
                     <input
                       type="text"
-                      placeholder="Add-on name (e.g. Extra Cheese)"
+                      placeholder="Add-on name (e.g. Extra Mozzarella)"
                       value={a.name}
                       onChange={(e) => {
                         const copy = [...newItemAddons];
                         copy[aIdx].name = e.target.value;
                         setNewItemAddons(copy);
                       }}
-                      className="flex-1 rounded-xl border border-stone-300 bg-white p-2 text-xs outline-none"
+                      className="flex-1 rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-[#ff7a00]"
                     />
-                    <div className="flex items-center gap-1">
-                      <span className="text-xs text-stone-500">₹</span>
+                    <div className="relative flex items-center w-28">
+                      <span className="absolute left-2.5 text-stone-400 font-bold text-xs select-none">
+                        ₹
+                      </span>
                       <input
                         type="number"
                         min="0"
@@ -5795,33 +5935,39 @@ export default function AdminPortal() {
                           copy[aIdx].price = Number(e.target.value);
                           setNewItemAddons(copy);
                         }}
-                        className="w-20 rounded-xl border border-stone-300 bg-white p-2 font-mono text-xs outline-none"
+                        className="w-full pl-6 pr-2.5 py-1.5 rounded-xl border border-stone-200 bg-white font-mono text-xs font-bold outline-none focus:border-[#ff7a00]"
                       />
                     </div>
                     <button
                       type="button"
                       onClick={() => setNewItemAddons(newItemAddons.filter((_, i) => i !== aIdx))}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg bg-rose-100 text-rose-700 hover:bg-rose-200"
+                      className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 transition"
+                      aria-label="Remove add-on"
                     >
-                      ✕
+                      <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                        <line x1="18" y1="6" x2="6" y2="18" />
+                        <line x1="6" y1="6" x2="18" y2="18" />
+                      </svg>
                     </button>
                   </div>
                 ))}
               </div>
 
-              <div className="flex justify-end gap-2.5 pt-2">
+              {/* Modal Actions */}
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-stone-100">
                 <button
                   type="button"
                   onClick={() => setIsAddItemModalOpen(false)}
-                  className="secondary-button px-4 text-xs"
+                  className="px-5 py-2.5 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 font-bold text-xs transition"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="primary-button px-6 text-xs"
+                  disabled={isUploadingImage}
+                  className="px-6 py-2.5 rounded-xl bg-[#ff7a00] hover:bg-[#e96f00] text-white font-bold text-xs shadow-md shadow-[#ff7a00]/25 active:scale-95 transition disabled:opacity-50"
                 >
-                  Save Dish
+                  {isUploadingImage ? "Uploading Photo..." : "Save Dish"}
                 </button>
               </div>
             </form>
