@@ -38,6 +38,7 @@ type AdminTab =
 
 export default function AdminPortal() {
   const [activeTab, setActiveTab] = useState<AdminTab>("dashboard");
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isVerifyingAuth, setIsVerifyingAuth] = useState(true);
@@ -911,8 +912,11 @@ export default function AdminPortal() {
   if (isVerifyingAuth) {
     return (
       <div className="app-shell flex min-h-screen flex-col items-center justify-center p-6 text-center" role="status" aria-live="polite">
-        <div className="mb-4 flex h-14 w-14 animate-pulse items-center justify-center rounded-2xl bg-[#fff3e8] text-2xl text-[#ff7a00] shadow-lg">
-          🔒
+        <div className="mb-4 flex h-14 w-14 animate-pulse items-center justify-center rounded-2xl bg-[#fff3e8] text-[#ff7a00] shadow-lg">
+          <svg className="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+          </svg>
         </div>
         <h2 className="text-xl font-bold tracking-tight">Verifying Staff Access...</h2>
         <p className="mt-2 max-w-sm text-xs leading-relaxed text-stone-500">
