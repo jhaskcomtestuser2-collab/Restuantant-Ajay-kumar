@@ -941,7 +941,308 @@ export default function AdminPortal() {
       {/* ------------------------------------------------------------- */}
       {/* SIDEBAR NAVIGATION */}
       {/* ------------------------------------------------------------- */}
-      <aside className="flex w-full shrink-0 flex-col justify-between border-r border-[#303030] bg-[#171717] text-stone-300 shadow-xl md:sticky md:top-0 md:h-screen md:w-64 md:overflow-y-auto xl:w-72">
+      {/* ------------------------------------------------------------- */}
+      {/* MOBILE STICKY TOP BAR (PHONE ONLY) */}
+      {/* ------------------------------------------------------------- */}
+      <div className="sticky top-0 z-30 flex items-center justify-between border-b border-[#303030] bg-[#171717] px-4 py-3 text-stone-200 shadow-md md:hidden">
+        <BrandLogo name={settings?.name || "ZCafe & Restro"} subtitle="MANAGER" inverse />
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setMobileSidebarOpen(true)}
+            aria-label="Open sidebar menu"
+            className="flex items-center gap-2 rounded-xl bg-[#242424] border border-[#383838] px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-[#2e2e2e]"
+          >
+            <span className="capitalize text-[#ff7a00] font-black">{activeTab}</span>
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+              <line x1="4" y1="6" x2="20" y2="6" />
+              <line x1="4" y1="12" x2="20" y2="12" />
+              <line x1="4" y1="18" x2="20" y2="18" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      {/* ------------------------------------------------------------- */}
+      {/* MOBILE SLIDE-OVER SIDEBAR DRAWER (PHONE ONLY) */}
+      {/* ------------------------------------------------------------- */}
+      {mobileSidebarOpen && (
+        <div className="fixed inset-0 z-50 flex md:hidden" role="dialog" aria-modal="true">
+          {/* Backdrop Overlay */}
+          <div
+            className="fixed inset-0 bg-black/75 backdrop-blur-sm transition-opacity"
+            onClick={() => setMobileSidebarOpen(false)}
+            aria-hidden="true"
+          />
+
+          {/* Slide-in Panel */}
+          <div className="relative flex w-72 max-w-[85vw] flex-col justify-between border-r border-[#303030] bg-[#171717] text-stone-300 shadow-2xl">
+            {/* Drawer Header */}
+            <div className="flex items-center justify-between border-b border-[#303030] p-4">
+              <BrandLogo name={settings?.name || "ZCafe & Restro"} subtitle="MANAGER SUITE" inverse />
+              <button
+                type="button"
+                onClick={() => setMobileSidebarOpen(false)}
+                className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#242424] text-stone-400 hover:text-white"
+                aria-label="Close sidebar"
+              >
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+
+            {/* Drawer Navigation List */}
+            <nav className="flex-1 space-y-1 overflow-y-auto p-3 text-xs font-semibold">
+              <button
+                onClick={() => { setActiveTab("dashboard"); setMobileSidebarOpen(false); }}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold transition ${activeTab === "dashboard"
+                    ? "bg-[#ff7a00] text-white shadow-md shadow-[#ff7a00]/20"
+                    : "hover:bg-[#292929] text-stone-300 hover:text-white"
+                  }`}
+              >
+                <div className="flex items-center gap-3">
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3" y="3" width="7" height="9" rx="1.5" />
+                    <rect x="14" y="3" width="7" height="5" rx="1.5" />
+                    <rect x="14" y="12" width="7" height="9" rx="1.5" />
+                    <rect x="3" y="16" width="7" height="5" rx="1.5" />
+                  </svg>
+                  <span>Dashboard</span>
+                </div>
+                {pendingOrders.length > 0 && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-stone-950 text-amber-400 animate-pulse">
+                    {pendingOrders.length} New
+                  </span>
+                )}
+              </button>
+
+              <button
+                onClick={() => { setActiveTab("orders"); setMobileSidebarOpen(false); }}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold transition ${activeTab === "orders"
+                    ? "bg-[#ff7a00] text-white shadow-md shadow-[#ff7a00]/20"
+                    : "hover:bg-[#292929] text-stone-300 hover:text-white"
+                  }`}
+              >
+                <div className="flex items-center gap-3">
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+                    <rect x="8" y="2" width="8" height="4" rx="1" />
+                    <path d="M9 12h6M9 16h4" />
+                  </svg>
+                  <span>Orders Queue</span>
+                </div>
+                <span className="text-[11px] font-mono opacity-70">{orders.length}</span>
+              </button>
+
+              <button
+                onClick={() => { setActiveTab("tables"); setMobileSidebarOpen(false); }}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold transition ${activeTab === "tables"
+                    ? "bg-[#ff7a00] text-white shadow-md shadow-[#ff7a00]/20"
+                    : "hover:bg-[#292929] text-stone-300 hover:text-white"
+                  }`}
+              >
+                <div className="flex items-center gap-3">
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3" y="8" width="18" height="4" rx="2" />
+                    <path d="M6 12v8M18 12v8M10 8V5M14 8V5" />
+                  </svg>
+                  <span>Tables &amp; QR</span>
+                </div>
+                <span className="text-[11px] font-mono opacity-70">{tables.length}</span>
+              </button>
+
+              <button
+                onClick={() => { setActiveTab("menu"); setMobileSidebarOpen(false); }}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold transition ${activeTab === "menu"
+                    ? "bg-[#ff7a00] text-white shadow-md shadow-[#ff7a00]/20"
+                    : "hover:bg-[#292929] text-stone-300 hover:text-white"
+                  }`}
+              >
+                <div className="flex items-center gap-3">
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" />
+                  </svg>
+                  <span>Menu Management</span>
+                </div>
+                <span className="text-[11px] font-mono opacity-70">{menuItems.length}</span>
+              </button>
+
+              <Link
+                href="/kitchen"
+                target="_blank"
+                onClick={() => setMobileSidebarOpen(false)}
+                className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold text-stone-300 hover:bg-[#292929] hover:text-white transition"
+              >
+                <div className="flex items-center gap-3">
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M6 13.87A4 4 0 0 1 7.41 6a5.11 5.11 0 0 1 1.05-1.54 5 5 0 0 1 7.08 0A5.11 5.11 0 0 1 16.59 6 4 4 0 0 1 18 13.87V21H6Z" />
+                    <line x1="6" y1="17" x2="18" y2="17" />
+                  </svg>
+                  <span>Kitchen Display (KDS)</span>
+                </div>
+                <span className="text-xs text-amber-400 font-mono">↗</span>
+              </Link>
+
+              <button
+                onClick={() => { setActiveTab("billing"); setMobileSidebarOpen(false); }}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold transition ${activeTab === "billing"
+                    ? "bg-[#ff7a00] text-white shadow-md shadow-[#ff7a00]/20"
+                    : "hover:bg-[#292929] text-stone-300 hover:text-white"
+                  }`}
+              >
+                <div className="flex items-center gap-3">
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" />
+                    <path d="M8 7h8M8 11h8M8 15h5" />
+                  </svg>
+                  <span>Billing &amp; Settle</span>
+                </div>
+              </button>
+
+              <button
+                onClick={() => { setActiveTab("reports"); setMobileSidebarOpen(false); }}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold transition ${activeTab === "reports"
+                    ? "bg-[#ff7a00] text-white shadow-md shadow-[#ff7a00]/20"
+                    : "hover:bg-[#292929] text-stone-300 hover:text-white"
+                  }`}
+              >
+                <div className="flex items-center gap-3">
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <line x1="18" y1="20" x2="18" y2="10" />
+                    <line x1="12" y1="20" x2="12" y2="4" />
+                    <line x1="6" y1="20" x2="6" y2="14" />
+                  </svg>
+                  <span>Reports &amp; Sales</span>
+                </div>
+              </button>
+
+              <button
+                onClick={() => { setActiveTab("customers"); setMobileSidebarOpen(false); }}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold transition ${activeTab === "customers"
+                    ? "bg-[#ff7a00] text-white shadow-md shadow-[#ff7a00]/20"
+                    : "hover:bg-[#292929] text-stone-300 hover:text-white"
+                  }`}
+              >
+                <div className="flex items-center gap-3">
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                  </svg>
+                  <span>Customers</span>
+                </div>
+                <span className="text-[11px] font-mono opacity-70">{customers.length}</span>
+              </button>
+
+              <button
+                onClick={() => { setActiveTab("coupons"); setMobileSidebarOpen(false); }}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold transition ${activeTab === "coupons"
+                    ? "bg-[#ff7a00] text-white shadow-md shadow-[#ff7a00]/20"
+                    : "hover:bg-[#292929] text-stone-300 hover:text-white"
+                  }`}
+              >
+                <div className="flex items-center gap-3">
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+                    <line x1="7" y1="7" x2="7.01" y2="7" />
+                  </svg>
+                  <span>Coupons</span>
+                </div>
+                <span className="text-[11px] font-mono opacity-70">{coupons.filter((c) => c.status === "active").length}</span>
+              </button>
+
+              <button
+                onClick={() => { setActiveTab("reviews"); setMobileSidebarOpen(false); }}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold transition ${activeTab === "reviews"
+                    ? "bg-[#ff7a00] text-white shadow-md shadow-[#ff7a00]/20"
+                    : "hover:bg-[#292929] text-stone-300 hover:text-white"
+                  }`}
+              >
+                <div className="flex items-center gap-3">
+                  <svg className="w-4 h-4 shrink-0 text-amber-400" fill="currentColor" viewBox="0 0 20 20">
+                    <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                  </svg>
+                  <span>Reviews &amp; Ratings</span>
+                </div>
+                {reviewStats && reviewStats.total_reviews > 0 ? (
+                  <span className="text-[11px] font-mono font-bold text-amber-300 bg-[#333333] px-2 py-0.5 rounded-full">
+                    {reviewStats.average_rating.toFixed(1)} / 5
+                  </span>
+                ) : (
+                  <span className="text-[11px] font-mono opacity-70">{reviews.length}</span>
+                )}
+              </button>
+
+              <button
+                onClick={() => { setActiveTab("settings"); setMobileSidebarOpen(false); }}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold transition ${activeTab === "settings"
+                    ? "bg-[#ff7a00] text-white shadow-md shadow-[#ff7a00]/20"
+                    : "hover:bg-[#292929] text-stone-300 hover:text-white"
+                  }`}
+              >
+                <div className="flex items-center gap-3">
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="3" />
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                  </svg>
+                  <span>Settings</span>
+                </div>
+              </button>
+
+              <Link
+                href="/presentation"
+                target="_blank"
+                onClick={() => setMobileSidebarOpen(false)}
+                className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold text-amber-400 hover:bg-[#292929] transition border border-amber-500/30 mt-2"
+              >
+                <div className="flex items-center gap-3">
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M2 3h20" />
+                    <path d="M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3" />
+                    <path d="m7 21 5-5 5 5" />
+                  </svg>
+                  <span>System Presentation</span>
+                </div>
+                <span className="text-xs font-mono">↗</span>
+              </Link>
+            </nav>
+
+            {/* Drawer Footer */}
+            <div className="border-t border-[#303030] bg-[#111111] p-4 text-xs text-stone-400 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] text-stone-400">Customer QR Link:</span>
+                <Link
+                  href="/"
+                  target="_blank"
+                  className="text-amber-400 hover:underline font-bold text-xs"
+                >
+                  Preview Menu →
+                </Link>
+              </div>
+              <button
+                onClick={handleSignOut}
+                className="w-full py-2.5 bg-[#292929] hover:bg-[#343434] text-rose-300 hover:text-rose-200 rounded-xl text-xs font-bold border border-rose-900/30 transition flex items-center justify-center gap-2"
+              >
+                <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                  <polyline points="16 17 21 12 16 7" />
+                  <line x1="21" y1="12" x2="9" y2="12" />
+                </svg>
+                <span>Staff Sign Out</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ------------------------------------------------------------- */}
+      {/* DESKTOP PERMANENT SIDEBAR NAVIGATION (MD & ABOVE) */}
+      {/* ------------------------------------------------------------- */}
+      <aside className="hidden md:flex md:sticky md:top-0 md:h-screen md:w-64 xl:w-72 md:overflow-y-auto shrink-0 flex-col justify-between border-r border-[#303030] bg-[#171717] text-stone-300 shadow-xl">
         <div>
           {/* Brand Header */}
           <div className="p-6 border-b border-[#303030] flex items-center justify-between">
@@ -949,10 +1250,10 @@ export default function AdminPortal() {
           </div>
 
           {/* Nav Items */}
-          <nav className="admin-nav flex gap-2 overflow-x-auto p-3 text-xs font-semibold md:block md:space-y-1.5 md:overflow-visible md:p-4">
+          <nav className="p-4 space-y-1.5 text-xs font-semibold">
             <button
               onClick={() => setActiveTab("dashboard")}
-              className={`admin-nav-item min-w-[148px] md:min-w-0 w-full flex items-center justify-between px-4 py-3 rounded-2xl font-bold transition ${activeTab === "dashboard"
+              className={`w-full flex items-center justify-between px-4 py-3 rounded-2xl font-bold transition ${activeTab === "dashboard"
                   ? "bg-[#ff7a00] text-white shadow-md shadow-[#ff7a00]/20"
                   : "hover:bg-[#292929] text-stone-300 hover:text-white"
                 }`}
@@ -975,7 +1276,7 @@ export default function AdminPortal() {
 
             <button
               onClick={() => setActiveTab("orders")}
-              className={`admin-nav-item min-w-[148px] md:min-w-0 w-full flex items-center justify-between px-4 py-3 rounded-2xl font-bold transition ${activeTab === "orders"
+              className={`w-full flex items-center justify-between px-4 py-3 rounded-2xl font-bold transition ${activeTab === "orders"
                   ? "bg-[#ff7a00] text-white shadow-md shadow-[#ff7a00]/20"
                   : "hover:bg-[#292929] text-stone-300 hover:text-white"
                 }`}
@@ -995,7 +1296,7 @@ export default function AdminPortal() {
 
             <button
               onClick={() => setActiveTab("tables")}
-              className={`admin-nav-item min-w-[148px] md:min-w-0 w-full flex items-center justify-between px-4 py-3 rounded-2xl font-bold transition ${activeTab === "tables"
+              className={`w-full flex items-center justify-between px-4 py-3 rounded-2xl font-bold transition ${activeTab === "tables"
                   ? "bg-[#ff7a00] text-white shadow-md shadow-[#ff7a00]/20"
                   : "hover:bg-[#292929] text-stone-300 hover:text-white"
                 }`}
@@ -1014,7 +1315,7 @@ export default function AdminPortal() {
 
             <button
               onClick={() => setActiveTab("menu")}
-              className={`admin-nav-item min-w-[148px] md:min-w-0 w-full flex items-center justify-between px-4 py-3 rounded-2xl font-bold transition ${activeTab === "menu"
+              className={`w-full flex items-center justify-between px-4 py-3 rounded-2xl font-bold transition ${activeTab === "menu"
                   ? "bg-[#ff7a00] text-white shadow-md shadow-[#ff7a00]/20"
                   : "hover:bg-[#292929] text-stone-300 hover:text-white"
                 }`}
@@ -1033,7 +1334,7 @@ export default function AdminPortal() {
             <Link
               href="/kitchen"
               target="_blank"
-              className="admin-nav-item min-w-[148px] md:min-w-0 w-full flex items-center justify-between px-4 py-3 rounded-2xl font-bold text-stone-300 hover:bg-[#292929] hover:text-white transition"
+              className="w-full flex items-center justify-between px-4 py-3 rounded-2xl font-bold text-stone-300 hover:bg-[#292929] hover:text-white transition"
             >
               <div className="flex items-center gap-3">
                 <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -1047,7 +1348,7 @@ export default function AdminPortal() {
 
             <button
               onClick={() => setActiveTab("billing")}
-              className={`admin-nav-item min-w-[148px] md:min-w-0 w-full flex items-center justify-between px-4 py-3 rounded-2xl font-bold transition ${activeTab === "billing"
+              className={`w-full flex items-center justify-between px-4 py-3 rounded-2xl font-bold transition ${activeTab === "billing"
                   ? "bg-[#ff7a00] text-white shadow-md shadow-[#ff7a00]/20"
                   : "hover:bg-[#292929] text-stone-300 hover:text-white"
                 }`}
@@ -1068,7 +1369,7 @@ export default function AdminPortal() {
 
             <button
               onClick={() => setActiveTab("reports")}
-              className={`admin-nav-item min-w-[148px] md:min-w-0 w-full flex items-center justify-between px-4 py-3 rounded-2xl font-bold transition ${activeTab === "reports"
+              className={`w-full flex items-center justify-between px-4 py-3 rounded-2xl font-bold transition ${activeTab === "reports"
                   ? "bg-[#ff7a00] text-white shadow-md shadow-[#ff7a00]/20"
                   : "hover:bg-[#292929] text-stone-300 hover:text-white"
                 }`}
@@ -1085,29 +1386,43 @@ export default function AdminPortal() {
 
             <button
               onClick={() => setActiveTab("customers")}
-              className={`admin-nav-item min-w-[148px] md:min-w-0 w-full flex items-center justify-between px-4 py-3 rounded-2xl font-bold transition ${activeTab === "customers"
+              className={`w-full flex items-center justify-between px-4 py-3 rounded-2xl font-bold transition ${activeTab === "customers"
                   ? "bg-[#ff7a00] text-white shadow-md shadow-[#ff7a00]/20"
                   : "hover:bg-[#292929] text-stone-300 hover:text-white"
                 }`}
             >
-              <div className="flex items-center gap-3"><span className="text-base">♙</span><span>Customers</span></div>
+              <div className="flex items-center gap-3">
+                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+                <span>Customers</span>
+              </div>
               <span className="text-[11px] font-mono opacity-70">{customers.length}</span>
             </button>
 
             <button
               onClick={() => setActiveTab("coupons")}
-              className={`admin-nav-item min-w-[148px] md:min-w-0 w-full flex items-center justify-between px-4 py-3 rounded-2xl font-bold transition ${activeTab === "coupons"
+              className={`w-full flex items-center justify-between px-4 py-3 rounded-2xl font-bold transition ${activeTab === "coupons"
                   ? "bg-[#ff7a00] text-white shadow-md shadow-[#ff7a00]/20"
                   : "hover:bg-[#292929] text-stone-300 hover:text-white"
                 }`}
             >
-              <div className="flex items-center gap-3"><span className="text-base">%</span><span>Coupons</span></div>
+              <div className="flex items-center gap-3">
+                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+                  <line x1="7" y1="7" x2="7.01" y2="7" />
+                </svg>
+                <span>Coupons</span>
+              </div>
               <span className="text-[11px] font-mono opacity-70">{coupons.filter((coupon) => coupon.status === "active").length}</span>
             </button>
 
             <button
               onClick={() => setActiveTab("reviews")}
-              className={`admin-nav-item min-w-[148px] md:min-w-0 w-full flex items-center justify-between px-4 py-3 rounded-2xl font-bold transition ${activeTab === "reviews"
+              className={`w-full flex items-center justify-between px-4 py-3 rounded-2xl font-bold transition ${activeTab === "reviews"
                   ? "bg-[#ff7a00] text-white shadow-md shadow-[#ff7a00]/20"
                   : "hover:bg-[#292929] text-stone-300 hover:text-white"
                 }`}
@@ -1120,7 +1435,7 @@ export default function AdminPortal() {
               </div>
               {reviewStats && reviewStats.total_reviews > 0 ? (
                 <span className="text-[11px] font-mono font-bold text-amber-300 bg-[#333333] px-2 py-0.5 rounded-full">
-                  {reviewStats.average_rating.toFixed(1)} ★
+                  {reviewStats.average_rating.toFixed(1)} / 5
                 </span>
               ) : (
                 <span className="text-[11px] font-mono opacity-70">{reviews.length}</span>
@@ -1129,7 +1444,7 @@ export default function AdminPortal() {
 
             <button
               onClick={() => setActiveTab("settings")}
-              className={`admin-nav-item min-w-[148px] md:min-w-0 w-full flex items-center justify-between px-4 py-3 rounded-2xl font-bold transition ${activeTab === "settings"
+              className={`w-full flex items-center justify-between px-4 py-3 rounded-2xl font-bold transition ${activeTab === "settings"
                   ? "bg-[#ff7a00] text-white shadow-md shadow-[#ff7a00]/20"
                   : "hover:bg-[#292929] text-stone-300 hover:text-white"
                 }`}
@@ -1146,7 +1461,7 @@ export default function AdminPortal() {
             <Link
               href="/presentation"
               target="_blank"
-              className="admin-nav-item min-w-[180px] md:min-w-0 w-full flex items-center justify-between px-4 py-3 rounded-2xl font-bold text-amber-400 hover:bg-[#292929] transition border border-amber-500/30 mt-3 md:mt-3"
+              className="w-full flex items-center justify-between px-4 py-3 rounded-2xl font-bold text-amber-400 hover:bg-[#292929] transition border border-amber-500/30 mt-3"
             >
               <div className="flex items-center gap-3">
                 <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -1161,7 +1476,7 @@ export default function AdminPortal() {
           </nav>
         </div>
 
-        {/* Sidebar Footer */}
+        {/* Desktop Sidebar Footer */}
         <div className="p-5 border-t border-[#303030] bg-[#111111] text-xs text-stone-400 space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-[11px] text-stone-400">Customer QR Link:</span>
@@ -1175,9 +1490,14 @@ export default function AdminPortal() {
           </div>
           <button
             onClick={handleSignOut}
-            className="w-full py-2 bg-[#292929] hover:bg-[#343434] text-rose-300 hover:text-rose-200 rounded-xl text-xs font-bold border border-rose-900/30 transition flex items-center justify-center gap-1.5"
+            className="w-full py-2 bg-[#292929] hover:bg-[#343434] text-rose-300 hover:text-rose-200 rounded-xl text-xs font-bold border border-rose-900/30 transition flex items-center justify-center gap-2"
           >
-            <span>🔒 Staff Sign Out</span>
+            <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+            <span>Staff Sign Out</span>
           </button>
           <div className="text-[10px] text-stone-500 font-mono">
             ZCafe QR Dining Engine • v1.0
@@ -1388,8 +1708,11 @@ export default function AdminPortal() {
               <div className="rounded-3xl border-2 border-amber-400 bg-gradient-to-r from-amber-50/90 via-orange-50/60 to-amber-50/90 p-5 sm:p-6 shadow-md shadow-amber-500/10 animate-fade-in w-full">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-amber-200">
                   <div className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-500 text-white font-black text-lg shadow-sm animate-bounce">
-                      🔔
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-500 text-white font-black text-lg shadow-sm">
+                      <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                        <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                      </svg>
                     </span>
                     <div>
                       <h3 className="font-display font-black text-base sm:text-lg text-amber-950 flex items-center gap-2">
@@ -1399,7 +1722,7 @@ export default function AdminPortal() {
                         </span>
                       </h3>
                       <p className="text-xs text-amber-900/80">
-                        Guests at these tables have rung the digital concierge bell. Staff should attend immediately.
+                        Guests at these tables have requested table assistance. Staff should attend immediately.
                       </p>
                     </div>
                   </div>
@@ -1411,13 +1734,13 @@ export default function AdminPortal() {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 pt-4">
                   {pendingServiceRequests.map((req) => {
                     const isAck = req.status === "acknowledged";
-                    const typeLabels: Record<string, { label: string; icon: string; bg: string }> = {
-                      server: { label: "Waiter Call", icon: "🙋", bg: "bg-blue-100 text-blue-900 border-blue-300" },
-                      water: { label: "Water Refill", icon: "💧", bg: "bg-cyan-100 text-cyan-900 border-cyan-300" },
-                      cutlery: { label: "Cutlery & Napkins", icon: "🍴", bg: "bg-emerald-100 text-emerald-900 border-emerald-300" },
-                      bill: { label: "Bill & Check", icon: "💳", bg: "bg-amber-100 text-amber-900 border-amber-300" },
+                    const typeLabels: Record<string, { label: string; bg: string }> = {
+                      server: { label: "Waiter Call", bg: "bg-blue-100 text-blue-900 border-blue-300" },
+                      water: { label: "Water Refill", bg: "bg-cyan-100 text-cyan-900 border-cyan-300" },
+                      cutlery: { label: "Cutlery & Napkins", bg: "bg-emerald-100 text-emerald-900 border-emerald-300" },
+                      bill: { label: "Bill & Check", bg: "bg-amber-100 text-amber-900 border-amber-300" },
                     };
-                    const meta = typeLabels[req.type] || { label: req.type, icon: "🔔", bg: "bg-stone-100 text-stone-900 border-stone-300" };
+                    const meta = typeLabels[req.type] || { label: req.type, bg: "bg-stone-100 text-stone-900 border-stone-300" };
 
                     return (
                       <div
@@ -1431,7 +1754,7 @@ export default function AdminPortal() {
                               {req.table_number || "Table"}
                             </span>
                             <span className={`rounded-lg border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${meta.bg}`}>
-                              {meta.icon} {meta.label}
+                              {meta.label}
                             </span>
                           </div>
                           {req.notes && (
@@ -4004,7 +4327,7 @@ export default function AdminPortal() {
                   })}
                   className="px-2.5 py-1 rounded-xl bg-stone-100 hover:bg-[#ff7a00]/10 hover:text-[#ff7a00] text-stone-700 text-xs font-bold transition border border-stone-200"
                 >
-                  🎉 10% Welcome
+                  10% Welcome
                 </button>
                 <button
                   type="button"
@@ -4021,7 +4344,7 @@ export default function AdminPortal() {
                   })}
                   className="px-2.5 py-1 rounded-xl bg-stone-100 hover:bg-[#ff7a00]/10 hover:text-[#ff7a00] text-stone-700 text-xs font-bold transition border border-stone-200"
                 >
-                  🔥 Flat ₹100
+                  Flat ₹100
                 </button>
                 <button
                   type="button"
@@ -4038,7 +4361,7 @@ export default function AdminPortal() {
                   })}
                   className="px-2.5 py-1 rounded-xl bg-stone-100 hover:bg-[#ff7a00]/10 hover:text-[#ff7a00] text-stone-700 text-xs font-bold transition border border-stone-200"
                 >
-                  👑 VIP ₹250
+                  VIP ₹250
                 </button>
               </div>
             </div>
@@ -4613,7 +4936,7 @@ export default function AdminPortal() {
                         key={tag}
                         className="inline-flex items-center gap-1.5 rounded-2xl border border-amber-200 bg-[#fff8f0] px-3 py-1.5 text-xs font-bold text-amber-900 shadow-xs"
                       >
-                        <span>✨ {tag}</span>
+                        <span>{tag}</span>
                         <span className="rounded-full bg-amber-200/80 px-2 py-0.5 text-[10px] font-black text-amber-950 font-mono">
                           {count}
                         </span>
@@ -5762,7 +6085,7 @@ export default function AdminPortal() {
                     <div className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3.5 space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-indigo-950 text-xs flex items-center gap-1.5">
-                          <span>👥 Split Bill Calculator</span>
+                          <span>Split Bill Calculator</span>
                         </span>
                         <div className="flex items-center gap-1">
                           {[2, 3, 4, 5].map((w) => (
@@ -5829,7 +6152,7 @@ export default function AdminPortal() {
                       rel="noopener noreferrer"
                       className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg font-bold flex items-center gap-1 shadow-sm transition"
                     >
-                      <span>📄 View / PDF</span>
+                      <span>View / PDF</span>
                     </a>
                   )}
                 </div>

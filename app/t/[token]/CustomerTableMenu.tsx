@@ -871,7 +871,9 @@ export default function CustomerTableMenu({
               }`}
             >
               <div className="flex items-center gap-2">
-                <span className="text-base">{activeServiceCall.status === "acknowledged" ? "✅" : "🛎️"}</span>
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-500/20 text-xs font-bold text-amber-900">
+                  {activeServiceCall.status === "acknowledged" ? "✓" : "!"}
+                </span>
                 <span>
                   <strong className="uppercase">{activeServiceCall.type}:</strong>{" "}
                   {activeServiceCall.status === "acknowledged"
@@ -1871,7 +1873,7 @@ export default function CustomerTableMenu({
                     }}
                     className="flex-1 py-2.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-2xs"
                   >
-                    <span>⭐ Rate Dining Experience</span>
+                    <span>Rate Dining Experience</span>
                   </button>
                   <button
                     type="button"
@@ -2031,11 +2033,11 @@ export default function CustomerTableMenu({
                     ))}
                   </div>
                   <div className="text-xs font-bold text-stone-700 mt-1">
-                    {reviewForm.rating === 5 && "🌟 Outstanding & Delicious!"}
-                    {reviewForm.rating === 4 && "😋 Very Good!"}
-                    {reviewForm.rating === 3 && "🙂 Good Experience"}
-                    {reviewForm.rating === 2 && "🙁 Could Be Better"}
-                    {reviewForm.rating === 1 && "😠 Needs Urgent Improvement"}
+                    {reviewForm.rating === 5 && "Outstanding & Delicious!"}
+                    {reviewForm.rating === 4 && "Very Good!"}
+                    {reviewForm.rating === 3 && "Good Experience"}
+                    {reviewForm.rating === 2 && "Could Be Better"}
+                    {reviewForm.rating === 1 && "Needs Urgent Improvement"}
                   </div>
                 </div>
 
@@ -2112,7 +2114,7 @@ export default function CustomerTableMenu({
                   onClick={handleSubmitReview}
                   className="w-full py-3.5 bg-[#ff7a00] hover:bg-[#e96f00] text-white rounded-2xl font-bold shadow-lg shadow-[#ff7a00]/20 text-sm active:scale-95 transition"
                 >
-                  {isSubmittingReview ? "Submitting..." : "Submit Review ⭐"}
+                  {isSubmittingReview ? "Submitting..." : "Submit Review"}
                 </button>
               </div>
             )}
