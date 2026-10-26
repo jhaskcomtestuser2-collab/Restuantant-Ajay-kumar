@@ -1645,16 +1645,35 @@ export default function AdminPortal() {
       {/* MAIN ADMIN WORKSPACE (FULL-WIDTH ON LAPTOP & DESKTOP) */}
       {/* ------------------------------------------------------------- */}
       <main className="min-w-0 w-full flex-1 overflow-y-auto bg-[radial-gradient(circle_at_top_right,_rgba(255,226,199,0.65),_transparent_34%),#f7f7f7] p-4 sm:p-6 lg:p-8 xl:p-10">
-        {/* Top Header */}
-        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[#e8e8e8] w-full">
+        {/* Top Operations Command Bar */}
+        <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-stone-200/80 w-full">
           <div>
-            <div className="text-[11px] uppercase font-bold tracking-widest text-[#ff7a00] flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-[#ff7a00]" />
-              <span>Admin &amp; Operations Control</span>
+            <div className="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-[10.5px] font-black uppercase tracking-[0.2em] text-amber-800">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-amber-500" />
+              </span>
+              <span>Operations &amp; Command Center</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-display font-black text-stone-900 capitalize mt-1">
-              {activeTab === "tables" ? "Table & QR Code Management" : activeTab}
-            </h1>
+            <div className="flex items-center gap-3 mt-1.5">
+              <h1 className="text-2xl sm:text-3xl font-display font-black text-stone-900 capitalize tracking-tight">
+                {activeTab === "tables"
+                  ? "Table & QR Code Management"
+                  : activeTab === "dashboard"
+                  ? "Operations Dashboard"
+                  : activeTab === "orders"
+                  ? "Live Orders Queue"
+                  : activeTab === "billing"
+                  ? "Billing & Settlement"
+                  : activeTab === "reports"
+                  ? "Analytics & Performance"
+                  : activeTab}
+              </h1>
+              <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-stone-100 text-stone-600 border border-stone-200">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                Live Telemetry
+              </span>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
@@ -1663,7 +1682,7 @@ export default function AdminPortal() {
               type="button"
               onClick={handleToggleOrdering}
               disabled={isTogglingOrders}
-              className={`px-3.5 py-2 rounded-2xl text-xs font-bold transition flex items-center gap-2.5 border shadow-sm cursor-pointer ${
+              className={`px-3.5 py-2 rounded-2xl text-xs font-bold transition flex items-center gap-2.5 border shadow-xs cursor-pointer ${
                 settings?.is_ordering_enabled !== false
                   ? "bg-emerald-50 text-emerald-900 border-emerald-300 hover:bg-emerald-100/90"
                   : "bg-rose-50 text-rose-900 border-rose-300 hover:bg-rose-100/90 animate-pulse"
@@ -1695,17 +1714,18 @@ export default function AdminPortal() {
 
             <button
               onClick={loadAllData}
-              className="secondary-button px-4 text-xs"
+              className="inline-flex items-center gap-1.5 rounded-2xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-bold text-stone-700 shadow-xs hover:bg-stone-50 active:scale-95 transition"
             >
-              <svg className="w-3.5 h-3.5 text-stone-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              <svg className={`w-3.5 h-3.5 text-stone-600 ${loading ? "animate-spin" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
               </svg>
               <span>Refresh Data</span>
             </button>
+
             <Link
               href="/kitchen"
               target="_blank"
-              className="primary-button px-4 text-xs"
+              className="inline-flex items-center gap-1.5 rounded-2xl bg-[#ff7a00] px-4 py-2 text-xs font-black text-white shadow-[0_4px_14px_rgba(255,122,0,0.25)] hover:bg-[#e66e00] active:scale-95 transition"
             >
               <span>Kitchen Display</span>
               <span className="font-mono text-xs">↗</span>
@@ -1734,108 +1754,161 @@ export default function AdminPortal() {
         {/* ============================================================= */}
         {activeTab === "dashboard" && (
           <div className="space-y-6 pt-6 w-full">
-            {/* Full-width Hero Greeting Banner */}
-            <div className="flex flex-col justify-between gap-5 rounded-3xl border border-[#ffd7b0] bg-gradient-to-r from-[#fff3e8] via-[#fff0e1] to-[#ffe6cf] px-7 py-6 sm:flex-row sm:items-center shadow-sm w-full">
-              <div>
-                <p className="text-[11px] font-black uppercase tracking-[.2em] text-[#ff7a00]">
-                  ZCafe Restaurant Operations
-                </p>
-                <h2 className="mt-1 text-xl sm:text-2xl font-display font-black tracking-tight text-[#6f3500]">
-                  Your dining room is ready for service.
-                </h2>
-                <p className="mt-1 text-xs sm:text-sm text-[#5f5f5f]">
-                  {tables.length} tables active • {pendingOrders.length} orders awaiting manager review • {kitchenOrders.length} orders cooking.
-                </p>
-              </div>
-              <div className="flex items-center gap-2.5">
-                <button
-                  onClick={() => setIsAddTableOpen(true)}
-                  className="secondary-button shrink-0 border-[#ffc58b] px-4 text-xs text-[#d86400]"
-                >
-                  + Add Table
-                </button>
-                <button
-                  onClick={() => setActiveTab("tables")}
-                  className="primary-button shrink-0 px-5 text-xs"
-                >
-                  Manage Tables &rarr;
-                </button>
+            {/* Executive Operations Command Banner */}
+            <div className="relative overflow-hidden rounded-3xl border border-[#d4af37]/35 bg-gradient-to-br from-[#1c1917] via-[#141210] to-[#0c0a09] p-6 sm:p-7 text-white shadow-xl w-full">
+              {/* Subtle ambient lighting */}
+              <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-amber-500/10 blur-3xl" />
+              <div className="pointer-events-none absolute -left-20 -bottom-20 h-64 w-64 rounded-full bg-[#ff7a00]/10 blur-3xl" />
+
+              <div className="relative z-10 flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#d4af37]/40 bg-amber-400/10 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-[0.22em] text-amber-300">
+                      <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
+                      Z CAFE &amp; RESTRO • LIVE SHIFT
+                    </span>
+                    <span className="text-[11px] font-mono text-stone-400">
+                      Floor Ops ID #{new Date().toISOString().slice(0, 10).replace(/-/g, "")}
+                    </span>
+                  </div>
+                  <h2 className="mt-2 text-xl sm:text-2xl lg:text-3xl font-display font-black tracking-tight text-white">
+                    Dining Room &amp; Kitchen Operations Active
+                  </h2>
+                  <p className="mt-1.5 text-xs sm:text-sm text-stone-300 flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-amber-300">{tables.length} Total Tables</span>
+                    <span className="text-stone-500">•</span>
+                    <span className="font-semibold text-emerald-300">{availableTablesCount} Ready for Guests</span>
+                    <span className="text-stone-500">•</span>
+                    <span className="font-semibold text-amber-400">{pendingOrders.length} Awaiting Approval</span>
+                    <span className="text-stone-500">•</span>
+                    <span className="font-semibold text-purple-300">{kitchenOrders.length} Cooking in Kitchen</span>
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  <button
+                    onClick={() => setIsAddTableOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-2xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-white backdrop-blur-md hover:bg-white/20 active:scale-95 transition"
+                  >
+                    <span>+ Add Table</span>
+                  </button>
+                  <button
+                    onClick={() => setActiveTab("tables")}
+                    className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-amber-500 to-[#ff7a00] px-5 py-2.5 text-xs font-black text-white shadow-lg shadow-amber-500/25 hover:brightness-110 active:scale-95 transition"
+                  >
+                    <span>Manage Tables</span>
+                    <span>&rarr;</span>
+                  </button>
+                </div>
               </div>
             </div>
 
             {/* Top KPI Cards - Full Width Grid */}
-            <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-4 w-full">
-              <div className="bg-white p-4.5 rounded-3xl border border-[#e8e8e8] shadow-sm hover:shadow-md transition">
-                <span className="text-[11px] font-bold text-amber-800 uppercase tracking-wider block">
-                  Active Tables
-                </span>
+            <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3.5 sm:gap-4 w-full">
+              {/* 1. Active Tables */}
+              <div className="group relative overflow-hidden rounded-3xl border border-stone-200/80 bg-white p-4.5 shadow-xs hover:border-amber-400 hover:shadow-md transition">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10.5px] font-bold text-stone-500 uppercase tracking-wider">
+                    Active Tables
+                  </span>
+                  <span className="h-2 w-2 rounded-full bg-amber-500" />
+                </div>
                 <div className="text-3xl font-black font-mono text-stone-900 mt-1">
                   {activeTablesCount}
                 </div>
                 <span className="text-[11px] text-stone-500 font-medium">Occupied dining</span>
               </div>
 
-              <div className="bg-white p-4.5 rounded-3xl border border-[#e8e8e8] shadow-sm hover:shadow-md transition">
-                <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider block">
-                  Available
-                </span>
+              {/* 2. Available Tables */}
+              <div className="group relative overflow-hidden rounded-3xl border border-stone-200/80 bg-white p-4.5 shadow-xs hover:border-emerald-400 hover:shadow-md transition">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10.5px] font-bold text-emerald-800 uppercase tracking-wider">
+                    Available
+                  </span>
+                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                </div>
                 <div className="text-3xl font-black font-mono text-emerald-700 mt-1">
                   {availableTablesCount}
                 </div>
                 <span className="text-[11px] text-stone-500 font-medium">Ready for guests</span>
               </div>
 
-              <div className={`p-4.5 rounded-3xl border shadow-sm transition ${pendingOrders.length > 0
-                  ? "bg-amber-50/80 border-amber-400 shadow-amber-500/10"
-                  : "bg-white border-[#e8e8e8]"
-                }`}>
-                <span className="text-[11px] font-bold text-amber-900 uppercase tracking-wider block">
-                  New Orders
-                </span>
+              {/* 3. New Orders */}
+              <div className={`group relative overflow-hidden rounded-3xl border p-4.5 shadow-xs transition ${
+                pendingOrders.length > 0
+                  ? "bg-amber-50 border-amber-400 shadow-amber-500/10 ring-1 ring-amber-400/50"
+                  : "bg-white border-stone-200/80 hover:border-amber-300 hover:shadow-md"
+              }`}>
+                <div className="flex items-center justify-between">
+                  <span className="text-[10.5px] font-bold text-amber-900 uppercase tracking-wider">
+                    New Orders
+                  </span>
+                  {pendingOrders.length > 0 && (
+                    <span className="h-2 w-2 rounded-full bg-amber-500 animate-ping" />
+                  )}
+                </div>
                 <div className="text-3xl font-black font-mono text-amber-700 mt-1">
                   {pendingOrders.length}
                 </div>
-                <span className="text-[11px] text-amber-800 font-bold">Needs Approval</span>
+                <span className="text-[11px] font-bold text-amber-800">
+                  {pendingOrders.length > 0 ? "Action Required" : "Up to date"}
+                </span>
               </div>
 
-              <div className="bg-white p-4.5 rounded-3xl border border-[#e8e8e8] shadow-sm hover:shadow-md transition">
-                <span className="text-[11px] font-bold text-purple-800 uppercase tracking-wider block">
-                  Cooking
-                </span>
+              {/* 4. Cooking */}
+              <div className="group relative overflow-hidden rounded-3xl border border-stone-200/80 bg-white p-4.5 shadow-xs hover:border-purple-400 hover:shadow-md transition">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10.5px] font-bold text-purple-800 uppercase tracking-wider">
+                    Cooking
+                  </span>
+                  <span className="h-2 w-2 rounded-full bg-purple-500" />
+                </div>
                 <div className="text-3xl font-black font-mono text-purple-700 mt-1">
                   {kitchenOrders.length}
                 </div>
                 <span className="text-[11px] text-stone-500 font-medium">In the kitchen</span>
               </div>
 
-              <div className="bg-white p-4.5 rounded-3xl border border-[#e8e8e8] shadow-sm hover:shadow-md transition">
-                <span className="text-[11px] font-bold text-blue-800 uppercase tracking-wider block">
-                  Ready
-                </span>
+              {/* 5. Ready */}
+              <div className="group relative overflow-hidden rounded-3xl border border-stone-200/80 bg-white p-4.5 shadow-xs hover:border-blue-400 hover:shadow-md transition">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10.5px] font-bold text-blue-800 uppercase tracking-wider">
+                    Ready
+                  </span>
+                  <span className="h-2 w-2 rounded-full bg-blue-500" />
+                </div>
                 <div className="text-3xl font-black font-mono text-blue-700 mt-1">
                   {readyOrders.length}
                 </div>
                 <span className="text-[11px] text-stone-500 font-medium">Ready to serve</span>
               </div>
 
-              <div className="bg-white p-4.5 rounded-3xl border border-[#e8e8e8] shadow-sm hover:shadow-md transition">
-                <span className="text-[11px] font-bold text-stone-600 uppercase tracking-wider block">
-                  Today Orders
-                </span>
+              {/* 6. Today Orders */}
+              <div className="group relative overflow-hidden rounded-3xl border border-stone-200/80 bg-white p-4.5 shadow-xs hover:border-stone-400 hover:shadow-md transition">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10.5px] font-bold text-stone-600 uppercase tracking-wider">
+                    Today Orders
+                  </span>
+                  <span className="h-2 w-2 rounded-full bg-stone-400" />
+                </div>
                 <div className="text-3xl font-black font-mono text-stone-900 mt-1">
                   {reports?.today_orders ?? orders.length}
                 </div>
-                <span className="text-[11px] text-stone-500 font-medium">Recorded orders</span>
+                <span className="text-[11px] text-stone-500 font-medium">Recorded tickets</span>
               </div>
 
-              <div className="bg-[#1c1c1c] text-white p-4.5 rounded-3xl border border-[#303030] shadow-md">
-                <span className="text-[11px] font-bold text-amber-400 uppercase tracking-wider block">
-                  Today Sales
-                </span>
-                <div className="text-2xl sm:text-3xl font-black font-mono text-white mt-1">
-                  ₹{(reports?.today_sales ?? 0).toFixed(0)}
+              {/* 7. Today Sales */}
+              <div className="group relative overflow-hidden rounded-3xl border border-[#d4af37]/40 bg-gradient-to-br from-[#1c1917] to-[#12100e] p-4.5 text-white shadow-md hover:border-amber-400 transition">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10.5px] font-bold text-amber-400 uppercase tracking-wider">
+                    Today Sales
+                  </span>
+                  <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
                 </div>
-                <span className="text-[11px] text-stone-400 font-medium">Collected revenue</span>
+                <div className="text-2xl sm:text-3xl font-black font-mono text-amber-300 mt-1">
+                  ₹{(reports?.today_sales ?? 0).toLocaleString("en-IN")}
+                </div>
+                <span className="text-[11px] text-stone-400 font-medium">Settled revenue</span>
               </div>
             </div>
 

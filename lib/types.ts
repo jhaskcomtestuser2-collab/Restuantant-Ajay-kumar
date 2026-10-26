@@ -320,6 +320,12 @@ export interface DietBreakdown {
   veg_revenue: number;
   non_veg_revenue: number;
   veg_percentage: number;
+  non_veg_percentage: number;
+  catalog_veg_count: number;
+  catalog_non_veg_count: number;
+  catalog_veg_percentage: number;
+  catalog_non_veg_percentage: number;
+  has_order_data: boolean;
 }
 
 export interface TaxAndDiscounts {

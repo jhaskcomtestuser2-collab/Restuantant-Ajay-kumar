@@ -4,7 +4,7 @@ import type {
   ReportsSummary, RestaurantSettings, RestaurantTable, SessionStatus, TableSession,
   Coupon, CustomerProfile, CustomerVisit,
   ServiceRequest, ServiceRequestStatus, ServiceRequestType,
-  CustomerReview, ReviewStats, MenuItemAddon,
+  CustomerReview, ReviewStats, MenuItemAddon, DietBreakdown,
 } from "@/lib/types";
 import { getMongoDb } from "@/lib/mongodb";
 import type { Db } from "mongodb";
@@ -1092,7 +1092,23 @@ export async function getReports(range: "today" | "week" | "all" = "today"): Pro
 
   // 6. Dietary Demand (Vegetarian vs Non-Vegetarian)
   const itemVegMap = new Map<string, boolean>();
-  items.forEach((it) => itemVegMap.set(it.name.toLowerCase(), Boolean(it.is_vegetarian)));
+  let catalogVegCount = 0;
+  let catalogNonVegCount = 0;
+
+  items.forEach((it) => {
+    const isVeg = Boolean(it.is_vegetarian);
+    if (isVeg) catalogVegCount++;
+    else catalogNonVegCount++;
+
+    if (it.id) itemVegMap.set(it.id, isVeg);
+    if (it.name) {
+      itemVegMap.set(it.name.trim().toLowerCase(), isVeg);
+    }
+  });
+
+  const totalCatalogItems = catalogVegCount + catalogNonVegCount;
+  const catalogVegPct = totalCatalogItems > 0 ? Math.round((catalogVegCount / totalCatalogItems) * 100) : 50;
+  const catalogNonVegPct = totalCatalogItems > 0 ? 100 - catalogVegPct : 50;
 
   let vegQty = 0;
   let nonVegQty = 0;
@@ -1103,7 +1119,43 @@ export async function getReports(range: "today" | "week" | "all" = "today"): Pro
     .filter((order) => order.status !== "rejected")
     .forEach((order) => {
       (order.items || []).forEach((it) => {
-        const isVeg = itemVegMap.get(it.item_name.toLowerCase()) ?? true;
+        let isVeg: boolean | undefined = undefined;
+
+        // 1. Match by menu_item_id
+        if (it.menu_item_id && itemVegMap.has(it.menu_item_id)) {
+          isVeg = itemVegMap.get(it.menu_item_id);
+        }
+
+        // 2. Match by exact item_name
+        if (isVeg === undefined && it.item_name) {
+          const rawName = it.item_name.trim().toLowerCase();
+          if (itemVegMap.has(rawName)) {
+            isVeg = itemVegMap.get(rawName);
+          } else {
+            // 3. Strip variant suffix e.g. "Pizza (Medium)" -> "Pizza"
+            const strippedName = rawName.replace(/\s*\([^)]*\)\s*$/, "").trim();
+            if (itemVegMap.has(strippedName)) {
+              isVeg = itemVegMap.get(strippedName);
+            } else {
+              // 4. Substring match against catalog item names
+              for (const [key, val] of itemVegMap.entries()) {
+                if (key.length > 3 && (rawName.includes(key) || strippedName.includes(key))) {
+                  isVeg = val;
+                  break;
+                }
+              }
+            }
+          }
+        }
+
+        // 5. Fallback keyword inspection for non-veg culinary ingredients
+        if (isVeg === undefined) {
+          const lower = (it.item_name || "").toLowerCase();
+          const nonVegKeywords = ["chicken", "mutton", "fish", "egg", "prawn", "meat", "pork", "beef", "bacon", "wings", "tikka platter", "non-veg", "nonveg"];
+          const isNonVeg = nonVegKeywords.some((kw) => lower.includes(kw));
+          isVeg = !isNonVeg;
+        }
+
         const qty = Number(it.quantity) || 1;
         const rev = Number(it.line_total) || (Number(it.unit_price) * qty) || 0;
         if (isVeg) {
@@ -1117,12 +1169,22 @@ export async function getReports(range: "today" | "week" | "all" = "today"): Pro
     });
 
   const totalDietQty = vegQty + nonVegQty;
+  const hasOrderData = totalDietQty > 0;
+  const vegPct = hasOrderData ? Math.round((vegQty / totalDietQty) * 100) : 0;
+  const nonVegPct = hasOrderData ? 100 - vegPct : 0;
+
   const diet_breakdown = {
     veg_quantity: vegQty,
     non_veg_quantity: nonVegQty,
     veg_revenue: vegRev,
     non_veg_revenue: nonVegRev,
-    veg_percentage: totalDietQty > 0 ? Math.round((vegQty / totalDietQty) * 100) : 50,
+    veg_percentage: vegPct,
+    non_veg_percentage: nonVegPct,
+    catalog_veg_count: catalogVegCount,
+    catalog_non_veg_count: catalogNonVegCount,
+    catalog_veg_percentage: catalogVegPct,
+    catalog_non_veg_percentage: catalogNonVegPct,
+    has_order_data: hasOrderData,
   };
 
   // 7. Taxes & Discounts
