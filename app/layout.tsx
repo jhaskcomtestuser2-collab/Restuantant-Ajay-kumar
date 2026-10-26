@@ -9,10 +9,11 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "ZCafe & Restro | QR Dining & Restaurant Workspace",
-  description: "Scan your table QR code, browse the current menu, and send your order to the restaurant team—no app download needed.",
+  title: "Z CAFE & RESTRO | Luxury Dining & Smart QR Orders",
+  description: "Scan your table QR code, browse the gourmet menu, and send your order to the kitchen—Good Food • Great Vibes • Together.",
   icons: {
-    icon: "/favicon.ico",
+    icon: "/image.png",
+    apple: "/image.png",
   },
 };
 

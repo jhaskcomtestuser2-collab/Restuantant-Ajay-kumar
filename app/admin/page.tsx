@@ -699,6 +699,7 @@ export default function AdminPortal() {
   const [generatedInvoice, setGeneratedInvoice] = useState<Invoice | null>(null);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<PaymentMethod>("cash");
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+  const [isBillPaidSuccess, setIsBillPaidSuccess] = useState(false);
 
   const hasOpenDialog = Boolean(
     selectedTableForQR || isAddTableOpen || isAddItemModalOpen || isAddCategoryOpen || selectedSessionForBill,
@@ -723,7 +724,10 @@ export default function AdminPortal() {
       else if (isAddTableOpen) setIsAddTableOpen(false);
       else if (isAddItemModalOpen) setIsAddItemModalOpen(false);
       else if (isAddCategoryOpen) setIsAddCategoryOpen(false);
-      else if (selectedSessionForBill) setSelectedSessionForBill(null);
+      else if (selectedSessionForBill) {
+        setSelectedSessionForBill(null);
+        setIsBillPaidSuccess(false);
+      }
     }
 
     function handleKeyDown(event: KeyboardEvent) {
@@ -756,14 +760,170 @@ export default function AdminPortal() {
     setSelectedSessionForBill(session);
     setBillDiscount(0);
     setGeneratedInvoice(null);
+    setIsBillPaidSuccess(false);
     try {
       const res = await fetch(`/api/sessions/${session.id}`);
       if (res.ok) {
         const d = await res.json();
         setSessionDetail(d.session);
+        if (d.session.invoice) {
+          setGeneratedInvoice(d.session.invoice);
+          if (d.session.status === "paid") {
+            setIsBillPaidSuccess(true);
+          }
+        }
       }
     } catch (e) {
       console.error(e);
+    }
+  };
+
+  const printInvoiceReceipt = (inv: Invoice, ordersList?: Order[]) => {
+    const rawItems = inv.items && inv.items.length > 0
+      ? inv.items
+      : (ordersList || []).flatMap((o) => o.items || []);
+    const items = rawItems;
+    const taxRate = settings?.tax_percentage ?? 5;
+    const formattedDate = new Date(inv.generated_at || Date.now()).toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+    const formattedTime = new Date(inv.generated_at || Date.now()).toLocaleTimeString("en-IN", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    });
+
+    const receiptHtml = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Receipt - ${inv.invoice_number}</title>
+  <style>
+    @media print {
+      @page { size: 80mm auto; margin: 0; }
+      body { margin: 0; padding: 10px 14px; width: 80mm; font-size: 12px; }
+      .no-print { display: none !important; }
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Courier New", monospace;
+      padding: 16px;
+      max-width: 320px;
+      margin: 0 auto;
+      color: #111;
+      font-size: 12px;
+      line-height: 1.4;
+      background: #fff;
+    }
+    .header { text-align: center; margin-bottom: 8px; }
+    .brand { font-size: 16px; font-weight: 900; letter-spacing: 0.5px; text-transform: uppercase; margin: 0; }
+    .sub { font-size: 10px; color: #444; margin: 2px 0; }
+    .dashed { border-top: 1px dashed #555; margin: 8px 0; }
+    .meta { font-size: 11px; margin: 6px 0; }
+    .meta-row { display: flex; justify-content: space-between; margin-bottom: 2px; }
+    table { width: 100%; font-size: 11px; border-collapse: collapse; margin: 6px 0; }
+    th { text-align: left; padding: 4px 0; border-bottom: 1px dashed #555; font-size: 10px; text-transform: uppercase; }
+    td { padding: 4px 0; vertical-align: top; }
+    .num { text-align: right; }
+    .center { text-align: center; }
+    .totals { margin-top: 6px; font-size: 11px; }
+    .tot-row { display: flex; justify-content: space-between; padding: 2px 0; }
+    .grand { font-size: 14px; font-weight: 900; border-top: 1px dashed #222; border-bottom: 1px dashed #222; padding: 6px 0; margin: 6px 0; }
+    .paid-stamp { text-align: center; font-size: 12px; font-weight: 800; padding: 5px; border: 1.5px solid #111; margin: 10px 0; letter-spacing: 1px; text-transform: uppercase; }
+    .footer { text-align: center; font-size: 10px; color: #555; margin-top: 10px; }
+    .print-btn-bar { margin-bottom: 12px; text-align: center; }
+    .print-btn { background: #ff7a00; color: #fff; border: none; padding: 8px 16px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="print-btn-bar no-print">
+    <button class="print-btn" onclick="window.print()">Print Receipt</button>
+  </div>
+  <div class="header">
+    <div class="brand">${settings?.name || "Z CAFE & RESTRO"}</div>
+    <div class="sub">${settings?.address || "Beur Jail Road, Anisabad, Patna, Bihar 800002"}</div>
+    <div class="sub">Phone: ${settings?.phone || "+91 98765 43210"}</div>
+    ${settings?.gst_number ? `<div class="sub">GSTIN: ${settings.gst_number}</div>` : ""}
+  </div>
+  <div class="dashed"></div>
+  <div class="meta">
+    <div class="meta-row"><span><strong>Invoice:</strong> ${inv.invoice_number}</span><span><strong>Table:</strong> ${inv.table_number || selectedSessionForBill?.table_number || ""}</span></div>
+    <div class="meta-row"><span><strong>Date:</strong> ${formattedDate}</span><span><strong>Time:</strong> ${formattedTime}</span></div>
+    <div class="meta-row"><span><strong>Session:</strong> TS-${selectedSessionForBill?.session_number || ""}</span><span><strong>Mode:</strong> ${((inv as any).payment_method || selectedPaymentMethod).toUpperCase()}</span></div>
+  </div>
+  <div class="dashed"></div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 50%;">Item</th>
+        <th class="center" style="width: 15%;">Qty</th>
+        <th class="num" style="width: 15%;">Rate</th>
+        <th class="num" style="width: 20%;">Total</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${items.map((it: any) => `
+        <tr>
+          <td>${it.item_name}</td>
+          <td class="center">${it.quantity}</td>
+          <td class="num">₹${Number(it.unit_price).toFixed(0)}</td>
+          <td class="num">₹${Number(it.line_total).toFixed(0)}</td>
+        </tr>
+      `).join("")}
+    </tbody>
+  </table>
+  <div class="dashed"></div>
+  <div class="totals">
+    <div class="tot-row"><span>Subtotal:</span><span>₹${Number(inv.subtotal).toFixed(2)}</span></div>
+    <div class="tot-row"><span>GST / Tax (${taxRate}%):</span><span>₹${Number(inv.tax).toFixed(2)}</span></div>
+    ${Number(inv.discount) > 0 ? `<div class="tot-row"><span>Discount:</span><span>-₹${Number(inv.discount).toFixed(2)}</span></div>` : ""}
+    <div class="tot-row grand"><span>NET PAYABLE:</span><span>₹${Number(inv.grand_total).toFixed(2)}</span></div>
+  </div>
+  <div class="paid-stamp">PAID BY ${((inv as any).payment_method || selectedPaymentMethod).toUpperCase()}</div>
+  <div class="footer">
+    ${settings?.invoice_footer || "Thank you for dining at Z CAFE & RESTRO!"}<br>
+    Please visit us again
+  </div>
+  <script>
+    window.addEventListener("load", function() {
+      setTimeout(function() {
+        window.print();
+      }, 150);
+    });
+  </script>
+</body>
+</html>`;
+
+    const printWindow = window.open("", "_blank", "width=380,height=620");
+    if (printWindow) {
+      printWindow.document.open();
+      printWindow.document.write(receiptHtml);
+      printWindow.document.close();
+    } else {
+      const printIframe = document.createElement("iframe");
+      printIframe.style.position = "fixed";
+      printIframe.style.right = "0";
+      printIframe.style.bottom = "0";
+      printIframe.style.width = "0";
+      printIframe.style.height = "0";
+      printIframe.style.border = "none";
+      document.body.appendChild(printIframe);
+      const doc = printIframe.contentWindow?.document;
+      if (doc) {
+        doc.open();
+        doc.write(receiptHtml);
+        doc.close();
+        printIframe.contentWindow?.focus();
+        setTimeout(() => {
+          printIframe.contentWindow?.print();
+          setTimeout(() => {
+            if (document.body.contains(printIframe)) {
+              document.body.removeChild(printIframe);
+            }
+          }, 3000);
+        }, 300);
+      }
     }
   };
 
@@ -810,14 +970,19 @@ export default function AdminPortal() {
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || "Failed to generate bill");
 
-      const pdfUrl = await uploadInvoiceToCloudinary(d.invoice);
-      if (pdfUrl) {
-        d.invoice.pdf_url = pdfUrl;
-        await saveInvoiceCloudinaryUrl(d.invoice.id, pdfUrl);
-      }
       setGeneratedInvoice(d.invoice);
       showToast(`Bill generated: ${d.invoice.invoice_number}`);
       loadAllData();
+
+      // Automatically trigger clean print for bill slip
+      printInvoiceReceipt(d.invoice, sessionDetail?.orders);
+
+      uploadInvoiceToCloudinary(d.invoice).then((pdfUrl) => {
+        if (pdfUrl) {
+          d.invoice.pdf_url = pdfUrl;
+          saveInvoiceCloudinaryUrl(d.invoice.id, pdfUrl);
+        }
+      });
     } catch (e: any) {
       alert(e.message);
     }
@@ -841,16 +1006,20 @@ export default function AdminPortal() {
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || "Failed to record payment");
 
-      const pdfUrl = await uploadInvoiceToCloudinary(d.invoice);
-      if (pdfUrl) {
-        d.invoice.pdf_url = pdfUrl;
-        await saveInvoiceCloudinaryUrl(d.invoice.id, pdfUrl);
-      }
       setGeneratedInvoice(d.invoice);
-      showToast(d.message || "Payment completed. Table is now available.");
+      setIsBillPaidSuccess(true);
+      showToast(d.message || "Payment completed & bill generated. Table is now available.");
       await loadAllData();
-      setSelectedSessionForBill(null);
-      setSessionDetail(null);
+
+      // Automatically trigger receipt print!
+      printInvoiceReceipt(d.invoice, sessionDetail?.orders);
+
+      uploadInvoiceToCloudinary(d.invoice).then((pdfUrl) => {
+        if (pdfUrl) {
+          d.invoice.pdf_url = pdfUrl;
+          saveInvoiceCloudinaryUrl(d.invoice.id, pdfUrl);
+        }
+      });
     } catch (e: any) {
       alert(e.message);
     } finally {
@@ -945,7 +1114,7 @@ export default function AdminPortal() {
       {/* MOBILE STICKY TOP BAR (PHONE ONLY) */}
       {/* ------------------------------------------------------------- */}
       <div className="sticky top-0 z-30 flex items-center justify-between border-b border-[#303030] bg-[#171717] px-4 py-3 text-stone-200 shadow-md md:hidden">
-        <BrandLogo name={settings?.name || "ZCafe & Restro"} subtitle="MANAGER" inverse />
+        <BrandLogo name={settings?.name || "Z CAFE & RESTRO"} subtitle="MANAGER" size="sm" inverse />
 
         <div className="flex items-center gap-2">
           <button
@@ -980,7 +1149,7 @@ export default function AdminPortal() {
           <div className="relative flex w-72 max-w-[85vw] flex-col justify-between border-r border-[#303030] bg-[#171717] text-stone-300 shadow-2xl">
             {/* Drawer Header */}
             <div className="flex items-center justify-between border-b border-[#303030] p-4">
-              <BrandLogo name={settings?.name || "ZCafe & Restro"} subtitle="MANAGER SUITE" inverse />
+              <BrandLogo name={settings?.name || "Z CAFE & RESTRO"} subtitle="MANAGER SUITE" size="md" inverse />
               <button
                 type="button"
                 onClick={() => setMobileSidebarOpen(false)}
@@ -1229,7 +1398,7 @@ export default function AdminPortal() {
         <div>
           {/* Brand Header */}
           <div className="p-6 border-b border-[#303030] flex items-center justify-between">
-            <BrandLogo name={settings?.name || "ZCafe & Restro"} subtitle="MANAGER SUITE" inverse />
+            <BrandLogo name={settings?.name || "Z CAFE & RESTRO"} subtitle="MANAGER SUITE" size="lg" inverse />
           </div>
 
           {/* Nav Items */}
@@ -6247,49 +6416,113 @@ export default function AdminPortal() {
                 );
               })()}
 
-              {generatedInvoice && (
-                <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center justify-between text-xs my-2">
-                  <div>
-                    <div className="font-bold text-emerald-900">
-                      Invoice #{generatedInvoice.invoice_number}
+              {isBillPaidSuccess ? (
+                <div className="space-y-3 pt-3 border-t border-stone-200 animate-in fade-in">
+                  <div className="p-4 bg-emerald-50 border border-emerald-300 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                    <div>
+                      <div className="font-extrabold text-emerald-950 text-sm flex items-center gap-2">
+                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                        <span>Payment Completed &amp; Table Freed</span>
+                      </div>
+                      <div className="text-emerald-800 mt-1 text-[11px]">
+                        Invoice #{generatedInvoice?.invoice_number} • Paid via {selectedPaymentMethod.toUpperCase()}
+                      </div>
                     </div>
-                    <div className="text-emerald-700 text-[11px]">
-                      {generatedInvoice.pdf_url ? "Saved to Cloudinary invoice storage" : "Invoice generated and ready to print"}
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => generatedInvoice && printInvoiceReceipt(generatedInvoice, sessionDetail?.orders)}
+                        className="px-3.5 py-2 bg-[#ff7a00] hover:bg-[#e96f00] text-white font-bold rounded-xl shadow-xs transition flex items-center gap-1.5 text-xs cursor-pointer"
+                      >
+                        <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <polyline points="6 9 6 2 18 2 18 9" />
+                          <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                          <rect x="6" y="14" width="12" height="8" />
+                        </svg>
+                        <span>Print Receipt</span>
+                      </button>
+                      {generatedInvoice?.pdf_url && (
+                        <a
+                          href={generatedInvoice.pdf_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl shadow-xs transition text-xs"
+                        >
+                          View / PDF
+                        </a>
+                      )}
                     </div>
                   </div>
-                  <button type="button" onClick={() => window.print()} className="px-3 py-1.5 bg-[#ff7a00] hover:bg-[#e96f00] text-white rounded-lg font-bold shadow-sm transition">Print invoice</button>
-                  {generatedInvoice.pdf_url && (
-                    <a
-                      href={generatedInvoice.pdf_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg font-bold flex items-center gap-1 shadow-sm transition"
-                    >
-                      <span>View / PDF</span>
-                    </a>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedSessionForBill(null);
+                      setSessionDetail(null);
+                      setIsBillPaidSuccess(false);
+                    }}
+                    className="w-full py-3 bg-stone-900 hover:bg-black text-white font-bold rounded-2xl text-xs transition shadow-md"
+                  >
+                    Done / Close Modal
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-3 pt-2">
+                  {generatedInvoice && (
+                    <div className="p-3 bg-amber-50 border border-amber-300 rounded-2xl flex items-center justify-between text-xs">
+                      <div>
+                        <div className="font-bold text-amber-950">
+                          Invoice #{generatedInvoice.invoice_number} (Draft Slip)
+                        </div>
+                        <div className="text-amber-800 text-[11px]">
+                          Bill calculated. Ready to settle payment and free table.
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => printInvoiceReceipt(generatedInvoice, sessionDetail?.orders)}
+                        className="px-3 py-1.5 bg-[#ff7a00] hover:bg-[#e96f00] text-white rounded-xl font-bold shadow-xs transition flex items-center gap-1.5"
+                      >
+                        <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <polyline points="6 9 6 2 18 2 18 9" />
+                          <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                          <rect x="6" y="14" width="12" height="8" />
+                        </svg>
+                        <span>Print Slip</span>
+                      </button>
+                    </div>
                   )}
+
+                  <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={handleGenerateBill}
+                      className="py-3 px-4 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold rounded-2xl text-xs transition border border-stone-200 flex items-center justify-center gap-1.5"
+                      title="Print bill slip for customer before payment"
+                    >
+                      <svg className="w-3.5 h-3.5 text-stone-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="6 9 6 2 18 2 18 9" />
+                        <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                        <rect x="6" y="14" width="12" height="8" />
+                      </svg>
+                      <span>Print Bill Slip</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isProcessingPayment}
+                      onClick={handleMarkAsPaid}
+                      className="flex-1 py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-2xl text-xs transition shadow-md hover:shadow-lg flex items-center justify-center gap-2 active:scale-98"
+                    >
+                      <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                      <span>
+                        {isProcessingPayment ? "Recording Payment..." : "Mark as Paid, Generate Bill & Print"}
+                      </span>
+                    </button>
+                  </div>
                 </div>
               )}
-
-              <div className="flex gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={handleGenerateBill}
-                  className="flex-1 py-3.5 bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold rounded-2xl text-xs transition"
-                >
-                  Generate Bill Only
-                </button>
-                <button
-                  type="button"
-                  disabled={isProcessingPayment}
-                  onClick={handleMarkAsPaid}
-                  className="flex-2 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-2xl text-xs transition shadow-lg flex items-center justify-center gap-1.5"
-                >
-                  <span>
-                    {isProcessingPayment ? "Recording Payment..." : "Mark as Paid & Free Table"}
-                  </span>
-                </button>
-              </div>
             </div>
           </div>
         </div>

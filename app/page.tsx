@@ -242,16 +242,20 @@ export default function HomePage() {
           </div>
 
           <div className="relative z-10 mx-auto flex flex-col items-center justify-center px-4 text-center">
-            <div className="relative mb-4 flex h-20 w-20 sm:h-24 sm:w-24 items-center justify-center rounded-2xl bg-[#1e1c1a] p-3 shadow-2xl ring-1 ring-orange-500/40">
-              <img src="/zcafe-logo.png" alt="" className="h-full w-full object-contain" />
+            <div className="relative mb-4 w-60 sm:w-72 overflow-hidden rounded-2xl sm:rounded-3xl border border-[#d4af37]/45 bg-[#12100e] p-2 shadow-[0_20px_50px_rgba(0,0,0,0.85)] ring-1 ring-amber-400/30">
+              <div className="relative aspect-[16/9] w-full overflow-hidden rounded-xl sm:rounded-2xl">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/image.png" alt={brand} className="h-full w-full object-cover" />
+                <div className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-white/15" />
+              </div>
             </div>
 
-            <h2 className="text-2xl sm:text-4xl font-black tracking-wider uppercase text-white">
+            <h2 className="text-2xl sm:text-3xl font-black tracking-widest uppercase text-white">
               {brand}
             </h2>
 
-            <p className="mt-2 text-xs font-black tracking-[0.2em] uppercase text-[#ff7a00]">
-              Gourmet Cafe & Restro
+            <p className="mt-1.5 text-xs font-bold tracking-[0.22em] uppercase text-amber-400">
+              Good Food • Great Vibes • Together
             </p>
 
             <div className="mt-4 h-1 w-52 sm:w-72 overflow-hidden rounded-full bg-white/10 p-px">
@@ -299,7 +303,7 @@ export default function HomePage() {
         <div className="mx-auto flex min-h-[54px] sm:min-h-[66px] max-w-[1280px] items-center justify-between gap-2 rounded-full border border-white/90 bg-white/95 px-3 sm:px-6 shadow-[0_10px_35px_rgba(54,39,27,.06)] ring-1 ring-orange-900/5">
           <BrandLogo
             name={brand}
-            subtitle="ARTISAN CAFÉ & GOURMET DINING"
+            subtitle="GOOD FOOD • GREAT VIBES • TOGETHER"
             className="shrink min-w-0"
           />
 
@@ -352,6 +356,12 @@ export default function HomePage() {
             aria-label="Mobile navigation"
             className="mx-auto mt-2 max-w-[1280px] rounded-2xl border border-[#e8ded3] bg-white p-3 shadow-xl md:hidden"
           >
+            <div className="mb-2 pb-2.5 border-b border-stone-100 px-2 flex items-center justify-between">
+              <BrandLogo size="sm" name={brand} subtitle="GOOD FOOD • GREAT VIBES • TOGETHER" />
+              <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
+                Open Daily
+              </span>
+            </div>
             <div className="grid gap-1">
               <a
                 href="#food-items"
@@ -746,7 +756,7 @@ export default function HomePage() {
       {/* FOOTER */}
       <footer className="border-t border-[#e8ded3] bg-white px-4 py-7 sm:px-6 sm:py-8 text-xs text-[#707070] lg:px-8">
         <div className="mx-auto flex max-w-[1280px] flex-col items-center justify-between gap-4 sm:flex-row">
-          <BrandLogo name={brand} subtitle="ARTISAN CAFÉ & GOURMET DINING" />
+          <BrandLogo name={brand} subtitle="GOOD FOOD • GREAT VIBES • TOGETHER" />
 
           <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 font-bold text-[#554a41]">
             <a href="#food-items" className="hover:text-[#ff7a00]">Food Items</a>

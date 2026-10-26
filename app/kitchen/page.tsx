@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import Link from "next/link";
+import BrandLogo from "@/components/BrandLogo";
 import { Order, OrderStatus, MenuItem, OrderItem } from "@/lib/types";
 
 function getKitchenItemName(item: OrderItem) {
@@ -326,20 +327,15 @@ export default function KitchenDisplaySystem() {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
           {/* Brand Logo & Station Title */}
           <div className="flex items-center gap-3.5">
-            <div className={`relative h-12 w-12 shrink-0 overflow-hidden rounded-2xl border p-1 shadow-sm transition-transform hover:scale-105 ${
-              isChefDarkMode ? "bg-[#222222] border-[#333333]" : "bg-white border-stone-200"
-            }`}>
-              <img
-                src="/zcafe-logo.png"
-                alt="ZCafe & Restro"
-                className="h-full w-full object-contain"
-              />
-            </div>
-            <div>
+            <BrandLogo
+              name="Z CAFE & RESTRO"
+              subtitle="KDS EXPEDITER"
+              inverse={isChefDarkMode}
+              size="md"
+              href="/kitchen"
+            />
+            <div className="hidden sm:block border-l border-stone-300/60 dark:border-stone-700/60 pl-3.5">
               <div className="flex items-center gap-2">
-                <span className="text-[10px] font-black uppercase tracking-widest text-[#ff7a00] bg-[#ff7a00]/10 px-2 py-0.5 rounded-md border border-[#ff7a00]/25">
-                  ZCafe &amp; Restro
-                </span>
                 <h1 className="font-display text-base sm:text-lg font-black tracking-tight uppercase">
                   Kitchen Display System
                 </h1>

@@ -185,7 +185,7 @@ export default function AuthPage() {
 
           {/* Top Logo */}
           <div className="relative z-10 flex items-center justify-between">
-            <BrandLogo inverse subtitle="STAFF OPERATIONS" />
+            <BrandLogo inverse subtitle="STAFF OPERATIONS" size="lg" />
             <Link
               href="/"
               className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-1 text-xs font-bold text-white/80 backdrop-blur hover:bg-white/20 hover:text-white transition-all"
@@ -262,9 +262,16 @@ export default function AuthPage() {
         {/* Right Column: Form with 1-Tick Policy & Animated Button */}
         <section className="flex bg-[#fffdfb] p-6 sm:p-10 lg:p-12 xl:p-14">
           <div className="mx-auto flex w-full max-w-lg flex-col justify-center">
-            <div className="mb-8 flex items-center justify-between lg:hidden">
-              <BrandLogo subtitle="STAFF OPERATIONS" />
+            <div className="mb-6 flex items-center justify-between lg:hidden">
+              <BrandLogo subtitle="STAFF OPERATIONS" size="md" />
               <Link href="/" className="text-xs font-bold text-[#ff7a00]">← Home</Link>
+            </div>
+
+            <div className="hidden lg:flex items-center justify-between mb-6">
+              <BrandLogo subtitle="STAFF OPERATIONS" size="md" />
+              <Link href="/" className="text-xs font-bold text-[#d97706] hover:text-[#b45309] transition-colors">
+                ← Return to Café Home
+              </Link>
             </div>
 
             {/* Mode Switcher */}

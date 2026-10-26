@@ -28,7 +28,7 @@ export default function CustomerTableMenu({
   const [loading, setLoading] = useState(true);
   const [table, setTable] = useState<RestaurantTable | null>(null);
   const [restaurantName, setRestaurantName] = useState("Z CAFE & RESTRO");
-  const [restaurantTagline, setRestaurantTagline] = useState("Fresh food. Thoughtful service.");
+  const [restaurantTagline, setRestaurantTagline] = useState("Good Food • Great Vibes • Together");
   const [restaurantAddress, setRestaurantAddress] = useState("Beur Jail Road, Anisabad, Patna");
   const [categories, setCategories] = useState<MenuCategory[]>([]);
   const [items, setItems] = useState<MenuItem[]>([]);
@@ -694,11 +694,11 @@ export default function CustomerTableMenu({
   if (loading) {
     return (
       <div className="app-shell flex min-h-screen flex-col items-center justify-center p-6 text-center" role="status" aria-live="polite">
-        <div className="mb-4 h-14 w-14 animate-spin rounded-full border-4 border-[#e7e7e7] border-t-[#ff7a00]" aria-hidden="true" />
-        <h2 className="text-xl font-display font-black text-[#ff7a00] tracking-wide">
+        <BrandLogo compact size="xl" className="mb-4 animate-pulse justify-center" />
+        <h2 className="text-xl font-display font-black text-stone-900 tracking-wide">
           Connecting to Table...
         </h2>
-        <p className="text-stone-500 text-xs mt-1">Preparing your table menu</p>
+        <p className="text-amber-700 font-medium text-xs mt-1">Preparing your table menu</p>
       </div>
     );
   }
@@ -731,6 +731,7 @@ export default function CustomerTableMenu({
     return (
       <div className="app-shell flex min-h-screen items-center justify-center p-4">
         <div className="surface-card w-full max-w-md p-6 text-center animate-in fade-in zoom-in-95 duration-200 sm:p-8">
+          <BrandLogo size="md" className="justify-center mb-4" />
           <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-3xl border border-emerald-200 bg-emerald-50 text-emerald-600 shadow-xs">
             <svg className="w-10 h-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
@@ -809,7 +810,12 @@ export default function CustomerTableMenu({
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
           {/* Brand Logo & Outlet Information */}
           <div className="flex min-w-0 items-center gap-2">
-            <BrandLogo name={restaurantName} subtitle={`${restaurantAddress.toUpperCase()} · DINE-IN MENU`} className="max-w-[11rem] sm:max-w-sm" />
+            <BrandLogo
+              name={restaurantName}
+              subtitle={`${restaurantAddress.toUpperCase()} · DINE-IN`}
+              size="md"
+              className="max-w-[13rem] sm:max-w-md shrink min-w-0"
+            />
             <span className="shrink-0 rounded-full bg-[#fff3e8] px-2.5 py-1 text-xs font-black text-[#d86400] ring-1 ring-[#ffd7b0]">
               {table.table_number}
             </span>
@@ -1525,22 +1531,25 @@ export default function CustomerTableMenu({
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex justify-end animate-in fade-in duration-200">
           <div data-active-dialog="true" role="dialog" aria-modal="true" aria-labelledby="cart-dialog-title" tabIndex={-1} className="flex h-full w-full max-w-md flex-col justify-between bg-white shadow-2xl animate-in slide-in-from-right duration-300">
             {/* Drawer Header */}
-            <div className="p-4 border-b border-[#e8e8e8] flex items-center justify-between bg-[#1c1c1c] text-white">
-              <div>
-                <span className="text-[11px] text-amber-400 font-bold uppercase tracking-wider">
-                  Dine-In Table Order
-                </span>
-                <h3 id="cart-dialog-title" className="text-lg font-display font-extrabold text-white flex items-center gap-2">
-                  <span>{table.table_number}</span>
-                  <span className="text-xs font-normal text-stone-400">
-                    ({cartItemCount} item{cartItemCount > 1 ? "s" : ""})
+            <div className="p-4 border-b border-[#2d2824] flex items-center justify-between bg-[#141210] text-white">
+              <div className="flex items-center gap-3">
+                <BrandLogo compact size="sm" inverse />
+                <div>
+                  <span className="text-[10px] text-amber-400 font-bold uppercase tracking-wider">
+                    Dine-In Table Order
                   </span>
-                </h3>
+                  <h3 id="cart-dialog-title" className="text-base font-display font-extrabold text-white flex items-center gap-2">
+                    <span>{table.table_number}</span>
+                    <span className="text-xs font-normal text-stone-400">
+                      ({cartItemCount} item{cartItemCount > 1 ? "s" : ""})
+                    </span>
+                  </h3>
+                </div>
               </div>
               <button
                 onClick={() => setIsCartOpen(false)}
                 aria-label="Close"
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10 font-bold text-stone-200 hover:bg-white/20"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 font-bold text-stone-200 hover:bg-white/20"
               >
                 &times;
               </button>
