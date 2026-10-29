@@ -313,26 +313,27 @@ export default function KitchenDisplaySystem() {
   }
 
   return (
-    <div className={`min-h-screen flex flex-col font-sans select-none transition-colors duration-200 ${
+    <div className={`min-h-screen min-w-0 overflow-x-clip flex flex-col font-sans select-none transition-colors duration-200 ${
       isChefDarkMode ? "bg-[#121212] text-stone-100" : "bg-[#f8f7f5] text-stone-900"
     }`}>
       {/* ============================================================= */}
       {/* TOP KITCHEN COMMAND BAR */}
       {/* ============================================================= */}
-      <header className={`sticky top-0 z-30 border-b px-4 sm:px-6 py-3 transition-colors backdrop-blur-md ${
+      <header className={`sticky top-0 z-30 border-b px-3 sm:px-6 py-3 transition-colors backdrop-blur-md ${
         isChefDarkMode
           ? "bg-[#181818]/95 border-[#282828] shadow-md shadow-black/40"
           : "bg-white/95 border-[#e8ded3] shadow-xs"
       }`}>
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+        <div className="flex min-w-0 flex-col lg:flex-row lg:items-center justify-between gap-3.5">
           {/* Brand Logo & Station Title */}
-          <div className="flex items-center gap-3.5">
+          <div className="flex min-w-0 items-center gap-3.5">
             <BrandLogo
               name="Z CAFE & RESTRO"
               subtitle="KDS EXPEDITER"
               inverse={isChefDarkMode}
               size="md"
               href="/kitchen"
+              className="min-w-0 max-w-[13rem] sm:max-w-none"
             />
             <div className="hidden sm:block border-l border-stone-300/60 dark:border-stone-700/60 pl-3.5">
               <div className="flex items-center gap-2">
@@ -350,15 +351,15 @@ export default function KitchenDisplaySystem() {
           </div>
 
           {/* Rush Hour Mode Selector */}
-          <div className={`flex items-center gap-1.5 rounded-2xl border p-1 text-xs self-start lg:self-auto ${
+          <div className={`no-scrollbar flex w-full items-center gap-1.5 overflow-x-auto rounded-2xl border p-1 text-xs lg:w-auto ${
             isChefDarkMode ? "bg-[#222222] border-[#333333]" : "bg-stone-100 border-stone-200"
           }`}>
-            <span className="px-2 font-bold text-stone-400 text-[10px] uppercase tracking-wider">Rush:</span>
+            <span className="shrink-0 px-2 font-bold text-stone-400 text-[10px] uppercase tracking-wider">Rush:</span>
             <button
               type="button"
               onClick={() => updateRushMode("normal")}
               disabled={isUpdatingRush}
-              className={`rounded-xl px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
+              className={`min-h-10 shrink-0 rounded-xl px-2.5 text-xs font-bold transition cursor-pointer ${
                 rushMode === "normal"
                   ? "bg-emerald-600 text-white shadow-xs"
                   : "text-stone-500 hover:text-stone-900"
@@ -370,7 +371,7 @@ export default function KitchenDisplaySystem() {
               type="button"
               onClick={() => updateRushMode("busy")}
               disabled={isUpdatingRush}
-              className={`rounded-xl px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
+              className={`min-h-10 shrink-0 rounded-xl px-2.5 text-xs font-bold transition cursor-pointer ${
                 rushMode === "busy"
                   ? "bg-amber-500 text-stone-950 font-black shadow-xs"
                   : "text-stone-500 hover:text-stone-900"
@@ -382,7 +383,7 @@ export default function KitchenDisplaySystem() {
               type="button"
               onClick={() => updateRushMode("rush")}
               disabled={isUpdatingRush}
-              className={`rounded-xl px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
+              className={`min-h-10 shrink-0 rounded-xl px-2.5 text-xs font-bold transition cursor-pointer ${
                 rushMode === "rush"
                   ? "bg-rose-600 text-white shadow-xs animate-pulse font-black"
                   : "text-stone-500 hover:text-stone-900"
@@ -393,13 +394,13 @@ export default function KitchenDisplaySystem() {
           </div>
 
           {/* Status Filter Segmented Controls */}
-          <div className={`flex items-center gap-1 overflow-x-auto rounded-2xl border p-1 text-xs ${
+          <div className={`no-scrollbar flex w-full items-center gap-1 overflow-x-auto rounded-2xl border p-1 text-xs lg:w-auto ${
             isChefDarkMode ? "bg-[#222222] border-[#333333]" : "bg-stone-100 border-stone-200"
           }`} role="group" aria-label="Kitchen ticket filters">
             <button
               type="button"
               onClick={() => setFilter("all")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold transition cursor-pointer ${
+              className={`flex min-h-10 shrink-0 items-center gap-1.5 px-3 rounded-xl font-bold transition cursor-pointer ${
                 filter === "all"
                   ? "bg-[#ff7a00] text-white shadow-xs"
                   : "text-stone-500 hover:text-stone-900"
@@ -414,7 +415,7 @@ export default function KitchenDisplaySystem() {
             <button
               type="button"
               onClick={() => setFilter("new")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold transition cursor-pointer ${
+              className={`flex min-h-10 shrink-0 items-center gap-1.5 px-3 rounded-xl font-bold transition cursor-pointer ${
                 filter === "new"
                   ? "bg-blue-600 text-white shadow-xs"
                   : "text-blue-600 hover:text-blue-700"
@@ -432,7 +433,7 @@ export default function KitchenDisplaySystem() {
             <button
               type="button"
               onClick={() => setFilter("preparing")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold transition cursor-pointer ${
+              className={`flex min-h-10 shrink-0 items-center gap-1.5 px-3 rounded-xl font-bold transition cursor-pointer ${
                 filter === "preparing"
                   ? "bg-amber-500 text-stone-950 font-black shadow-xs"
                   : "text-amber-600 hover:text-amber-700"
@@ -448,7 +449,7 @@ export default function KitchenDisplaySystem() {
             <button
               type="button"
               onClick={() => setFilter("ready")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold transition cursor-pointer ${
+              className={`flex min-h-10 shrink-0 items-center gap-1.5 px-3 rounded-xl font-bold transition cursor-pointer ${
                 filter === "ready"
                   ? "bg-emerald-600 text-white shadow-xs"
                   : "text-emerald-600 hover:text-emerald-700"
@@ -463,7 +464,7 @@ export default function KitchenDisplaySystem() {
           </div>
 
           {/* Quick Operations Controls */}
-          <div className="flex items-center gap-2 flex-wrap text-xs">
+          <div className="flex w-full items-center gap-2 flex-wrap text-xs lg:w-auto [&_button]:min-h-11 [&_a]:min-h-11">
             {/* Item availability button */}
             <button
               type="button"
@@ -567,7 +568,7 @@ export default function KitchenDisplaySystem() {
       {/* ============================================================= */}
       {/* MAIN KITCHEN STATIONS & ORDERS DISPLAY */}
       {/* ============================================================= */}
-      <main className="flex-1 p-4 sm:p-6 overflow-y-auto">
+      <main className="min-w-0 flex-1 p-3 sm:p-6 overflow-y-auto">
         {error && (
           <div className="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl border border-rose-400/40 bg-rose-500/15 text-rose-300 text-xs font-bold">
             <div className="flex items-center gap-2">

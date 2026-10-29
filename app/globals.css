@@ -288,6 +288,13 @@
     transform: none;
   }
 
+  @media (max-width: 640px) {
+    [data-active-dialog="true"] {
+      max-height: calc(100dvh - 1rem);
+      max-width: calc(100vw - 1rem);
+    }
+  }
+
   .secondary-button {
     display: inline-flex;
     min-height: 44px;
@@ -670,24 +677,47 @@
   animation: float-hero-card-2 7s ease-in-out infinite 0.75s;
 }
 
-@keyframes marquee-scroll {
-  from {
-    transform: translateX(0);
+@keyframes react-bits-gradient-shift {
+  0% {
+    background-position: 0% 50%;
   }
-  to {
-    transform: translateX(-50%);
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
   }
 }
 
-.animate-marquee-track {
-  display: flex;
-  width: max-content;
-  animation: marquee-scroll 32s linear infinite;
-  will-change: transform;
+.react-bits-gradient-text {
+  animation-name: react-bits-gradient-shift;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
 }
 
-.animate-marquee-track:hover {
-  animation-play-state: paused;
+.react-bits-spotlight-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.react-bits-spotlight-card__glow {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: radial-gradient(
+    360px circle at var(--spotlight-x) var(--spotlight-y),
+    var(--spotlight-color),
+    transparent 70%
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 240ms ease;
+}
+
+.react-bits-spotlight-card:hover .react-bits-spotlight-card__glow,
+.react-bits-spotlight-card:focus-within .react-bits-spotlight-card__glow {
+  opacity: 1;
 }
 
 @keyframes radar-pulse-glow {
@@ -864,22 +894,6 @@
 .animate-suspense-ring {
   animation: suspense-radar-ring 1.8s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
 }
-
-@keyframes suspense-bar-glow {
-  0% {
-    background-position: 0% 50%;
-  }
-  100% {
-    background-position: 200% 50%;
-  }
-}
-
-.suspense-progress-bar {
-  background: linear-gradient(90deg, #ff7a00, #ffb067, #ffd5ad, #ff7a00);
-  background-size: 200% 100%;
-  animation: suspense-bar-glow 1.5s linear infinite;
-}
-
 
 @media (prefers-reduced-motion: reduce) {
   *,

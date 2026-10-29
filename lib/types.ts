@@ -71,6 +71,8 @@ export interface RestaurantSettings {
   opening_hours: string;
   opening_time?: string;
   closing_time?: string;
+  is_open?: boolean;
+  closed_reason?: string;
   is_ordering_enabled?: boolean;
   closed_message?: string;
   room_service_enabled?: boolean;
@@ -121,6 +123,9 @@ export interface MenuItem {
   name: string;
   description: string;
   price: number;
+  price_label?: string;
+  price_status?: "fixed" | "ask_team";
+  dietary_type?: "vegetarian" | "non_vegetarian" | "veg_and_non_veg";
   image_url: string;
   is_vegetarian: boolean;
   is_available: boolean;
@@ -129,6 +134,8 @@ export interface MenuItem {
   variants?: MenuItemVariant[];
   addons?: MenuItemAddon[];
   is_chef_special?: boolean;
+  source_name?: string;
+  source_page?: number;
 }
 
 export interface TableSession {
@@ -286,6 +293,35 @@ export interface CustomerReview {
   tags: string[];
   comment: string;
   created_at: string;
+}
+
+export type PrebookingEventType = "birthday" | "anniversary" | "corporate" | "family" | "other";
+export type PrebookingStatus = "pending" | "confirmed" | "declined" | "cancelled" | "completed";
+
+export interface PrebookingMenuItem {
+  menu_item_id: string;
+  name: string;
+  quantity: number;
+  unit_price: number;
+}
+
+export interface Prebooking {
+  id: string;
+  customer_name: string;
+  customer_phone: string;
+  customer_email?: string;
+  event_type: PrebookingEventType;
+  event_at: string;
+  guest_count: number;
+  menu_items: PrebookingMenuItem[];
+  menu_notes?: string;
+  special_requests?: string;
+  status: PrebookingStatus;
+  created_at: string;
+  updated_at: string;
+  confirmed_at?: string;
+  completed_at?: string;
+  cancelled_at?: string;
 }
 
 export interface ReviewStats {

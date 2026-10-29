@@ -792,7 +792,7 @@ export default function CustomerTableMenu({
   // DEDICATED RESTAURANT DIGITAL DINE-IN MENU VIEW
   // -------------------------------------------------------------
   return (
-    <div className="app-shell pb-36 font-sans">
+    <div className="app-shell min-w-0 overflow-x-clip pb-36 font-sans">
       {/* Toast Alert for Table Concierge Requests */}
       {assistanceToast && (
         <div className="fixed top-4 inset-x-4 max-w-md mx-auto z-50 bg-[#202020] text-stone-100 px-4 py-3 rounded-2xl shadow-2xl border border-[#484848] text-xs font-medium flex items-center gap-3 animate-in slide-in-from-top-3">
@@ -802,75 +802,87 @@ export default function CustomerTableMenu({
       )}
 
       {/* ------------------------------------------------------------- */}
-      {/* TOP RESTAURANT BRAND HEADER */}
+      {/* RESPONSIVE DINE-IN NAVIGATION                                 */}
       {/* ------------------------------------------------------------- */}
-      {/* TOP RESTAURANT BRAND HEADER (SLIM & CLEAN STICKY BAR)         */}
-      {/* ------------------------------------------------------------- */}
-      <header className="sticky top-0 z-30 border-b border-[#e8e8e8] bg-white/95 text-[#242424] shadow-xs backdrop-blur-md">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
-          {/* Brand Logo & Outlet Information */}
-          <div className="flex min-w-0 items-center gap-2">
-            <BrandLogo
-              name={restaurantName}
-              subtitle={`${restaurantAddress.toUpperCase()} · DINE-IN`}
-              size="md"
-              className="max-w-[13rem] sm:max-w-md shrink min-w-0"
-            />
-            <span className="shrink-0 rounded-full bg-[#fff3e8] px-2.5 py-1 text-xs font-black text-[#d86400] ring-1 ring-[#ffd7b0]">
-              {table.table_number}
-            </span>
-          </div>
+      <header className="sticky top-0 z-30 border-b border-orange-950/5 bg-[#fffaf5]/90 px-2.5 py-2 text-[#242424] backdrop-blur-xl sm:px-4">
+        <div className="mx-auto max-w-4xl overflow-hidden rounded-2xl border border-[#eadfd5] bg-white/95 shadow-[0_12px_34px_rgba(54,39,27,.10)]">
+          <div className="flex min-h-[68px] items-center gap-1.5 px-2.5 sm:gap-3 sm:px-4">
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2.5">
+              <BrandLogo
+                name={restaurantName}
+                subtitle={`${restaurantAddress.toUpperCase()} · DINE-IN`}
+                size="md"
+                href={null}
+                className="min-w-0 max-w-[8.5rem] shrink sm:max-w-sm"
+              />
+              <span className="inline-flex min-h-9 shrink-0 items-center rounded-full border border-[#ffd7b0] bg-[#fff3e8] px-2 text-[10px] font-black uppercase tracking-wide text-[#bd5700] sm:min-h-10 sm:px-3 sm:text-xs">
+                {table.table_number}
+              </span>
+            </div>
 
-          {/* Quick Header Actions: Kitchen Rush, Rate Dining, Live Orders */}
-          <div className="flex items-center gap-2">
-            {/* Kitchen Rush Status Badge */}
-            <div className="hidden xs:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border border-stone-200 bg-stone-50 shadow-2xs">
+            <div className="hidden items-center gap-1.5 rounded-full border border-stone-200 bg-stone-50 px-3 py-2 text-[11px] font-bold shadow-2xs md:flex">
               {kitchenRushMode === "rush" ? (
                 <>
-                  <span className="h-2 w-2 rounded-full bg-rose-500 animate-ping" />
-                  <span className="text-rose-700">Rush (~{rushPrepTimeMinutes || 35}m)</span>
+                  <span className="h-2 w-2 rounded-full bg-rose-500" aria-hidden="true" />
+                  <span className="text-rose-700">Rush · ~{rushPrepTimeMinutes || 35} min</span>
                 </>
               ) : kitchenRushMode === "busy" ? (
                 <>
-                  <span className="h-2 w-2 rounded-full bg-amber-500" />
-                  <span className="text-amber-800">Busy (~25m)</span>
+                  <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />
+                  <span className="text-amber-800">Busy · ~25 min</span>
                 </>
               ) : (
                 <>
-                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                  <span className="text-emerald-800">Fast (~15m)</span>
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
+                  <span className="text-emerald-800">Fast · ~15 min</span>
                 </>
               )}
             </div>
 
-            {/* Rate Dining Button */}
-            <button
-              type="button"
-              onClick={() => setShowReviewModal(true)}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-bold bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100 transition shadow-2xs active:scale-95"
-              title="Rate your dining experience"
-            >
-              <span className="text-amber-500">★</span>
-              <span className="hidden sm:inline">Rate</span>
-            </button>
-
-            {activeOrders.length > 0 && (
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               <button
-                onClick={() => setShowActiveOrdersModal(true)}
-                className="primary-button min-h-10 px-3 py-1.5 text-xs"
+                type="button"
+                onClick={() => setShowReviewModal(true)}
+                className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-2.5 text-xs font-bold text-amber-900 shadow-2xs transition hover:bg-amber-100 active:scale-[0.98] sm:px-3"
+                aria-label="Rate your dining experience"
+                title="Rate your dining experience"
               >
-                <span className="w-2 h-2 rounded-full bg-emerald-300 animate-pulse" />
-                <span>Orders ({activeOrders.length})</span>
+                <span className="text-base leading-none text-amber-500" aria-hidden="true">★</span>
+                <span className="hidden sm:inline">Rate</span>
               </button>
+
+              {activeOrders.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowActiveOrdersModal(true)}
+                  className="primary-button min-h-11 px-2.5 text-xs sm:px-4"
+                  aria-label={`View ${activeOrders.length} active ${activeOrders.length === 1 ? "order" : "orders"}`}
+                >
+                  <span className="h-2 w-2 rounded-full bg-emerald-300 animate-pulse" aria-hidden="true" />
+                  <span className="hidden xs:inline">Orders</span>
+                  <span>({activeOrders.length})</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="flex min-h-9 items-center justify-between gap-3 border-t border-stone-100 bg-[#fcfaf8] px-3 text-[10px] font-bold sm:px-4 md:hidden">
+            <span className="uppercase tracking-[0.14em] text-stone-500">Kitchen status</span>
+            {kitchenRushMode === "rush" ? (
+              <span className="inline-flex items-center gap-1.5 text-rose-700"><span className="h-2 w-2 rounded-full bg-rose-500" aria-hidden="true" />Rush · ~{rushPrepTimeMinutes || 35} min</span>
+            ) : kitchenRushMode === "busy" ? (
+              <span className="inline-flex items-center gap-1.5 text-amber-800"><span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />Busy · ~25 min</span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 text-emerald-800"><span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />Fast · ~15 min</span>
             )}
           </div>
         </div>
 
         {/* Real-time Table Service Alert Banner */}
         {activeServiceCall && (
-          <div className="mx-auto max-w-3xl px-4 pb-2">
+          <div className="mx-auto mt-2 max-w-4xl">
             <div
-              className={`flex items-center justify-between gap-3 rounded-2xl px-4 py-2 text-xs font-medium border shadow-xs animate-in slide-in-from-top-1 ${
+              className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3 py-2 text-xs font-medium border shadow-xs animate-in slide-in-from-top-1 sm:flex-nowrap sm:gap-3 sm:px-4 ${
                 activeServiceCall.status === "acknowledged"
                   ? "bg-emerald-50 border-emerald-300 text-emerald-950"
                   : "bg-amber-50 border-amber-300 text-amber-950 animate-pulse"
@@ -1304,6 +1316,22 @@ export default function CustomerTableMenu({
                 </section>
               );
             })}
+
+            {/* Dining Footer */}
+            <footer className="mt-14 mb-8 pt-8 border-t border-stone-200/80 text-center space-y-2.5">
+              <div className="flex justify-center">
+                <BrandLogo size="sm" subtitle="GOOD FOOD • GREAT VIBES • TOGETHER" />
+              </div>
+              <p className="text-[11px] font-semibold text-stone-500">
+                Fresh Food • Made to Order • Table Service
+              </p>
+              <div className="flex items-center justify-center gap-2 text-[11px] text-stone-500">
+                <span>Support & Assistance:</span>
+                <a href="mailto:contact@zcaferestro.in" className="font-bold text-[#ff7a00] hover:underline">
+                  contact@zcaferestro.in
+                </a>
+              </div>
+            </footer>
           </div>
         )}
       </main>

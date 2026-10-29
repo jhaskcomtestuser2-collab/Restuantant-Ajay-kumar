@@ -165,13 +165,13 @@ export default function AuthPage() {
   }
 
   return (
-    <main className="auth-page relative flex min-h-screen items-center justify-center px-4 py-8 sm:px-6 sm:py-12">
+    <main className="auth-page relative flex min-h-screen min-w-0 items-center justify-center overflow-x-clip px-3 py-3 sm:px-6 sm:py-12">
       {/* Background Ambient Glows */}
       <div aria-hidden="true" className="pointer-events-none absolute -left-40 top-10 h-96 w-96 rounded-full bg-[#ff7a00]/15 blur-[120px]" />
       <div aria-hidden="true" className="pointer-events-none absolute -right-32 bottom-10 h-96 w-96 rounded-full bg-[#ffb067]/15 blur-[120px]" />
 
       {/* Main Auth Container with Open-Fully Animation */}
-      <div className="auth-panel hero-enter mx-auto grid w-full max-w-6xl overflow-hidden rounded-[36px] border border-white/80 bg-white shadow-[0_32px_90px_rgba(45,35,27,.16)] lg:grid-cols-[.96fr_1.04fr]">
+      <div className="auth-panel hero-enter mx-auto grid w-full max-w-6xl overflow-hidden rounded-3xl border border-white/80 bg-white shadow-[0_32px_90px_rgba(45,35,27,.16)] sm:rounded-[36px] lg:grid-cols-[.96fr_1.04fr]">
         
         {/* Left Column: Visual Panel + Live Typing Animation */}
         <section className="relative hidden min-h-[740px] overflow-hidden bg-[#1c1c1c] p-10 text-white lg:flex lg:flex-col lg:justify-between xl:p-14">
@@ -260,7 +260,7 @@ export default function AuthPage() {
         </section>
 
         {/* Right Column: Form with 1-Tick Policy & Animated Button */}
-        <section className="flex bg-[#fffdfb] p-6 sm:p-10 lg:p-12 xl:p-14">
+        <section className="flex min-w-0 bg-[#fffdfb] p-5 sm:p-10 lg:p-12 xl:p-14">
           <div className="mx-auto flex w-full max-w-lg flex-col justify-center">
             <div className="mb-6 flex items-center justify-between lg:hidden">
               <BrandLogo subtitle="STAFF OPERATIONS" size="md" />
@@ -344,7 +344,7 @@ export default function AuthPage() {
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
                     className="workspace-input w-full pl-11 pr-4 py-3.5 font-normal text-sm"
-                    placeholder="you@zcafe.in"
+                    placeholder="staff@zcaferestro.in"
                     autoComplete="email"
                     required
                   />
@@ -550,9 +550,15 @@ export default function AuthPage() {
               )}
             </form>
 
-            <p className="mt-6 flex items-center justify-center gap-2 text-center text-xs leading-5 text-[#858585]">
+            <p className="mt-5 flex items-center justify-center gap-2 text-center text-xs leading-5 text-[#858585]">
               <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#fff3e8] text-[#d86400] text-[10px]" aria-hidden="true">✓</span>
               Access is limited to authorized restaurant staff.
+            </p>
+            <p className="mt-2 text-center text-[11px] text-stone-500">
+              Need technical help or clearance? Contact{" "}
+              <a href="mailto:contact@zcaferestro.in" className="font-bold text-[#ff7a00] hover:underline">
+                contact@zcaferestro.in
+              </a>
             </p>
           </div>
         </section>
@@ -563,22 +569,22 @@ export default function AuthPage() {
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-hero-rise"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 backdrop-blur-sm animate-hero-rise sm:p-4"
         >
-          <div className="relative w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl ring-1 ring-black/5 sm:p-8">
+          <div data-active-dialog="true" className="relative flex w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-white p-5 shadow-2xl ring-1 ring-black/5 sm:p-8">
             <div className="flex items-center justify-between border-b border-stone-200 pb-4">
               <h3 className="text-lg font-black text-[#242424]">Privacy Policy & Terms</h3>
               <button
                 type="button"
                 onClick={() => setShowPolicyModal(false)}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-stone-100 text-stone-500 hover:bg-stone-200 hover:text-black"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-stone-100 text-stone-500 hover:bg-stone-200 hover:text-black"
                 aria-label="Close dialog"
               >
                 ✕
               </button>
             </div>
 
-            <div className="mt-4 max-h-80 overflow-y-auto space-y-3 text-xs leading-6 text-stone-600 pr-2">
+            <div className="mt-4 min-h-0 flex-1 overflow-y-auto space-y-3 text-xs leading-6 text-stone-600 pr-2">
               <p>
                 <strong>1. Data Protection:</strong> ZCafe & Restro is committed to safeguarding restaurant operational data, staff credentials, and guest order records in compliance with applicable privacy regulations.
               </p>
@@ -590,6 +596,10 @@ export default function AuthPage() {
               </p>
               <p>
                 <strong>4. Service Terms:</strong> The system availability and kitchen synchronization operate in real time under continuous server monitoring.
+              </p>
+              <p>
+                <strong>5. Technical Support:</strong> Inquiries and support requests can be addressed directly to{" "}
+                <a href="mailto:contact@zcaferestro.in" className="font-semibold text-[#ff7a00] underline">contact@zcaferestro.in</a>.
               </p>
             </div>
 

@@ -5,9 +5,11 @@ import type {
   Coupon, CustomerProfile, CustomerVisit,
   ServiceRequest, ServiceRequestStatus, ServiceRequestType,
   CustomerReview, ReviewStats, MenuItemAddon, DietBreakdown,
+  Prebooking, PrebookingStatus,
 } from "@/lib/types";
 import { getMongoDb } from "@/lib/mongodb";
 import type { Db } from "mongodb";
+import { PrebookingValidationError, type ValidatedPrebookingInput } from "@/lib/prebooking";
 
 type OrderDoc = Order & { items: OrderItem[] };
 const activeSessionStatuses: SessionStatus[] = ["active", "bill_generated"];
@@ -38,6 +40,7 @@ const defaultSettings: RestaurantSettings = {
   state: "Bihar",
   pincode: "800002",
   phone: "+91 98765 43210",
+  email: "contact@zcaferestro.in",
   gst_number: "10KZPPK2402C1ZU",
   tax_percentage: 5,
   currency: "INR",
@@ -129,6 +132,7 @@ async function ensureStoreInitialized(db: Db): Promise<void> {
         if (!existingSettings.closed_message) missing.closed_message = defaultSettings.closed_message;
         if (!existingSettings.address && defaultSettings.address) missing.address = defaultSettings.address;
         if (!existingSettings.phone && defaultSettings.phone) missing.phone = defaultSettings.phone;
+        if (!existingSettings.email || existingSettings.email !== "contact@zcaferestro.in") missing.email = "contact@zcaferestro.in";
         if (!existingSettings.gst_number && defaultSettings.gst_number) missing.gst_number = defaultSettings.gst_number;
         if (!existingSettings.invoice_footer && defaultSettings.invoice_footer) missing.invoice_footer = defaultSettings.invoice_footer;
         if (!existingSettings.upi_id) missing.upi_id = defaultSettings.upi_id;
@@ -1361,4 +1365,112 @@ export async function getReviewStats(): Promise<ReviewStats> {
     stars_1: reviews.filter((r) => r.rating === 1).length,
   };
   return { average_rating, total_reviews, distribution };
+}
+
+// ---------------------------------------------------------------------------
+// EVENT PRE-BOOKINGS
+// ---------------------------------------------------------------------------
+type PrebookingDocument = Prebooking & { deduplication_key?: string };
+
+export async function createPrebooking(data: ValidatedPrebookingInput): Promise<Prebooking> {
+  const db = await database();
+  const requestedIds = data.menu_items.map((item) => item.menu_item_id);
+  const availableItems = await db
+    .collection<MenuItem>("items")
+    .find({ id: { $in: requestedIds }, is_available: true }, { projection: { _id: 0, id: 1, name: 1, price: 1 } })
+    .toArray();
+  const itemsById = new Map(availableItems.map((item) => [item.id, item]));
+  if (itemsById.size !== requestedIds.length) {
+    throw new PrebookingValidationError("One or more selected menu items are no longer available.");
+  }
+
+  const now = new Date().toISOString();
+  const deduplicationKey = `${data.customer_phone}:${data.event_at}`;
+  const prebooking: PrebookingDocument = {
+    id: randomUUID(),
+    customer_name: data.customer_name,
+    customer_phone: data.customer_phone,
+    customer_email: data.customer_email,
+    event_type: data.event_type,
+    event_at: data.event_at,
+    guest_count: data.guest_count,
+    menu_items: data.menu_items.map((requested) => {
+      const menuItem = itemsById.get(requested.menu_item_id)!;
+      return {
+        menu_item_id: menuItem.id,
+        name: menuItem.name,
+        quantity: requested.quantity,
+        unit_price: Number(menuItem.price) || 0,
+      };
+    }),
+    menu_notes: data.menu_notes,
+    special_requests: data.special_requests,
+    status: "pending",
+    created_at: now,
+    updated_at: now,
+    deduplication_key: deduplicationKey,
+  };
+
+  try {
+    await db.collection<PrebookingDocument>("prebookings").insertOne(prebooking);
+  } catch (error) {
+    if ((error as { code?: number }).code === 11000) {
+      throw new PrebookingValidationError("A booking for this phone number and event time already exists.", 409);
+    }
+    throw error;
+  }
+  const publicPrebooking = { ...prebooking };
+  delete publicPrebooking.deduplication_key;
+  return publicPrebooking;
+}
+
+export async function getPrebookings(options?: {
+  status?: PrebookingStatus;
+  limit?: number;
+  before?: string;
+}): Promise<Prebooking[]> {
+  const db = await database();
+  const query: Record<string, unknown> = {};
+  if (options?.status) query.status = options.status;
+  if (options?.before) query.created_at = { $lt: options.before };
+  const limit = Math.min(100, Math.max(1, Math.floor(options?.limit ?? 50)));
+  return db
+    .collection<PrebookingDocument>("prebookings")
+    .find(query, { projection: { _id: 0, deduplication_key: 0 } })
+    .sort({ created_at: -1 })
+    .limit(limit)
+    .toArray();
+}
+
+const allowedPrebookingTransitions: Record<PrebookingStatus, readonly PrebookingStatus[]> = {
+  pending: ["confirmed", "declined", "cancelled"],
+  confirmed: ["completed", "cancelled"],
+  declined: [],
+  cancelled: [],
+  completed: [],
+};
+
+export async function updatePrebookingStatus(id: string, status: PrebookingStatus): Promise<Prebooking> {
+  const db = await database();
+  const current = await db.collection<PrebookingDocument>("prebookings").findOne({ id });
+  if (!current) throw new PrebookingValidationError("Pre-booking not found.");
+  if (!allowedPrebookingTransitions[current.status].includes(status)) {
+    throw new PrebookingValidationError(`A ${current.status} booking cannot be changed to ${status}.`);
+  }
+
+  const now = new Date().toISOString();
+  const updates: Record<string, unknown> = { status, updated_at: now };
+  if (status === "confirmed") updates.confirmed_at = now;
+  if (status === "completed") updates.completed_at = now;
+  if (status === "declined" || status === "cancelled") updates.cancelled_at = now;
+  const update = status === "declined" || status === "cancelled"
+    ? { $set: updates, $unset: { deduplication_key: "" as const } }
+    : { $set: updates };
+  await db.collection<PrebookingDocument>("prebookings").updateOne({ id, status: current.status }, update);
+  const updated = await db.collection<PrebookingDocument>("prebookings").findOne(
+    { id },
+    { projection: { _id: 0, deduplication_key: 0 } },
+  );
+  if (!updated) throw new PrebookingValidationError("Pre-booking not found.");
+  return updated;
 }

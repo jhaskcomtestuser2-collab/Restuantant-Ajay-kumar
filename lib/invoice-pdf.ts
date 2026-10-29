@@ -44,10 +44,11 @@ export function generateInvoicePDF(inv: Invoice, settings?: RestaurantSettings |
   doc.text(addressLines, pageWidth / 2, y, { align: "center" });
   y += addressLines.length * 3.5 + 1;
 
-  // GST & Phone
+  // GST, Phone & Email Support
   const gstin = settings?.gst_number || "10KZPPK2402C1ZU";
   const phone = settings?.phone || "+91 98765 43210";
-  doc.text(`Phone: ${phone}   |   GSTIN: ${gstin}`, pageWidth / 2, y, { align: "center" });
+  const email = settings?.email || "contact@zcaferestro.in";
+  doc.text(`Phone: ${phone}   |   Email: ${email}   |   GSTIN: ${gstin}`, pageWidth / 2, y, { align: "center" });
   y += 4.5;
 
   // Divider line

@@ -11,10 +11,6 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: "Z CAFE & RESTRO | Luxury Dining & Smart QR Orders",
   description: "Scan your table QR code, browse the gourmet menu, and send your order to the kitchen—Good Food • Great Vibes • Together.",
-  icons: {
-    icon: "/image.png",
-    apple: "/image.png",
-  },
 };
 
 export const viewport: Viewport = {
@@ -31,7 +27,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className={`${inter.variable} h-full antialiased scroll-smooth`}>
-      <body className="min-h-full flex flex-col bg-[#f7f7f7] text-[#242424] font-sans selection:bg-[#ffe4ca] selection:text-[#7a3900]">
+      <body className="min-h-full min-w-0 overflow-x-clip flex flex-col bg-[#f7f7f7] text-[#242424] font-sans selection:bg-[#ffe4ca] selection:text-[#7a3900]">
         {children}
       </body>
     </html>

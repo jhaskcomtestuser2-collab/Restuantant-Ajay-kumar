@@ -32,30 +32,30 @@ export default function PresentationPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f7f7f7] text-[#242424] font-sans selection:bg-[#ff7a00] selection:text-[#7a3900]">
+    <div className="min-h-screen min-w-0 overflow-x-clip bg-[#f7f7f7] text-[#242424] font-sans selection:bg-[#ff7a00] selection:text-[#7a3900]">
       {/* Presentation Top Control Bar (Hidden during Print) */}
-      <nav className="no-print sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-[#e8e8e8] px-6 py-3 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+      <nav className="no-print sticky top-0 z-50 flex flex-wrap items-center justify-between gap-3 border-b border-[#e8e8e8] bg-white/95 px-3 py-3 backdrop-blur sm:px-6 sm:gap-4">
+        <div className="flex min-w-0 items-center gap-3">
           <Link
             href="/"
             className="w-9 h-9 rounded-xl bg-[#ff7a00] text-stone-950 flex items-center justify-center font-serif font-black text-sm shadow hover:bg-[#e96f00] transition"
           >
             RS
           </Link>
-          <div>
-            <h1 className="font-serif font-bold text-sm text-[#242424]">
+          <div className="min-w-0">
+            <h1 className="truncate font-serif font-bold text-sm text-[#242424]">
               System Specification &amp; Architecture Deck
             </h1>
-            <p className="text-[11px] text-[#d86400] font-mono">
+            <p className="truncate text-[11px] text-[#d86400] font-mono">
               The Royal Spice Lounge &bull; QR Restaurant Platform
             </p>
           </div>
         </div>
 
         {/* View Switcher & Slide Controls */}
-        <div className="flex items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto [&_button]:min-h-11">
           {viewMode === "slides" && (
-            <div className="flex items-center gap-1 bg-[#f1f1f1] px-3 py-1.5 rounded-xl border border-[#dedede] text-xs font-mono">
+            <div className="flex min-h-11 flex-1 items-center justify-between gap-1 rounded-xl border border-[#dedede] bg-[#f1f1f1] px-2 py-1.5 text-xs font-mono sm:flex-none sm:px-3">
               <button
                 onClick={() => setCurrentSlide((p) => Math.max(0, p - 1))}
                 disabled={currentSlide === 0}
@@ -78,14 +78,14 @@ export default function PresentationPage() {
 
           <button
             onClick={() => setViewMode(viewMode === "slides" ? "doc" : "slides")}
-            className="px-3.5 py-1.5 bg-[#f1f1f1] hover:bg-[#e8e8e8] text-stone-700 rounded-xl text-xs font-semibold border border-[#dedede] transition"
+            className="flex-1 rounded-xl border border-[#dedede] bg-[#f1f1f1] px-3.5 py-1.5 text-xs font-semibold text-stone-700 transition hover:bg-[#e8e8e8] sm:flex-none"
           >
             {viewMode === "slides" ? "Document View (All Slides)" : "Slide-Show Mode"}
           </button>
 
           <button
             onClick={handlePrint}
-            className="px-4 py-1.5 bg-[#ff7a00] hover:bg-[#e96f00] text-stone-950 rounded-xl text-xs font-extrabold shadow-lg shadow-[#ff7a00]/20 transition flex items-center gap-1.5"
+            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#ff7a00] px-4 py-1.5 text-xs font-extrabold text-stone-950 shadow-lg shadow-[#ff7a00]/20 transition hover:bg-[#e96f00] sm:flex-none"
           >
             <span>Print / Save as PDF</span>
           </button>
@@ -93,7 +93,7 @@ export default function PresentationPage() {
       </nav>
 
       {/* Main Slides Container */}
-      <main className="p-4 md:p-8 max-w-6xl mx-auto">
+      <main className="mx-auto max-w-6xl p-2.5 sm:p-4 md:p-8">
         {/* ============================================================= */}
         {/* SLIDE 1: COVER & EXECUTIVE VISION */}
         {/* ============================================================= */}
@@ -135,7 +135,7 @@ export default function PresentationPage() {
                   <div className="text-xs font-mono text-stone-400 mb-2 font-bold uppercase tracking-wider">
                     Design System Palette
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#f7f7f7] border border-[#e8e8e8] text-xs">
                       <span className="w-3.5 h-3.5 rounded-full bg-[#ff7a00] shadow" />
                       <span className="font-mono text-stone-600">#D97706 Gold</span>
@@ -898,7 +898,7 @@ export default function PresentationPage() {
               </span>
             </div>
 
-            <div className="bg-[#f7f7f7] rounded-2xl border border-[#e8e8e8] overflow-hidden my-auto text-xs">
+            <div className="my-auto overflow-x-auto rounded-2xl border border-[#e8e8e8] bg-[#f7f7f7] text-xs">
               <table className="w-full text-left">
                 <thead className="bg-[#f1f1f1] text-[#c45b00] font-mono uppercase text-[11px] border-b border-[#e8e8e8]">
                   <tr>
@@ -1022,6 +1022,22 @@ export default function PresentationPage() {
 
       {/* Print Styles for Perfect 1-Slide-Per-Page PDF Export */}
       <style jsx global>{`
+        @media (max-width: 639px) {
+          .slide-card {
+            min-height: auto !important;
+            margin-bottom: 0.75rem !important;
+            border-radius: 1rem !important;
+            padding: 1rem !important;
+          }
+          .slide-card > div:first-child,
+          .slide-card > div:last-child {
+            flex-wrap: wrap;
+            gap: 0.75rem;
+          }
+          .slide-card table {
+            min-width: 42rem;
+          }
+        }
         @media print {
           @page {
             size: A4 landscape;

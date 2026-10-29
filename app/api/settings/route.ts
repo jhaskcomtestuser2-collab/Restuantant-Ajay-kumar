@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { authErrorStatus, requireStaff } from "@/lib/auth";
-import { getSettings, updateSettings } from "@/lib/mongo-store";
+import { getSettings, isRestaurantOpen, updateSettings } from "@/lib/mongo-store";
 export async function GET(request: Request) {
   try {
     let isStaff = false;
@@ -12,8 +12,14 @@ export async function GET(request: Request) {
     }
 
     const settings = await getSettings();
+    const openStatus = isRestaurantOpen(settings);
+    const settingsWithStatus = {
+      ...settings,
+      is_open: openStatus.isOpen,
+      closed_reason: openStatus.reason,
+    };
     if (isStaff) {
-      return NextResponse.json({ settings });
+      return NextResponse.json({ settings: settingsWithStatus });
     }
 
     // BUG-005 & BUG-027 Fix: Strip sensitive business data for unauthenticated public requests
@@ -28,6 +34,8 @@ export async function GET(request: Request) {
       opening_hours: settings.opening_hours,
       opening_time: settings.opening_time,
       closing_time: settings.closing_time,
+      is_open: openStatus.isOpen,
+      closed_reason: openStatus.reason,
       is_ordering_enabled: settings.is_ordering_enabled,
       closed_message: settings.closed_message,
       currency: settings.currency,

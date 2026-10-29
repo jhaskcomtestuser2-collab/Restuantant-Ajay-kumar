@@ -79,12 +79,12 @@ export default function BrandLogo({
         }`}
       >
         <Image
-          src="/image.png"
+          src="/z-cafe-mark.png"
           alt={name}
           width={cfg.px}
           height={cfg.px}
           priority
-          className="h-full w-full object-cover object-[50%_39%] scale-[2.15] transition-transform duration-500 ease-out group-hover:scale-[2.3]"
+          className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
         />
         {/* Subtle glass bevel & inner metallic highlight */}
         <span className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-white/20" />

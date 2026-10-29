@@ -50,6 +50,9 @@ export async function getMongoDb(): Promise<Db> {
           db.collection("service_requests").createIndex({ table_id: 1, status: 1 }),
           db.collection("service_requests").createIndex({ created_at: -1 }),
           db.collection("reviews").createIndex({ created_at: -1 }),
+          db.collection("prebookings").createIndex({ deduplication_key: 1 }, { unique: true, sparse: true }),
+          db.collection("prebookings").createIndex({ status: 1, event_at: 1 }),
+          db.collection("prebookings").createIndex({ created_at: -1 }),
         ]);
       } catch (err) {
         console.warn("MongoDB index initialization warning (non-fatal):", err);

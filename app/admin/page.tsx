@@ -23,12 +23,14 @@ import {
 } from "@/lib/types";
 import QRCodeSVG from "@/components/QRCodeSVG";
 import BrandLogo from "@/components/BrandLogo";
+import PrebookingsPanel from "@/components/admin/PrebookingsPanel";
 
 type AdminTab =
   | "dashboard"
   | "orders"
   | "tables"
   | "menu"
+  | "prebookings"
   | "billing"
   | "reports"
   | "customers"
@@ -64,7 +66,7 @@ export default function AdminPortal() {
     if (typeof window !== "undefined") {
       const tabParam = new URLSearchParams(window.location.search).get("tab") as AdminTab | null;
       if (tabParam && [
-        "dashboard", "orders", "tables", "menu", "billing", "reports", "customers", "coupons", "reviews", "settings"
+        "dashboard", "orders", "tables", "menu", "prebookings", "billing", "reports", "customers", "coupons", "reviews", "settings"
       ].includes(tabParam)) {
         setActiveTab(tabParam);
       }
@@ -524,6 +526,37 @@ export default function AdminPortal() {
   // Category modal
   const [isAddCategoryOpen, setIsAddCategoryOpen] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
+  const [editingCategory, setEditingCategory] = useState<MenuCategory | null>(null);
+  const [editCategoryName, setEditCategoryName] = useState("");
+  const [editCategoryOrder, setEditCategoryOrder] = useState<number>(1);
+
+  const handleOpenEditCategory = (cat: MenuCategory) => {
+    setEditingCategory(cat);
+    setEditCategoryName(cat.name);
+    setEditCategoryOrder(cat.display_order ?? 1);
+  };
+
+  const handleUpdateCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingCategory || !editCategoryName.trim()) return;
+    try {
+      const res = await fetch(`/api/menu/categories/${editingCategory.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: editCategoryName.trim(),
+          display_order: Number(editCategoryOrder) || 1,
+        }),
+      });
+      if (res.ok) {
+        showToast(`Category "${editCategoryName.trim()}" updated.`);
+        setEditingCategory(null);
+        loadAllData();
+      }
+    } catch (e: any) {
+      alert(e.message);
+    }
+  };
 
   const handleSaveCategory = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -929,7 +962,7 @@ export default function AdminPortal() {
 
   const uploadInvoiceToCloudinary = async (inv: Invoice): Promise<string | null> => {
     try {
-      const invHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Invoice ${inv.invoice_number}</title><style>body{font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;padding:32px;max-width:440px;margin:auto;border:1px solid #e5e5e5;border-radius:16px;color:#1c1917}h2{text-align:center;margin:6px 0 2px;color:#ff7a00}p{margin:4px 0;font-size:12px;color:#57534e}.hotel{font-size:11px;text-align:center;color:#78716c;margin-bottom:12px}.divider{border-top:1px dashed #d6d3d1;margin:12px 0}.items-table{width:100%;font-size:12px;border-collapse:collapse;margin:12px 0}.items-table td{padding:4px 0}.total-section{background:#f5f5f4;padding:12px;border-radius:8px;margin-top:12px;font-size:12px}.grand-total{font-size:16px;font-weight:800;color:#ff7a00;border-top:1px solid #e7e5e4;padding-top:6px;margin-top:6px}.footer{text-align:center;font-size:11px;color:#a8a29e;margin-top:20px}</style></head><body><h2>${settings?.name || settings?.hotel_name || 'Z CAFE & RESTRO'}</h2><div class="hotel">${settings?.address || 'First Floor, Z CAFE & RESTRO, Beur Jail Road, Anisabad, Patna, Bihar 800002'}<br>GSTIN: ${settings?.gst_number || '10KZPPK2402C1ZU'} | Phone: ${settings?.phone || '+91 98765 43210'}</div><div class="divider"></div><div style="font-size:12px"><p><b>Invoice:</b> ${inv.invoice_number}</p><p><b>Table / Room:</b> ${inv.table_number || ''}</p><p><b>Date:</b> ${new Date(inv.generated_at).toLocaleString()}</p></div><div class="divider"></div><table class="items-table">${(inv.items || []).map((it: any) => `<tr><td>${it.item_name} ×${it.quantity}</td><td style="text-align:right">₹${Number(it.line_total).toFixed(2)}</td></tr>`).join('')}</table><div class="total-section"><div style="display:flex;justify-content:space-between"><span>Subtotal:</span><span>₹${Number(inv.subtotal).toFixed(2)}</span></div><div style="display:flex;justify-content:space-between"><span>Tax (${settings?.tax_percentage || 5}%):</span><span>₹${Number(inv.tax).toFixed(2)}</span></div>${Number(inv.discount) > 0 ? `<div style="display:flex;justify-content:space-between;color:#b91c1c"><span>Discount:</span><span>-₹${Number(inv.discount).toFixed(2)}</span></div>` : ''}<div class="grand-total" style="display:flex;justify-content:space-between"><span>Grand Total:</span><span>₹${Number(inv.grand_total).toFixed(2)}</span></div></div><div class="footer">${settings?.invoice_footer || 'Thank you for dining with us! We hope to serve you again soon.'}</div></body></html>`;
+      const invHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Invoice ${inv.invoice_number}</title><style>body{font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;padding:32px;max-width:440px;margin:auto;border:1px solid #e5e5e5;border-radius:16px;color:#1c1917}h2{text-align:center;margin:6px 0 2px;color:#ff7a00}p{margin:4px 0;font-size:12px;color:#57534e}.hotel{font-size:11px;text-align:center;color:#78716c;margin-bottom:12px}.divider{border-top:1px dashed #d6d3d1;margin:12px 0}.items-table{width:100%;font-size:12px;border-collapse:collapse;margin:12px 0}.items-table td{padding:4px 0}.total-section{background:#f5f5f4;padding:12px;border-radius:8px;margin-top:12px;font-size:12px}.grand-total{font-size:16px;font-weight:800;color:#ff7a00;border-top:1px solid #e7e5e4;padding-top:6px;margin-top:6px}.footer{text-align:center;font-size:11px;color:#a8a29e;margin-top:20px}</style></head><body><h2>${settings?.name || settings?.hotel_name || 'Z CAFE & RESTRO'}</h2><div class="hotel">${settings?.address || 'First Floor, Z CAFE & RESTRO, Beur Jail Road, Anisabad, Patna, Bihar 800002'}<br>GSTIN: ${settings?.gst_number || '10KZPPK2402C1ZU'} | Phone: ${settings?.phone || '+91 98765 43210'} | Email: ${settings?.email || 'contact@zcaferestro.in'}</div><div class="divider"></div><div style="font-size:12px"><p><b>Invoice:</b> ${inv.invoice_number}</p><p><b>Table / Room:</b> ${inv.table_number || ''}</p><p><b>Date:</b> ${new Date(inv.generated_at).toLocaleString()}</p></div><div class="divider"></div><table class="items-table">${(inv.items || []).map((it: any) => `<tr><td>${it.item_name} ×${it.quantity}</td><td style="text-align:right">₹${Number(it.line_total).toFixed(2)}</td></tr>`).join('')}</table><div class="total-section"><div style="display:flex;justify-content:space-between"><span>Subtotal:</span><span>₹${Number(inv.subtotal).toFixed(2)}</span></div><div style="display:flex;justify-content:space-between"><span>Tax (${settings?.tax_percentage || 5}%):</span><span>₹${Number(inv.tax).toFixed(2)}</span></div>${Number(inv.discount) > 0 ? `<div style="display:flex;justify-content:space-between;color:#b91c1c"><span>Discount:</span><span>-₹${Number(inv.discount).toFixed(2)}</span></div>` : ''}<div class="grand-total" style="display:flex;justify-content:space-between"><span>Grand Total:</span><span>₹${Number(inv.grand_total).toFixed(2)}</span></div></div><div class="footer">${settings?.invoice_footer || 'Thank you for dining with us! We hope to serve you again soon.'}</div></body></html>`;
       const blob = new Blob([invHtml], { type: "text/html" });
       const file = new File([blob], `${inv.invoice_number}.html`, { type: "text/html" });
       const fd = new FormData();
@@ -1096,7 +1129,7 @@ export default function AdminPortal() {
   }
 
   return (
-    <div className="app-shell flex w-full flex-col font-sans text-stone-900 md:flex-row">
+    <div className="app-shell flex w-full min-w-0 flex-col overflow-x-clip font-sans text-stone-900 md:flex-row">
       {/* Toast message popup */}
       {toastMessage && (
         <div role="status" aria-live="polite" className="fixed left-4 right-4 top-4 z-[100] mx-auto flex w-fit max-w-[calc(100vw-2rem)] items-center gap-2.5 rounded-2xl border border-emerald-200 bg-white px-5 py-3 text-xs font-semibold text-emerald-800 shadow-2xl shadow-black/10 animate-in slide-in-from-top-3 md:left-auto md:right-5 md:mx-0 md:max-w-md md:text-sm">
@@ -1113,15 +1146,15 @@ export default function AdminPortal() {
       {/* ------------------------------------------------------------- */}
       {/* MOBILE STICKY TOP BAR (PHONE ONLY) */}
       {/* ------------------------------------------------------------- */}
-      <div className="sticky top-0 z-30 flex items-center justify-between border-b border-[#303030] bg-[#171717] px-4 py-3 text-stone-200 shadow-md md:hidden">
-        <BrandLogo name={settings?.name || "Z CAFE & RESTRO"} subtitle="MANAGER" size="sm" inverse />
+      <div className="sticky top-0 z-30 flex min-h-[64px] items-center justify-between gap-2 border-b border-[#303030] bg-[#171717] px-3 py-2.5 text-stone-200 shadow-md md:hidden">
+        <BrandLogo name={settings?.name || "Z CAFE & RESTRO"} subtitle="MANAGER" size="sm" inverse className="min-w-0 max-w-[11rem]" />
 
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setMobileSidebarOpen(true)}
             aria-label="Open sidebar menu"
-            className="flex items-center gap-2 rounded-xl bg-[#242424] border border-[#383838] px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-[#2e2e2e]"
+            className="flex min-h-11 items-center gap-2 rounded-xl bg-[#242424] border border-[#383838] px-3 text-xs font-bold text-white shadow-sm hover:bg-[#2e2e2e]"
           >
             <span className="capitalize text-[#ff7a00] font-black">{activeTab}</span>
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
@@ -1153,7 +1186,7 @@ export default function AdminPortal() {
               <button
                 type="button"
                 onClick={() => setMobileSidebarOpen(false)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#242424] text-stone-400 hover:text-white"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#242424] text-stone-400 hover:text-white"
                 aria-label="Close sidebar"
               >
                 <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
@@ -1164,7 +1197,7 @@ export default function AdminPortal() {
             </div>
 
             {/* Drawer Navigation List */}
-            <nav className="flex-1 space-y-1 overflow-y-auto p-3 text-xs font-semibold">
+            <nav className="flex-1 space-y-1 overflow-y-auto p-3 text-xs font-semibold [&_button]:min-h-11">
               <button
                 onClick={() => { setActiveTab("dashboard"); setMobileSidebarOpen(false); }}
                 className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold transition ${activeTab === "dashboard"
@@ -1237,6 +1270,21 @@ export default function AdminPortal() {
                   <span>Menu Management</span>
                 </div>
                 <span className="text-[11px] font-mono opacity-70">{menuItems.length}</span>
+              </button>
+
+              <button
+                onClick={() => { setActiveTab("prebookings"); setMobileSidebarOpen(false); }}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold transition ${activeTab === "prebookings"
+                    ? "bg-[#ff7a00] text-white shadow-md shadow-[#ff7a00]/20"
+                    : "hover:bg-[#292929] text-stone-300 hover:text-white"
+                  }`}
+              >
+                <div className="flex items-center gap-3">
+                  <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /><path d="M8 15h3M13 15h3" />
+                  </svg>
+                  <span>Event Pre-bookings</span>
+                </div>
               </button>
 
               <Link
@@ -1386,6 +1434,12 @@ export default function AdminPortal() {
                 </svg>
                 <span>Staff Sign Out</span>
               </button>
+              <div className="pt-2 border-t border-[#262626] flex items-center justify-between text-[10px] text-stone-400">
+                <span>Support:</span>
+                <a href="mailto:contact@zcaferestro.in" className="text-amber-400 hover:underline font-medium">
+                  contact@zcaferestro.in
+                </a>
+              </div>
             </div>
           </div>
         </div>
@@ -1481,6 +1535,21 @@ export default function AdminPortal() {
               <span className="text-[11px] font-mono opacity-70">
                 {menuItems.length}
               </span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab("prebookings")}
+              className={`w-full flex items-center justify-between px-4 py-3 rounded-2xl font-bold transition ${activeTab === "prebookings"
+                  ? "bg-[#ff7a00] text-white shadow-md shadow-[#ff7a00]/20"
+                  : "hover:bg-[#292929] text-stone-300 hover:text-white"
+                }`}
+            >
+              <div className="flex items-center gap-3">
+                <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /><path d="M8 15h3M13 15h3" />
+                </svg>
+                <span>Event Pre-bookings</span>
+              </div>
             </button>
 
             <Link
@@ -1635,6 +1704,12 @@ export default function AdminPortal() {
             </svg>
             <span>Staff Sign Out</span>
           </button>
+          <div className="pt-2 border-t border-[#262626] flex items-center justify-between text-[11px] text-stone-400">
+            <span>Support:</span>
+            <a href="mailto:contact@zcaferestro.in" className="text-amber-400 hover:underline font-medium">
+              contact@zcaferestro.in
+            </a>
+          </div>
           <div className="text-[10px] text-stone-500 font-mono">
             ZCafe QR Dining Engine • v1.0
           </div>
@@ -1644,7 +1719,7 @@ export default function AdminPortal() {
       {/* ------------------------------------------------------------- */}
       {/* MAIN ADMIN WORKSPACE (FULL-WIDTH ON LAPTOP & DESKTOP) */}
       {/* ------------------------------------------------------------- */}
-      <main className="min-w-0 w-full flex-1 overflow-y-auto bg-[radial-gradient(circle_at_top_right,_rgba(255,226,199,0.65),_transparent_34%),#f7f7f7] p-4 sm:p-6 lg:p-8 xl:p-10">
+      <main className="min-w-0 w-full flex-1 overflow-y-auto bg-[radial-gradient(circle_at_top_right,_rgba(255,226,199,0.65),_transparent_34%),#f7f7f7] p-3 sm:p-6 lg:p-8 xl:p-10">
         {/* Top Operations Command Bar */}
         <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-stone-200/80 w-full">
           <div>
@@ -1667,6 +1742,8 @@ export default function AdminPortal() {
                   ? "Billing & Settlement"
                   : activeTab === "reports"
                   ? "Analytics & Performance"
+                  : activeTab === "prebookings"
+                  ? "Event Pre-bookings"
                   : activeTab}
               </h1>
               <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-stone-100 text-stone-600 border border-stone-200">
@@ -1676,7 +1753,7 @@ export default function AdminPortal() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+          <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto sm:gap-3 [&_button]:min-h-11 [&_a]:min-h-11">
             {/* Toggle Stop Orders Button */}
             <button
               type="button"
@@ -3519,63 +3596,289 @@ export default function AdminPortal() {
               </div>
             )}
 
-            {/* Categories Table */}
+            {/* Categories Table - Full Width Balanced Layout */}
             {menuSubTab === "categories" && (
-              <div className="bg-white rounded-3xl border border-[#e8e8e8] shadow-sm overflow-hidden w-full max-w-3xl">
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-[#f7f7f7] border-b border-[#e8e8e8] text-stone-600 text-xs font-bold uppercase tracking-wider">
-                    <tr>
-                      <th className="py-4 px-5">Display Order</th>
-                      <th className="py-4 px-5">Category Name</th>
-                      <th className="py-4 px-5">Status</th>
-                      <th className="py-4 px-5 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-stone-100 text-stone-800">
-                    {categories.length === 0 ? (
-                      <tr>
-                        <td colSpan={4} className="py-12 text-center text-stone-500">
-                          <div className="max-w-sm mx-auto space-y-2">
-                            <div className="text-sm font-bold text-stone-800">No categories added yet</div>
-                            <p className="text-xs text-stone-500">
-                              Click &quot;+ Add Category&quot; above to organize your dishes into culinary sections like Starters, Mains, Drinks, or Desserts.
-                            </p>
-                          </div>
-                        </td>
-                      </tr>
-                    ) : (
-                      categories.map((cat, idx) => (
-                        <tr key={cat.id} className="hover:bg-stone-50/70 transition">
-                          <td className="py-4 px-5 text-xs font-mono text-stone-500">
-                            {cat.display_order ?? idx + 1}
-                          </td>
-                          <td className="py-4 px-5 font-bold text-stone-900">
-                            {cat.name}
-                          </td>
-                          <td className="py-4 px-5">
+              <div className="space-y-5 w-full">
+                {/* Category Metric Overview Cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full">
+                  <div className="bg-white p-5 rounded-3xl border border-stone-200/80 shadow-xs flex items-center justify-between">
+                    <div>
+                      <span className="text-[11px] font-bold text-stone-500 uppercase tracking-wider block">
+                        Total Categories
+                      </span>
+                      <div className="text-2xl font-black font-mono text-stone-900 mt-1">
+                        {categories.length}
+                      </div>
+                      <span className="text-xs text-emerald-700 font-bold mt-0.5 block">
+                        {categories.filter((c) => c.is_active).length} Active on Guest Menu
+                      </span>
+                    </div>
+                    <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 text-[#ff7a00] flex items-center justify-center font-bold">
+                      <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M4 6h16M4 12h16M4 18h7" />
+                      </svg>
+                    </div>
+                  </div>
+
+                  <div className="bg-white p-5 rounded-3xl border border-stone-200/80 shadow-xs flex items-center justify-between">
+                    <div>
+                      <span className="text-[11px] font-bold text-stone-500 uppercase tracking-wider block">
+                        Dishes in Menu
+                      </span>
+                      <div className="text-2xl font-black font-mono text-stone-900 mt-1">
+                        {menuItems.length}
+                      </div>
+                      <span className="text-xs text-stone-500 font-medium mt-0.5 block">
+                        {categories.length > 0 ? `${(menuItems.length / categories.length).toFixed(1)} avg per section` : "0 items"}
+                      </span>
+                    </div>
+                    <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center font-bold">
+                      <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <rect x="3" y="8" width="18" height="4" rx="2" />
+                        <path d="M6 12v8M18 12v8" />
+                      </svg>
+                    </div>
+                  </div>
+
+                  <div className="bg-gradient-to-br from-[#1c1917] to-[#12100e] text-white p-5 rounded-3xl border border-[#d4af37]/35 shadow-md flex items-center justify-between">
+                    <div>
+                      <span className="text-[11px] font-bold text-amber-400 uppercase tracking-wider block">
+                        Add New Category
+                      </span>
+                      <p className="text-xs text-stone-300 mt-1 max-w-[180px]">
+                        Organize your dishes into sections like Starters, Mains, Desserts.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsAddCategoryOpen(true)}
+                      className="px-4 py-2.5 rounded-2xl bg-[#ff7a00] hover:bg-[#e66e00] text-white text-xs font-black shadow-lg shadow-[#ff7a00]/30 transition shrink-0 active:scale-95"
+                    >
+                      + Add New
+                    </button>
+                  </div>
+                </div>
+
+                {/* 2-Column Responsive Split on Large screens, 1-col on mobile */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 w-full items-start">
+                  {/* Left Column: Full Categories Table */}
+                  <div className="lg:col-span-8 bg-white rounded-3xl border border-stone-200/80 shadow-xs overflow-hidden w-full">
+                    <div className="p-4 sm:p-5 border-b border-stone-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#faf9f7]">
+                      <div>
+                        <h3 className="font-display font-black text-stone-900 text-base">
+                          All Culinary Categories
+                        </h3>
+                        <p className="text-xs text-stone-500">
+                          Categories determine the navigation tabs shown on the customer table QR menu.
+                        </p>
+                      </div>
+                      <span className="text-xs font-bold text-stone-600 bg-stone-100 px-3 py-1 rounded-full border border-stone-200 self-start sm:self-auto">
+                        {categories.length} Total
+                      </span>
+                    </div>
+
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-sm">
+                        <thead className="bg-[#f7f7f7] border-b border-stone-200 text-stone-600 text-xs font-bold uppercase tracking-wider">
+                          <tr>
+                            <th className="py-3.5 px-5">Order</th>
+                            <th className="py-3.5 px-5">Category Name</th>
+                            <th className="py-3.5 px-5">Dishes Linked</th>
+                            <th className="py-3.5 px-5">Status</th>
+                            <th className="py-3.5 px-5 text-right">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-stone-100 text-stone-800">
+                          {categories.length === 0 ? (
+                            <tr>
+                              <td colSpan={5} className="py-12 text-center text-stone-500">
+                                <div className="max-w-sm mx-auto space-y-2">
+                                  <div className="text-sm font-bold text-stone-800">No categories added yet</div>
+                                  <p className="text-xs text-stone-500">
+                                    Click &quot;+ Add Category&quot; above to organize your dishes into culinary sections.
+                                  </p>
+                                </div>
+                              </td>
+                            </tr>
+                          ) : (
+                            categories.map((cat, idx) => {
+                              const dishCount = menuItems.filter((i) => i.category_id === cat.id).length;
+                              return (
+                                <tr key={cat.id} className="hover:bg-amber-50/30 transition group">
+                                  <td className="py-4 px-5">
+                                    <span className="inline-flex items-center justify-center w-7 h-7 rounded-xl bg-stone-100 border border-stone-200 text-xs font-mono font-bold text-stone-700">
+                                      {cat.display_order ?? idx + 1}
+                                    </span>
+                                  </td>
+                                  <td className="py-4 px-5">
+                                    <div className="font-extrabold text-stone-900 text-sm flex items-center gap-2">
+                                      <span>{cat.name}</span>
+                                      {dishCount === 0 && (
+                                        <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+                                          Empty (0 Dishes)
+                                        </span>
+                                      )}
+                                    </div>
+                                  </td>
+                                  <td className="py-4 px-5">
+                                    <div className="flex items-center gap-2">
+                                      <span className="font-mono text-xs font-bold px-2.5 py-1 rounded-full bg-stone-100 text-stone-700 border border-stone-200">
+                                        {dishCount} item{dishCount === 1 ? "" : "s"}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setEditingItem(null);
+                                          setNewItemName("");
+                                          setNewItemCategory(cat.id);
+                                          setNewItemPrice(250);
+                                          setNewItemDesc("");
+                                          setNewItemImage("");
+                                          setNewItemVeg(true);
+                                          setNewItemVariants([]);
+                                          setNewItemAddons([]);
+                                          setIsAddItemModalOpen(true);
+                                        }}
+                                        className="text-[11px] font-bold text-[#ff7a00] hover:underline"
+                                      >
+                                        + Add Dish
+                                      </button>
+                                    </div>
+                                  </td>
+                                  <td className="py-4 px-5">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleToggleCategoryActive(cat)}
+                                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition ${
+                                        cat.is_active
+                                          ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
+                                          : "bg-stone-200 text-stone-600 hover:bg-stone-300"
+                                      }`}
+                                      title={cat.is_active ? "Visible to guests" : "Hidden from guests"}
+                                    >
+                                      <span className={`w-1.5 h-1.5 rounded-full ${cat.is_active ? "bg-emerald-600 animate-pulse" : "bg-stone-400"}`} />
+                                      <span>{cat.is_active ? "Active" : "Hidden"}</span>
+                                    </button>
+                                  </td>
+                                  <td className="py-4 px-5 text-right space-x-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleOpenEditCategory(cat)}
+                                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 text-xs font-bold transition shadow-2xs"
+                                    >
+                                      <svg className="w-3 h-3 text-stone-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                                      </svg>
+                                      <span>Edit</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteCategory(cat.id)}
+                                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition"
+                                    >
+                                      <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                        <polyline points="3 6 5 6 21 6" />
+                                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                                      </svg>
+                                      <span>Delete</span>
+                                    </button>
+                                  </td>
+                                </tr>
+                              );
+                            })
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {/* Right Column: Culinary Helper & Quick Dish Creator */}
+                  <div className="lg:col-span-4 space-y-5">
+                    {/* Quick Dish Launcher Card */}
+                    <div className="bg-white rounded-3xl border border-stone-200/80 shadow-xs p-6 space-y-4">
+                      <div className="flex items-center gap-3 pb-3 border-b border-stone-100">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-500 text-white font-black text-sm">
+                          🍽️
+                        </span>
+                        <div>
+                          <h4 className="font-display font-black text-stone-900 text-sm">
+                            Create Dish for Category
+                          </h4>
+                          <p className="text-[11px] text-stone-500">
+                            Quickly populate your menu sections
+                          </p>
+                        </div>
+                      </div>
+
+                      <p className="text-xs text-stone-600 leading-relaxed">
+                        Categories without food items appear empty to guests. Add signature dishes with pricing and photos so customers can order directly via QR.
+                      </p>
+
+                      <div className="space-y-2 pt-2">
+                        {categories.map((c) => {
+                          const count = menuItems.filter((i) => i.category_id === c.id).length;
+                          return (
                             <button
-                              onClick={() => handleToggleCategoryActive(cat)}
-                              className={`px-3 py-1 rounded-full text-xs font-bold ${cat.is_active
-                                  ? "bg-emerald-100 text-emerald-800"
-                                  : "bg-stone-200 text-stone-600"
-                                }`}
+                              key={c.id}
+                              type="button"
+                              onClick={() => {
+                                setEditingItem(null);
+                                setNewItemName("");
+                                setNewItemCategory(c.id);
+                                setNewItemPrice(250);
+                                setNewItemDesc("");
+                                setNewItemImage("");
+                                setNewItemVeg(true);
+                                setNewItemVariants([]);
+                                setNewItemAddons([]);
+                                setIsAddItemModalOpen(true);
+                              }}
+                              className="w-full flex items-center justify-between p-3 rounded-2xl border border-stone-200/80 bg-stone-50 hover:bg-white hover:border-[#ff7a00] hover:shadow-xs transition text-left cursor-pointer group"
                             >
-                              {cat.is_active ? "Active" : "Hidden"}
+                              <div className="min-w-0">
+                                <span className="font-extrabold text-xs text-stone-900 block truncate group-hover:text-[#d97706] transition-colors">
+                                  {c.name}
+                                </span>
+                                <span className="text-[10px] text-stone-500 font-medium">
+                                  {count} item{count === 1 ? "" : "s"} currently
+                                </span>
+                              </div>
+                              <span className="text-xs font-black text-[#ff7a00] shrink-0 group-hover:translate-x-0.5 transition-transform">
+                                + Add Dish &rarr;
+                              </span>
                             </button>
-                          </td>
-                          <td className="py-4 px-5 text-right">
-                            <button
-                              onClick={() => handleDeleteCategory(cat.id)}
-                              className="text-xs text-rose-600 hover:underline font-bold"
-                            >
-                              Delete
-                            </button>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
+                          );
+                        })}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setIsAddCategoryOpen(true)}
+                        className="w-full py-2.5 rounded-2xl border-2 border-dashed border-stone-300 hover:border-amber-500 text-stone-700 hover:text-amber-700 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <span>+ Add Another Category</span>
+                      </button>
+                    </div>
+
+                    {/* Guest Menu Experience Preview Card */}
+                    <div className="rounded-3xl border border-[#d4af37]/35 bg-gradient-to-br from-[#1c1917] to-[#12100e] text-white p-5 shadow-md">
+                      <span className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-400 block">
+                        Customer Mobile View
+                      </span>
+                      <h5 className="font-display font-black text-sm text-white mt-1">
+                        How Guests Experience Your Menu
+                      </h5>
+                      <p className="text-xs text-stone-300 mt-1.5 leading-relaxed">
+                        When guests scan the table QR, active categories appear as horizontal navigation tabs at the top. Guests can filter by Veg/Non-Veg or search dishes in real time.
+                      </p>
+                      <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-xs">
+                        <span className="text-stone-400 font-medium">Total Menu Offerings:</span>
+                        <strong className="text-amber-300 font-mono font-black">{menuItems.length} Dishes</strong>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
             )}
           </div>
@@ -4060,7 +4363,9 @@ export default function AdminPortal() {
                         </p>
                       </div>
                       <span className="px-3 py-1 rounded-full text-xs font-bold bg-stone-100 text-stone-700">
-                        {dietBreakdown.veg_quantity + dietBreakdown.non_veg_quantity} Total Items
+                        {dietBreakdown.has_order_data
+                          ? `${dietBreakdown.veg_quantity + dietBreakdown.non_veg_quantity} Items Ordered`
+                          : "0 Items Sold (Live Menu Baseline)"}
                       </span>
                     </div>
 
@@ -4069,11 +4374,23 @@ export default function AdminPortal() {
                       <div className="w-full h-4 bg-stone-100 rounded-full overflow-hidden flex">
                         <div
                           className="h-full bg-emerald-500 transition-all duration-500"
-                          style={{ width: `${dietBreakdown.veg_percentage}%` }}
+                          style={{
+                            width: `${
+                              dietBreakdown.has_order_data
+                                ? dietBreakdown.veg_percentage
+                                : dietBreakdown.catalog_veg_percentage ?? 50
+                            }%`,
+                          }}
                         />
                         <div
                           className="h-full bg-rose-500 transition-all duration-500"
-                          style={{ width: `${100 - dietBreakdown.veg_percentage}%` }}
+                          style={{
+                            width: `${
+                              dietBreakdown.has_order_data
+                                ? (dietBreakdown.non_veg_percentage ?? (100 - dietBreakdown.veg_percentage))
+                                : dietBreakdown.catalog_non_veg_percentage ?? 50
+                            }%`,
+                          }}
                         />
                       </div>
 
@@ -4085,10 +4402,14 @@ export default function AdminPortal() {
                             <span>Vegetarian (VEG)</span>
                           </div>
                           <div className="mt-2 text-xl font-black text-emerald-900">
-                            {dietBreakdown.veg_percentage}%
+                            {dietBreakdown.has_order_data
+                              ? `${dietBreakdown.veg_percentage}%`
+                              : `${dietBreakdown.catalog_veg_percentage ?? 0}% (Catalog)`}
                           </div>
                           <div className="text-[11px] text-emerald-700 mt-0.5 font-medium">
-                            {dietBreakdown.veg_quantity} items • ₹{dietBreakdown.veg_revenue.toLocaleString("en-IN")}
+                            {dietBreakdown.has_order_data
+                              ? `${dietBreakdown.veg_quantity} items • ₹${dietBreakdown.veg_revenue.toLocaleString("en-IN")}`
+                              : `${dietBreakdown.catalog_veg_count ?? 0} active menu dishes`}
                           </div>
                         </div>
 
@@ -4099,10 +4420,14 @@ export default function AdminPortal() {
                             <span>Non-Vegetarian</span>
                           </div>
                           <div className="mt-2 text-xl font-black text-rose-900">
-                            {100 - dietBreakdown.veg_percentage}%
+                            {dietBreakdown.has_order_data
+                              ? `${dietBreakdown.non_veg_percentage ?? (100 - dietBreakdown.veg_percentage)}%`
+                              : `${dietBreakdown.catalog_non_veg_percentage ?? 0}% (Catalog)`}
                           </div>
                           <div className="text-[11px] text-rose-700 mt-0.5 font-medium">
-                            {dietBreakdown.non_veg_quantity} items • ₹{dietBreakdown.non_veg_revenue.toLocaleString("en-IN")}
+                            {dietBreakdown.has_order_data
+                              ? `${dietBreakdown.non_veg_quantity} items • ₹${dietBreakdown.non_veg_revenue.toLocaleString("en-IN")}`
+                              : `${dietBreakdown.catalog_non_veg_count ?? 0} active menu dishes`}
                           </div>
                         </div>
                       </div>
@@ -4110,7 +4435,11 @@ export default function AdminPortal() {
                   </div>
 
                   <div className="p-3.5 bg-stone-50 rounded-2xl border border-stone-200/60 text-xs text-stone-600">
-                    <span>Chef Prep Ratio: Plan daily kitchen prep with roughly <strong>{dietBreakdown.veg_percentage}% vegetarian</strong> and <strong>{100 - dietBreakdown.veg_percentage}% non-veg</strong> ingredients.</span>
+                    {dietBreakdown.has_order_data ? (
+                      <span>Chef Prep Ratio: Order demand is roughly <strong>{dietBreakdown.veg_percentage}% vegetarian</strong> and <strong>{dietBreakdown.non_veg_percentage ?? (100 - dietBreakdown.veg_percentage)}% non-veg</strong>.</span>
+                    ) : (
+                      <span>Menu Catalog Split: Your menu features <strong>{dietBreakdown.catalog_veg_count ?? 0} Vegetarian</strong> ({dietBreakdown.catalog_veg_percentage ?? 0}%) and <strong>{dietBreakdown.catalog_non_veg_count ?? 0} Non-Veg</strong> ({dietBreakdown.catalog_non_veg_percentage ?? 0}%) offerings. Prep based on catalog distribution until guest orders arrive.</span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -4485,6 +4814,8 @@ export default function AdminPortal() {
             </div>
           );
         })()}
+
+        {activeTab === "prebookings" && <PrebookingsPanel />}
 
         {/* ============================================================= */}
         {/* TAB 7: CUSTOMER LOYALTY */}
@@ -5363,6 +5694,19 @@ export default function AdminPortal() {
                     value={settingsForm.phone || ""}
                     onChange={(e) => setSettingsForm({ ...settingsForm, phone: e.target.value })}
                     className="w-full p-3 border border-stone-300 rounded-2xl bg-stone-50 focus:border-[#ff7a00] outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-bold text-stone-700 block mb-1.5">
+                    Support &amp; Inquiries Email
+                  </label>
+                  <input
+                    type="email"
+                    value={settingsForm.email || "contact@zcaferestro.in"}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, email: e.target.value })}
+                    className="w-full p-3 border border-stone-300 rounded-2xl bg-stone-50 focus:border-[#ff7a00] outline-none"
+                    placeholder="contact@zcaferestro.in"
                   />
                 </div>
 
@@ -6265,6 +6609,76 @@ export default function AdminPortal() {
       )}
 
       {/* ------------------------------------------------------------- */}
+      {/* MODAL: EDIT CATEGORY */}
+      {/* ------------------------------------------------------------- */}
+      {editingCategory && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div data-active-dialog="true" role="dialog" aria-modal="true" aria-labelledby="edit-category-dialog-title" tabIndex={-1} className="w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl space-y-4 animate-hero-rise border border-stone-100">
+            <div className="flex justify-between items-center pb-2 border-b border-stone-100">
+              <h3 id="edit-category-dialog-title" className="font-display font-extrabold text-base text-stone-900">
+                Edit Category · {editingCategory.name}
+              </h3>
+              <button
+                onClick={() => setEditingCategory(null)}
+                aria-label="Close"
+                className="icon-button text-stone-500 hover:text-stone-900"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleUpdateCategory} className="space-y-4 text-xs">
+              <div>
+                <label className="font-bold text-stone-700 block mb-1">
+                  Category Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editCategoryName}
+                  onChange={(e) => setEditCategoryName(e.target.value)}
+                  placeholder="e.g. Starters, Main Course, Shakes..."
+                  className="w-full p-3 border border-stone-300 rounded-2xl bg-stone-50 focus:border-[#ff7a00] outline-none font-semibold text-stone-900"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-stone-700 block mb-1">
+                  Display Sequence Order
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  value={editCategoryOrder}
+                  onChange={(e) => setEditCategoryOrder(parseInt(e.target.value) || 1)}
+                  className="w-full p-3 border border-stone-300 rounded-2xl bg-stone-50 focus:border-[#ff7a00] outline-none font-mono"
+                />
+                <span className="text-[10px] text-stone-400 mt-1 block">
+                  Lower numbers appear earlier in customer digital menus.
+                </span>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-stone-100">
+                <button
+                  type="button"
+                  onClick={() => setEditingCategory(null)}
+                  className="secondary-button"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="primary-button"
+                >
+                  Save Changes
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ------------------------------------------------------------- */}
       {/* MODAL: BILLING & PRINTABLE INVOICE */}
       {/* ------------------------------------------------------------- */}
       {selectedSessionForBill && (
@@ -6299,7 +6713,7 @@ export default function AdminPortal() {
                   {settings?.address || "First Floor, Z CAFE & RESTRO, Beur Jail Road, Anisabad, Patna, Bihar 800002"}
                 </div>
                 <div className="text-[11px] text-stone-500">
-                  Phone: {settings?.phone || "+91 98765 43210"} • GSTIN: {settings?.gst_number || "10KZPPK2402C1ZU"}
+                  Phone: {settings?.phone || "+91 98765 43210"} • Email: {settings?.email || "contact@zcaferestro.in"} • GSTIN: {settings?.gst_number || "10KZPPK2402C1ZU"}
                 </div>
               </div>
 

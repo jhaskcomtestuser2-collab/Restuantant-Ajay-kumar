@@ -1,54 +1,48 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import BrandLogo from "@/components/BrandLogo";
+import EventPrebookingForm from "@/components/EventPrebookingForm";
 import TableQRScannerModal from "@/components/TableQRScannerModal";
+import CurvedMenuLoop from "@/components/react-bits/CurvedMenuLoop";
+import GradientText from "@/components/react-bits/GradientText";
+import FlyingButton from "@/components/react-bits/FlyingButton";
+import Magnet from "@/components/react-bits/Magnet";
+import ScrollExpand from "@/components/react-bits/ScrollExpand";
+import SpotlightCard from "@/components/react-bits/SpotlightCard";
 import type { RestaurantSettings } from "@/lib/types";
 
 const foodItems = [
   {
-    id: "burger",
-    name: "Artisan Double Smash Burger",
-    shortTitle: "Smash Burger",
-    image: "/food/burger.jpg",
-  },
-  {
-    id: "pizza",
-    name: "Wood-Fired Neapolitan Pizza",
-    shortTitle: "Neapolitan Pizza",
-    image: "/food/pizza.jpg",
-  },
-  {
-    id: "coffee",
-    name: "Velvet Rosetta Artisan Latte",
-    shortTitle: "Artisan Coffee",
-    image: "/food/coffee.jpg",
-  },
-  {
-    id: "sizzler",
-    name: "Sizzling Tandoori Tikka Platter",
-    shortTitle: "Sizzling Platter",
+    id: "tandoor",
+    name: "Tandoor Starters",
+    shortTitle: "Paneer tikka, kebabs and tandoori favourites",
     image: "/food/sizzler.jpg",
   },
   {
+    id: "chinese",
+    name: "Chinese Favourites",
+    shortTitle: "Noodles, fried rice, chilli paneer and Manchurian",
+    image: "/food/menu-chinese.png",
+  },
+  {
+    id: "coffee",
+    name: "Coffee & Hot Drinks",
+    shortTitle: "Hot coffee, cold coffee and chocolate coffee",
+    image: "/food/coffee.jpg",
+  },
+  {
     id: "drinks",
-    name: "Passionfruit Mojito & Hazelnut Shake",
-    shortTitle: "Craft Coolers",
+    name: "Shakes & Mocktails",
+    shortTitle: "Classic shakes, fruit punch, mojitos and coolers",
     image: "/food/drinks.jpg",
   },
 ];
 
-const marqueeVibeItems = [
-  "WOOD-FIRED PIZZAS",
-  "ARTISAN SMASH BURGERS",
-  "SPECIALTY ARABICA ESPRESSO",
-  "SIZZLING PLATTERS",
-  "HANDCRAFTED SHAKES",
-  "COZY AMBIENCE",
-  "AUTHENTIC INGREDIENTS",
-  "GOURMET EXCELLENCE",
-];
+const menuLoopText =
+  "INDIAN & TANDOOR ✦ CHINESE STARTERS ✦ BIRYANI ✦ NOODLES & RICE ✦ ROLLS & LIGHT BITES ✦ COFFEE & SHAKES ✦ MOCKTAILS ✦ DESSERTS ✦";
 
 function CameraIcon({ className = "h-4 w-4" }: { className?: string }) {
   return (
@@ -85,45 +79,58 @@ function PhoneIcon({ className = "h-5 w-5 text-[#ff7a00]" }: { className?: strin
   );
 }
 
+function MailIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect width="20" height="16" x="2" y="4" rx="2" />
+      <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+    </svg>
+  );
+}
+
+function WhatsAppIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M20.5 11.6a8.5 8.5 0 0 1-12.6 7.5L3 20.5l1.4-4.7A8.5 8.5 0 1 1 20.5 11.6Z" />
+      <path d="M8.2 7.5c.2-.4.4-.4.7-.4h.5c.2 0 .4 0 .5.4l.7 1.7c.1.3 0 .5-.1.7l-.6.7c-.2.2-.1.4 0 .6.7 1.2 1.6 2.1 2.8 2.7.2.1.4.2.6 0l.8-1c.2-.2.4-.3.7-.2l1.7.8c.3.1.5.2.5.4 0 .2-.1 1.3-.8 1.8-.6.5-1.4.7-2.2.5-1-.2-2.2-.7-3.8-2-2-1.7-3.3-3.8-3.7-4.8-.4-.9 0-1.5.3-1.9Z" />
+    </svg>
+  );
+}
+
+function FoodNavIcon() {
+  return <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 3v7a3 3 0 0 0 3 3V3M7 3v18M15 3v8a3 3 0 0 0 3 3h2V3M18 14v7" /></svg>;
+}
+
+function AmbianceNavIcon() {
+  return <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v3M5.6 5.6l2.1 2.1M3 12h3M18 12h3M16.3 7.7l2.1-2.1" /><path d="M8 15a4 4 0 1 1 8 0c0 1.6-1 2.4-1.8 3.2-.5.5-.7 1-.7 1.8h-3c0-.8-.2-1.3-.7-1.8C9 17.4 8 16.6 8 15ZM10.5 23h3" /></svg>;
+}
+
+function CalendarNavIcon() {
+  return <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></svg>;
+}
+
 export default function HomePage() {
   const [settings, setSettings] = useState<RestaurantSettings | null>(null);
-  const [activeDishIndex, setActiveDishIndex] = useState(0);
+  const [activeSection, setActiveSection] = useState("");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const [eventModalOpen, setEventModalOpen] = useState(false);
+  const [eventFormDirty, setEventFormDirty] = useState(false);
+  const eventDialogRef = useRef<HTMLDivElement>(null);
 
-  // Scroll animation state
-  const [scrollY, setScrollY] = useState(0);
-  const [scrollProgress, setScrollProgress] = useState(0);
-  const heroRef = useRef<HTMLElement | null>(null);
+  function openEventModal() {
+    setEventFormDirty(false);
+    setMobileNavOpen(false);
+    setEventModalOpen(true);
+  }
 
-  // Touch swipe support for mobile
-  const touchStartXRef = useRef<number | null>(null);
+  const closeEventModal = useCallback(() => {
+    if (eventFormDirty && !window.confirm("Discard the event booking details you entered?")) return;
+    setEventModalOpen(false);
+    setEventFormDirty(false);
+  }, [eventFormDirty]);
 
-  // Suspense Opening Loading Screen States
-  const [introProgress, setIntroProgress] = useState(0);
-  const [introPhase, setIntroPhase] = useState<"building" | "opening" | "completed">("building");
-
-  useEffect(() => {
-    const motionPref = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const alreadySeen = typeof window !== "undefined" && window.sessionStorage?.getItem("zcafe_intro_seen");
-    if (motionPref.matches || alreadySeen) {
-      setIntroPhase("completed");
-      return;
-    }
-    try {
-      window.sessionStorage?.setItem("zcafe_intro_seen", "1");
-    } catch {}
-
-    const timeouts: number[] = [];
-    timeouts.push(window.setTimeout(() => setIntroProgress(50), 100));
-    timeouts.push(window.setTimeout(() => setIntroProgress(100), 320));
-    timeouts.push(window.setTimeout(() => setIntroPhase("opening"), 520));
-    timeouts.push(window.setTimeout(() => setIntroPhase("completed"), 800));
-
-    return () => timeouts.forEach((id) => window.clearTimeout(id));
-  }, []);
-
-  // Track scroll position for dynamic multi-image hero animation
+  // Keep the visible navigation item in sync with the current section.
   useEffect(() => {
     let ticking = false;
 
@@ -131,12 +138,13 @@ export default function HomePage() {
       if (!ticking) {
         window.requestAnimationFrame(() => {
           const y = window.scrollY;
-          setScrollY(y);
-          if (heroRef.current) {
-            const total = heroRef.current.offsetHeight || 800;
-            const progress = Math.max(0, Math.min(1, y / total));
-            setScrollProgress(progress);
+          const sectionOffset = y + Math.min(260, window.innerHeight * 0.32);
+          let nextSection = "";
+          for (const sectionId of ["food-items", "atmosphere", "visit"]) {
+            const section = document.getElementById(sectionId);
+            if (section && sectionOffset >= section.offsetTop) nextSection = sectionId;
           }
+          setActiveSection((current) => current === nextSection ? current : nextSection);
           ticking = false;
         });
         ticking = true;
@@ -146,14 +154,6 @@ export default function HomePage() {
     window.addEventListener("scroll", handleScroll, { passive: true });
     handleScroll();
     return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
-
-  // Auto cycle dishes slowly
-  useEffect(() => {
-    const interval = window.setInterval(() => {
-      setActiveDishIndex((prev) => (prev + 1) % foodItems.length);
-    }, 5000);
-    return () => window.clearInterval(interval);
   }, []);
 
   useEffect(() => {
@@ -173,6 +173,41 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
+    if (!eventModalOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const dialog = eventDialogRef.current;
+    const focusable = () => Array.from(dialog?.querySelectorAll<HTMLElement>("button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href]") || []);
+    focusable()[0]?.focus();
+
+    function handleDialogKeydown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeEventModal();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const elements = focusable();
+      if (elements.length === 0) return;
+      const first = elements[0];
+      const last = elements[elements.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    window.addEventListener("keydown", handleDialogKeydown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleDialogKeydown);
+    };
+  }, [eventModalOpen, closeEventModal]);
+
+  useEffect(() => {
     function handleEscape(event: KeyboardEvent) {
       if (event.key === "Escape") setMobileNavOpen(false);
     }
@@ -180,34 +215,26 @@ export default function HomePage() {
     return () => window.removeEventListener("keydown", handleEscape);
   }, []);
 
-  // Touch swipe handlers for mobile
-  function handleTouchStart(e: React.TouchEvent) {
-    touchStartXRef.current = e.touches[0].clientX;
-  }
-
-  function handleTouchEnd(e: React.TouchEvent) {
-    if (touchStartXRef.current === null) return;
-    const touchEndX = e.changedTouches[0].clientX;
-    const diff = touchStartXRef.current - touchEndX;
-
-    if (Math.abs(diff) > 40) {
-      if (diff > 0) {
-        // swipe left -> next dish
-        setActiveDishIndex((prev) => (prev + 1) % foodItems.length);
-      } else {
-        // swipe right -> prev dish
-        setActiveDishIndex((prev) => (prev - 1 + foodItems.length) % foodItems.length);
-      }
-    }
-    touchStartXRef.current = null;
-  }
-
   const brand = settings?.name || "Z CAFE & RESTRO";
   const openingHours = settings?.opening_hours || "11:00 AM - 11:00 PM";
   const address = settings?.address || "First Floor, Z CAFE & RESTRO, Beur Jail Road, Anisabad, Patna, Bihar 800002";
   const phone = settings?.phone || "+91 98765 43210";
   const phoneHref = phone ? `tel:${phone.replace(/[^\d+]/g, "")}` : "";
-  const activeDish = foodItems[activeDishIndex];
+  const whatsappNumber = phone.replace(/\D/g, "");
+  const whatsappHref = whatsappNumber ? `https://wa.me/${whatsappNumber}` : "";
+  const email = settings?.email || "contact@zcaferestro.in";
+  const emailHref = `mailto:${email}`;
+  const restaurantOpen = settings?.is_open ?? settings?.is_ordering_enabled !== false;
+  const desktopNavClass = (sectionId: string) => `inline-flex min-h-11 items-center rounded-full px-4 transition-all ${
+    activeSection === sectionId
+      ? "bg-white text-[#c55c00] shadow-sm ring-1 ring-orange-900/5"
+      : "hover:bg-white hover:text-[#d86400] hover:shadow-sm"
+  }`;
+  const mobileNavClass = (sectionId: string) => `flex min-h-11 items-center gap-3 rounded-xl px-4 text-sm font-bold transition-colors ${
+    activeSection === sectionId
+      ? "bg-[#fff3e8] text-[#b65300]"
+      : "text-[#444] hover:bg-[#fff3e8] hover:text-[#b65300]"
+  }`;
 
   return (
     <main className="app-shell overflow-x-clip text-[#242424]">
@@ -217,135 +244,100 @@ export default function HomePage() {
         onClose={() => setIsScannerOpen(false)}
       />
 
-      {/* Intro Curtain Screen */}
-      {introPhase !== "completed" && (
-        <aside
-          aria-label="Welcome to Z Cafe & Restro"
-          role="status"
-          aria-live="polite"
-          className={`fixed inset-0 z-50 flex flex-col justify-between bg-[#141210] text-white overflow-hidden transition-transform duration-[700ms] ease-[cubic-bezier(0.85,0,0.15,1)] ${
-            introPhase === "opening" ? "-translate-y-full pointer-events-none" : "translate-y-0"
-          }`}
-        >
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
-            <div className="h-[480px] w-[480px] rounded-full border border-orange-500/20" />
-            <div className="absolute h-80 w-80 rounded-full bg-[#ff7a00]/20 blur-[110px]" />
-          </div>
-
-          <div className="relative z-10 flex items-center justify-between px-5 py-5 sm:px-10">
-            <span className="text-[10px] font-black tracking-[0.24em] uppercase text-orange-200/90 sm:text-xs">
-              {brand}
-            </span>
-            <span className="font-mono text-xs font-black tracking-wider text-[#ff7a00]">
-              [{introProgress}%]
-            </span>
-          </div>
-
-          <div className="relative z-10 mx-auto flex flex-col items-center justify-center px-4 text-center">
-            <div className="relative mb-4 w-60 sm:w-72 overflow-hidden rounded-2xl sm:rounded-3xl border border-[#d4af37]/45 bg-[#12100e] p-2 shadow-[0_20px_50px_rgba(0,0,0,0.85)] ring-1 ring-amber-400/30">
-              <div className="relative aspect-[16/9] w-full overflow-hidden rounded-xl sm:rounded-2xl">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/image.png" alt={brand} className="h-full w-full object-cover" />
-                <div className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-white/15" />
+      {eventModalOpen && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-stone-950/60 p-3 backdrop-blur-sm sm:p-5" onMouseDown={(event) => { if (event.target === event.currentTarget) closeEventModal(); }}>
+          <div ref={eventDialogRef} role="dialog" aria-modal="true" aria-labelledby="event-booking-title" className="max-h-[94dvh] w-full max-w-5xl overflow-y-auto rounded-[28px] bg-[#fff8f1] shadow-2xl">
+            <div className="border-b border-orange-100 px-5 py-6 sm:px-8 sm:py-7">
+              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#c55c00]">Celebrate at Z Cafe</p>
+              <h2 id="event-booking-title" className="mt-1 text-2xl font-black text-stone-900 sm:text-3xl">Plan your party or special event</h2>
+              <p className="mt-2 max-w-3xl text-sm leading-6 text-stone-600">Send your guest count, preferred date, and food choices. Our team will contact you to confirm availability and pricing.</p>
+              <div className="mt-4 grid gap-2 text-xs sm:grid-cols-3">
+                <p className="rounded-xl bg-white px-3 py-2 font-bold text-stone-700"><strong className="text-[#b65300]">24-hour notice</strong><br />Book at least one full day ahead.</p>
+                <p className="rounded-xl bg-white px-3 py-2 font-bold text-stone-700"><strong className="text-[#b65300]">2–200 guests</strong><br />For family and corporate events.</p>
+                <p className="rounded-xl bg-white px-3 py-2 font-bold text-stone-700"><strong className="text-[#b65300]">Menu planning</strong><br />Choose dishes and quantities.</p>
               </div>
             </div>
-
-            <h2 className="text-2xl sm:text-3xl font-black tracking-widest uppercase text-white">
-              {brand}
-            </h2>
-
-            <p className="mt-1.5 text-xs font-bold tracking-[0.22em] uppercase text-amber-400">
-              Good Food • Great Vibes • Together
-            </p>
-
-            <div className="mt-4 h-1 w-52 sm:w-72 overflow-hidden rounded-full bg-white/10 p-px">
-              <div
-                className="h-full suspense-progress-bar rounded-full transition-all duration-300 ease-out"
-                style={{ width: `${introProgress}%` }}
-              />
+            <div className="p-3 sm:p-5">
+              <EventPrebookingForm onCancel={closeEventModal} onDirtyChange={setEventFormDirty} />
             </div>
           </div>
-
-          <div className="relative z-10 flex items-center justify-end px-5 py-5 sm:px-10">
-            <button
-              type="button"
-              onClick={() => setIntroPhase("completed")}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-4 py-1.5 text-xs font-bold text-white/80 transition-all hover:bg-orange-500/20 hover:text-white"
-            >
-              <span>Enter</span>
-              <span aria-hidden="true">→</span>
-            </button>
-          </div>
-        </aside>
+        </div>
       )}
 
       {/* Top Banner (Responsive) */}
-      <div className="bg-[#1f1d1b] px-3 py-2 text-[11px] sm:text-xs font-semibold text-white/90">
+      <div className="border-b border-orange-100 bg-[#fff3e8] px-3 py-2 text-[11px] font-semibold text-[#6f3c16] sm:text-xs">
         <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-3">
           <p className="flex min-w-0 items-center gap-2">
             <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+              {restaurantOpen && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />}
+              <span className={`relative inline-flex h-2 w-2 rounded-full ${restaurantOpen ? "bg-emerald-400" : "bg-rose-400"}`} />
             </span>
-            <span className="truncate">Open Daily: {openingHours} · Beur Jail Road, Anisabad</span>
+            <span className="truncate">{restaurantOpen ? "Open now" : "Closed now"}: {openingHours} · Beur Jail Road, Anisabad</span>
           </p>
 
-          {phone && (
-            <a href={phoneHref} className="hidden sm:inline-block shrink-0 text-orange-300 font-bold hover:underline">
-              {phone}
-            </a>
-          )}
+          <div className="hidden shrink-0 items-center gap-3 sm:flex">
+            {phoneHref && <a href={phoneHref} className="font-bold text-[#b65300] hover:underline">Call {phone}</a>}
+            {whatsappHref && <a href={whatsappHref} target="_blank" rel="noreferrer" className="font-bold text-emerald-700 hover:underline">WhatsApp</a>}
+          </div>
         </div>
       </div>
 
       {/* Main Sticky Header (Desktop, Tablet & Mobile) */}
-      <header className="sticky top-0 z-40 bg-[#fffaf5]/95 px-3 py-2 sm:py-3 backdrop-blur-xl sm:px-6">
-        <div className="mx-auto flex min-h-[54px] sm:min-h-[66px] max-w-[1280px] items-center justify-between gap-2 rounded-full border border-white/90 bg-white/95 px-3 sm:px-6 shadow-[0_10px_35px_rgba(54,39,27,.06)] ring-1 ring-orange-900/5">
+      <header className="sticky top-0 z-40 border-b border-orange-950/5 bg-[#fffaf5]/90 px-3 py-2 backdrop-blur-xl sm:px-5 sm:py-3">
+        <div className="mx-auto grid min-h-[64px] max-w-[1220px] grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border border-[#eee2d7] bg-white/95 px-3 shadow-[0_14px_40px_rgba(54,39,27,.09)] sm:min-h-[72px] sm:px-4 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-5 lg:px-5">
           <BrandLogo
             name={brand}
             subtitle="GOOD FOOD • GREAT VIBES • TOGETHER"
-            className="shrink min-w-0"
+            size="md"
+            className="w-fit max-w-full shrink min-w-0"
           />
 
-          <nav aria-label="Primary navigation" className="hidden items-center gap-1 rounded-full border border-[#eee5dc] bg-[#f9f5f0] p-1 text-xs font-bold text-[#554a41] md:flex">
-            <a href="#food-items" className="rounded-full px-3.5 py-1.5 hover:bg-white hover:text-[#d86400] transition-colors">
-              Food Items
+          <nav aria-label="Primary navigation" className="hidden items-center gap-1 rounded-full border border-[#eee5dc] bg-[#faf7f3] p-1 text-xs font-extrabold text-[#554a41] xl:flex">
+            <a href="#food-items" className={desktopNavClass("food-items")} aria-current={activeSection === "food-items" ? "location" : undefined}>
+              Menu
             </a>
-            <a href="#atmosphere" className="rounded-full px-3.5 py-1.5 hover:bg-white hover:text-[#d86400] transition-colors">
-              Ambiance
+            <a href="#atmosphere" className={desktopNavClass("atmosphere")} aria-current={activeSection === "atmosphere" ? "location" : undefined}>
+              About
             </a>
-            <a href="#visit" className="rounded-full px-3.5 py-1.5 hover:bg-white hover:text-[#d86400] transition-colors">
+            <button type="button" onClick={openEventModal} className={desktopNavClass("events")}>
+              Events
+            </button>
+            <a href="#visit" className={desktopNavClass("visit")} aria-current={activeSection === "visit" ? "location" : undefined}>
               Location
             </a>
           </nav>
 
-          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-            {/* Camera Scan Button in Header */}
+          <div className="flex shrink-0 items-center justify-end gap-2 sm:gap-2.5">
+            {phoneHref && (
+              <a href={phoneHref} className="hidden h-11 w-11 items-center justify-center rounded-full border border-[#e7dbd0] bg-white text-[#44382f] transition-colors hover:border-[#ff7a00] hover:bg-[#fff8f1] hover:text-[#c55c00] lg:inline-flex" aria-label={`Call ${phone}`} title={`Call ${phone}`}>
+                <PhoneIcon className="h-4 w-4" />
+              </a>
+            )}
+            {whatsappHref && (
+              <a href={whatsappHref} target="_blank" rel="noreferrer" className="hidden h-11 w-11 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 transition-colors hover:border-emerald-400 hover:bg-emerald-100 lg:inline-flex" aria-label="Chat with us on WhatsApp" title="WhatsApp">
+                <WhatsAppIcon className="h-4 w-4" />
+              </a>
+            )}
             <button
               type="button"
               onClick={() => setIsScannerOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#ff7a00] px-3 sm:px-4 py-1.5 sm:py-2 text-xs font-black text-white shadow-[0_4px_14px_rgba(255,122,0,0.22)] transition-all hover:bg-[#e66e00] active:scale-95 whitespace-nowrap shrink-0"
+              className="inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-[#ff7a00] px-3.5 text-xs font-black text-white shadow-[0_8px_20px_rgba(255,122,0,0.24)] transition-all hover:-translate-y-0.5 hover:bg-[#e66e00] hover:shadow-[0_11px_24px_rgba(255,122,0,0.3)] active:translate-y-0 active:scale-[0.98] sm:px-4"
             >
-              <CameraIcon className="h-3.5 w-3.5 shrink-0" />
-              <span className="hidden sm:inline whitespace-nowrap">Scan Table QR</span>
-              <span className="inline sm:hidden whitespace-nowrap text-[11px]">Scan QR</span>
+              <CameraIcon className="h-4 w-4 shrink-0" />
+              <span className="hidden sm:inline">Scan Table QR</span>
+              <span className="sm:hidden">Scan QR</span>
             </button>
-
-            <Link
-              href="/auth"
-              className="hidden lg:inline-flex items-center rounded-full border border-[#eee0d2] bg-[#fdf9f5] px-3.5 py-1.5 text-xs font-bold text-[#44382f] hover:border-[#ff7a00] hover:text-[#ff7a00] transition-colors shrink-0"
-            >
-              Staff
-            </Link>
 
             <button
               type="button"
-              className="h-8 w-8 min-h-[32px] min-w-[32px] shrink-0 rounded-full flex items-center justify-center border border-[#e5dcd3] bg-white text-[#444] hover:bg-[#f9f5f0] transition-colors md:hidden"
-              aria-label="Navigation menu"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#e5dcd3] bg-white text-[#44382f] transition-colors hover:border-[#ff7a00] hover:bg-[#fff7ef] hover:text-[#c55c00] xl:hidden"
+              aria-label={mobileNavOpen ? "Close navigation menu" : "Open navigation menu"}
+              aria-expanded={mobileNavOpen}
+              aria-controls="mobile-navigation"
               onClick={() => setMobileNavOpen((open) => !open)}
             >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-                <path d="M4 7h16M4 12h16M4 17h16" />
+              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                {mobileNavOpen ? <path d="M6 6l12 12M18 6 6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
               </svg>
             </button>
           </div>
@@ -353,275 +345,123 @@ export default function HomePage() {
 
         {mobileNavOpen && (
           <nav
+            id="mobile-navigation"
             aria-label="Mobile navigation"
-            className="mx-auto mt-2 max-w-[1280px] rounded-2xl border border-[#e8ded3] bg-white p-3 shadow-xl md:hidden"
+            className="mx-auto mt-2 max-w-[1220px] rounded-2xl border border-[#e8ded3] bg-white p-3 shadow-xl xl:hidden"
           >
-            <div className="mb-2 pb-2.5 border-b border-stone-100 px-2 flex items-center justify-between">
-              <BrandLogo size="sm" name={brand} subtitle="GOOD FOOD • GREAT VIBES • TOGETHER" />
-              <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
-                Open Daily
+            <div className="mb-2 flex items-center justify-between border-b border-stone-100 px-2 pb-2.5">
+              <span className="text-xs font-black uppercase tracking-[0.16em] text-stone-500">Explore</span>
+              <span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold ${restaurantOpen ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-rose-200 bg-rose-50 text-rose-700"}`}>
+                {restaurantOpen ? "Open now" : "Closed now"}
               </span>
             </div>
             <div className="grid gap-1">
               <a
                 href="#food-items"
-                className="rounded-xl px-4 py-2 text-sm font-semibold text-[#444] hover:bg-[#fff3e8] hover:text-[#b65300]"
+                className={mobileNavClass("food-items")}
                 onClick={() => setMobileNavOpen(false)}
               >
-                Food Items
+                <FoodNavIcon />
+                Menu
               </a>
               <a
                 href="#atmosphere"
-                className="rounded-xl px-4 py-2 text-sm font-semibold text-[#444] hover:bg-[#fff3e8] hover:text-[#b65300]"
+                className={mobileNavClass("atmosphere")}
                 onClick={() => setMobileNavOpen(false)}
               >
-                Ambiance
+                <AmbianceNavIcon />
+                About Us
               </a>
+              <button
+                type="button"
+                onClick={openEventModal}
+                className={mobileNavClass("events")}
+              >
+                <CalendarNavIcon />
+                Party &amp; Event Booking
+              </button>
               <a
                 href="#visit"
-                className="rounded-xl px-4 py-2 text-sm font-semibold text-[#444] hover:bg-[#fff3e8] hover:text-[#b65300]"
+                className={mobileNavClass("visit")}
                 onClick={() => setMobileNavOpen(false)}
               >
+                <LocationIcon className="h-4 w-4" />
                 Location & Hours
               </a>
-              <Link
-                href="/auth"
-                className="rounded-xl px-4 py-2 text-sm font-semibold text-[#444] hover:bg-[#fff3e8] hover:text-[#b65300]"
-                onClick={() => setMobileNavOpen(false)}
-              >
-                Staff Portal
-              </Link>
+            </div>
+            <div className="mt-2 grid grid-cols-2 gap-2 border-t border-stone-100 pt-3">
+              <a href={phoneHref} className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#e8ded3] bg-[#faf7f3] px-3 text-xs font-black text-[#44382f] hover:border-[#ff7a00] hover:text-[#c55c00]">
+                <PhoneIcon className="h-4 w-4" /> Call
+              </a>
+              <a href={whatsappHref} target="_blank" rel="noreferrer" className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-black text-emerald-700 hover:bg-emerald-100">
+                <WhatsAppIcon className="h-4 w-4" /> WhatsApp
+              </a>
             </div>
           </nav>
         )}
       </header>
 
-      {/* HERO SECTION: ADAPTIVE MULTI-IMAGE CULINARY STAGE FOR PHONE, TABLET & LAPTOP */}
-      <section
-        ref={heroRef}
-        className="relative overflow-hidden border-b border-[#e8ded3] bg-gradient-to-b from-[#fffaf5] via-[#fff4e8] to-[#ffeedc] px-3.5 pt-6 pb-10 sm:px-6 sm:pt-10 sm:pb-16 lg:px-8 lg:pt-12 lg:pb-20"
-        aria-labelledby="hero-restaurant-heading"
-      >
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
-          <div className="h-[480px] w-[480px] sm:h-[650px] sm:w-[650px] lg:h-[850px] lg:w-[850px] rounded-full border border-[#ff7a00]/10" />
-          <div className="absolute -top-24 h-72 w-72 sm:h-96 sm:w-96 rounded-full bg-[#ff7a00]/15 blur-[120px]" />
+      {/* HERO SECTION */}
+      <section className="relative overflow-hidden bg-[#fffaf5] px-4 pb-0 pt-10 sm:px-6 sm:pt-14 lg:px-8 lg:pt-16" aria-labelledby="hero-restaurant-heading">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+          <div className="absolute -left-24 top-0 h-80 w-80 rounded-full bg-[#ffb067]/20 blur-[110px]" />
+          <div className="absolute -right-24 bottom-0 h-96 w-96 rounded-full bg-[#ffd8b5]/30 blur-[130px]" />
+          <div className="absolute inset-0 opacity-[0.22] [background-image:radial-gradient(circle_at_center,#d8bba2_1px,transparent_1px)] [background-size:28px_28px]" />
         </div>
 
-        <div className="relative mx-auto max-w-[1360px]">
-          {/* Header Title & Pitch */}
-          <div className="flex flex-col items-center justify-center text-center px-2">
-            <span className="rounded-full border border-orange-200/90 bg-white/95 px-3.5 py-1 text-[11px] sm:text-xs font-black tracking-wider uppercase text-[#ff7a00] shadow-sm">
-              {brand}
-            </span>
-
-            <h1
-              id="hero-restaurant-heading"
-              className="mt-4 sm:mt-5 max-w-4xl font-black tracking-[-0.04em] text-[#1f1b17] text-3xl sm:text-5xl md:text-6xl lg:text-7xl leading-[1.08]"
-            >
-              Crafted With Passion. <br />
-              <span className="bg-gradient-to-r from-[#ff7a00] via-[#e65c00] to-[#b64000] bg-clip-text text-transparent">
-                Served To Perfection.
-              </span>
-            </h1>
-
-            <p className="mt-2.5 sm:mt-3 max-w-xl text-xs sm:text-sm md:text-base font-medium text-[#6b5d52] leading-relaxed">
-              From stone oven pizzas and double smash burgers to artisan coffee and smoking sizzlers.
-            </p>
-
-            {/* ACTION BUTTONS: SCAN TABLE QR BUTTON (CAMERA OPEN) */}
-            <div className="mt-5 sm:mt-6 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
-              <button
-                type="button"
-                onClick={() => setIsScannerOpen(true)}
-                className="group inline-flex items-center gap-2.5 rounded-full bg-[#1f1d1b] pl-5 pr-2 py-2 sm:py-2.5 text-xs sm:text-sm font-black text-white shadow-xl transition-all duration-300 hover:bg-[#ff7a00] hover:scale-105 active:scale-95"
-              >
-                <CameraIcon className="h-4 w-4 text-[#ff7a00] group-hover:text-white transition-colors" />
-                <span>Scan Table QR</span>
-                <span className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full bg-[#ff7a00] text-xs font-bold text-white group-hover:bg-[#1f1d1b]">
-                  →
-                </span>
-              </button>
-
-              <a
-                href="#food-items"
-                className="rounded-full border border-[#ded5cb] bg-white/90 px-4 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm font-bold text-[#44382f] hover:border-[#ff7a00] hover:text-[#ff7a00] transition-colors"
-              >
-                View Food Items
-              </a>
-            </div>
-
-            {/* Dish Switcher Tabs (Touch scrollable on mobile, centered on desktop) */}
-            <div className="mt-6 sm:mt-8 w-full max-w-2xl overflow-x-auto no-scrollbar py-1">
-              <div className="flex items-center justify-start sm:justify-center gap-2 px-1">
-                {foodItems.map((dish, idx) => {
-                  const isActive = activeDishIndex === idx;
-                  return (
-                    <button
-                      key={dish.id}
-                      type="button"
-                      onClick={() => setActiveDishIndex(idx)}
-                      className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-black transition-all ${
-                        isActive
-                          ? "bg-[#1f1d1b] text-white shadow-md ring-2 ring-[#ff7a00]"
-                          : "bg-white/90 text-[#554a41] border border-[#e8ded3] hover:border-[#ff7a00]"
-                      }`}
-                    >
-                      {dish.shortTitle}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          {/* MULTI-IMAGE CULINARY SHOWCASE */}
-          <div className="relative mt-6 sm:mt-8 md:mt-10 min-h-[380px] sm:min-h-[460px] md:min-h-[540px] lg:min-h-[620px] w-full flex items-center justify-center">
-            {/* Center Focal Spotlight Card (Touch swipeable on mobile + scroll parallax) */}
-            <div
-              onTouchStart={handleTouchStart}
-              onTouchEnd={handleTouchEnd}
-              className="relative z-20 w-full max-w-[340px] sm:max-w-[460px] md:max-w-[500px] lg:max-w-[560px] rounded-2xl sm:rounded-[28px] lg:rounded-[32px] border-2 border-white bg-white/95 p-2.5 sm:p-4 shadow-[0_20px_60px_rgba(54,39,27,0.14)] backdrop-blur-xl transition-transform duration-300 ease-out"
-              style={{
-                transform: `translateY(${Math.min(20, scrollY * 0.04)}px) scale(${1 - Math.min(0.03, scrollProgress * 0.04)})`,
-              }}
-            >
-              <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl sm:rounded-[20px] lg:rounded-[24px] bg-[#1a1816]">
-                <img
-                  src={activeDish.image}
-                  alt={activeDish.name}
-                  className="h-full w-full object-cover transition-all duration-500 hover:scale-105 select-none"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent pointer-events-none" />
-
-                {/* Dish Title Overlay */}
-                <div className="absolute bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-4 text-white">
-                  <h3 className="text-base sm:text-xl md:text-2xl font-black text-white drop-shadow-md">
-                    {activeDish.name}
-                  </h3>
-                </div>
+        <div className="relative mx-auto max-w-[1240px]">
+          <div className="mx-auto flex max-w-3xl flex-col items-center text-center">
+            <div className="flex w-full flex-col items-center">
+              <div className="inline-flex min-h-9 items-center gap-2 rounded-full border border-orange-200 bg-white/85 px-3.5 text-[11px] font-black uppercase tracking-[0.16em] text-[#a84900] shadow-sm backdrop-blur-md">
+                <span className={`h-2 w-2 rounded-full ${restaurantOpen ? "bg-emerald-400" : "bg-rose-400"}`} aria-hidden="true" />
+                {restaurantOpen ? "Open now" : "Currently closed"} · {openingHours}
               </div>
 
-              {/* Mobile Swipe / Selector Indicator */}
-              <div className="mt-2.5 flex items-center justify-between px-1 md:hidden">
-                <span className="text-[10px] font-bold text-[#88776b]">Swipe or tap to change</span>
-                <div className="flex gap-1.5">
-                  {foodItems.map((_, i) => (
-                    <button
-                      key={i}
-                      type="button"
-                      aria-label={`Show dish ${i + 1}`}
-                      onClick={() => setActiveDishIndex(i)}
-                      className={`h-1.5 rounded-full transition-all ${
-                        activeDishIndex === i ? "w-5 bg-[#ff7a00]" : "w-1.5 bg-[#dcd0c4]"
-                      }`}
-                    />
-                  ))}
-                </div>
-              </div>
-            </div>
+              <h1 id="hero-restaurant-heading" className="mt-6 flex w-full flex-col items-center text-center text-4xl font-black leading-[0.98] tracking-[-0.045em] text-[#201914] sm:text-6xl lg:text-7xl">
+                <span className="block">Good food.</span>
+                <GradientText className="block pb-1 text-center">Great moments.</GradientText>
+              </h1>
 
-            {/* SATELLITE DISH 1 (Laptop & Tablet: Top Left: Burger) */}
-            <div
-              onClick={() => setActiveDishIndex(0)}
-              role="button"
-              tabIndex={0}
-              className="group absolute -left-2 lg:-left-6 top-2 lg:top-4 hidden md:block w-44 lg:w-56 cursor-pointer rounded-2xl border border-white/90 bg-white/90 p-2 shadow-lg backdrop-blur-md transition-all duration-300 hover:scale-105 hover:z-30 hover:border-[#ff7a00]"
-              style={{
-                transform: `translate3d(${-(scrollY * 0.1)}px, ${scrollY * 0.06}px, 0) rotate(${ -6 + scrollProgress * 5 }deg)`,
-              }}
-            >
-              <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl">
-                <img src="/food/burger.jpg" alt="Artisan Burger" className="h-full w-full object-cover" />
-              </div>
-              <p className="mt-1.5 px-1 text-xs font-black text-[#242424] truncate">Artisan Burger</p>
-            </div>
+              <p className="mx-auto mt-6 max-w-xl text-center text-sm font-medium leading-7 text-[#6b5d52] sm:text-base">
+                Welcome to {brand}, a neighbourhood café and restaurant in Anisabad, Patna. Join us for Indian and Chinese favourites, tandoor dishes, biryani, coffee, shakes, and mocktails.
+              </p>
 
-            {/* SATELLITE DISH 2 (Laptop & Tablet: Top Right: Pizza) */}
-            <div
-              onClick={() => setActiveDishIndex(1)}
-              role="button"
-              tabIndex={0}
-              className="group absolute -right-2 lg:-right-6 top-2 hidden md:block w-44 lg:w-56 cursor-pointer rounded-2xl border border-white/90 bg-white/90 p-2 shadow-lg backdrop-blur-md transition-all duration-300 hover:scale-105 hover:z-30 hover:border-[#ff7a00]"
-              style={{
-                transform: `translate3d(${scrollY * 0.12}px, ${-(scrollY * 0.05)}px, 0) rotate(${ 5 - scrollProgress * 6 }deg)`,
-              }}
-            >
-              <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl">
-                <img src="/food/pizza.jpg" alt="Woodfired Pizza" className="h-full w-full object-cover" />
+              <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+                <Magnet>
+                  <a href="#food-items" className="inline-flex min-h-12 items-center gap-2.5 rounded-full bg-[#ff7a00] px-5 text-sm font-black text-white shadow-[0_14px_36px_rgba(255,122,0,0.25)] transition-colors hover:bg-[#e96f00] active:bg-[#cf6200]">
+                    Explore our food
+                    <span aria-hidden="true">→</span>
+                  </a>
+                </Magnet>
+                <button type="button" onClick={openEventModal} className="inline-flex min-h-12 items-center rounded-full border border-[#ded2c7] bg-white/85 px-5 text-sm font-black text-[#44382f] transition-colors hover:border-[#ff7a00] hover:text-[#b65300]">
+                  Book a party or event
+                </button>
               </div>
-              <p className="mt-1.5 px-1 text-xs font-black text-[#242424] truncate">Neapolitan Pizza</p>
-            </div>
 
-            {/* SATELLITE DISH 3 (Laptop only: Bottom Left: Coffee) */}
-            <div
-              onClick={() => setActiveDishIndex(2)}
-              role="button"
-              tabIndex={0}
-              className="group absolute -left-2 bottom-4 hidden lg:block w-52 cursor-pointer rounded-2xl border border-white/90 bg-white/90 p-2 shadow-lg backdrop-blur-md transition-all duration-300 hover:scale-105 hover:z-30 hover:border-[#ff7a00]"
-              style={{
-                transform: `translate3d(${-(scrollY * 0.08)}px, ${-(scrollY * 0.08)}px, 0) rotate(${ -4 + scrollProgress * 4 }deg)`,
-              }}
-            >
-              <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl">
-                <img src="/food/coffee.jpg" alt="Artisan Coffee" className="h-full w-full object-cover" />
-              </div>
-              <p className="mt-1.5 px-1 text-xs font-black text-[#242424] truncate">Artisan Coffee</p>
-            </div>
-
-            {/* SATELLITE DISH 4 (Laptop only: Bottom Right: Sizzler) */}
-            <div
-              onClick={() => setActiveDishIndex(3)}
-              role="button"
-              tabIndex={0}
-              className="group absolute -right-2 bottom-4 hidden lg:block w-52 cursor-pointer rounded-2xl border border-white/90 bg-white/90 p-2 shadow-lg backdrop-blur-md transition-all duration-300 hover:scale-105 hover:z-30 hover:border-[#ff7a00]"
-              style={{
-                transform: `translate3d(${scrollY * 0.09}px, ${scrollY * 0.07}px, 0) rotate(${ 6 - scrollProgress * 5 }deg)`,
-              }}
-            >
-              <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl">
-                <img src="/food/sizzler.jpg" alt="Sizzling Platter" className="h-full w-full object-cover" />
-              </div>
-              <p className="mt-1.5 px-1 text-xs font-black text-[#242424] truncate">Sizzling Platter</p>
-            </div>
-          </div>
-
-          {/* Mobile Food Thumbnail Reel (Exclusive for Mobile & Tablet view) */}
-          <div className="mt-5 block md:hidden w-full overflow-x-auto no-scrollbar py-2">
-            <div className="flex gap-2.5 px-1">
-              {foodItems.map((dish, idx) => {
-                const isActive = activeDishIndex === idx;
-                return (
-                  <button
-                    key={dish.id}
-                    type="button"
-                    onClick={() => setActiveDishIndex(idx)}
-                    className={`shrink-0 flex items-center gap-2 rounded-xl p-1.5 pr-3 transition-all ${
-                      isActive
-                        ? "bg-white shadow-md ring-2 ring-[#ff7a00]"
-                        : "bg-white/70 border border-[#e8ded3]"
-                    }`}
-                  >
-                    <img src={dish.image} alt={dish.name} className="h-10 w-10 rounded-lg object-cover" />
-                    <span className="text-xs font-black text-[#242424] whitespace-nowrap">{dish.shortTitle}</span>
-                  </button>
-                );
-              })}
+              <p className="mx-auto mt-7 flex max-w-2xl items-start justify-center gap-2 text-xs font-bold leading-5 text-[#79685b]"><LocationIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#ff7a00]" />{address}</p>
             </div>
           </div>
         </div>
 
-        {/* Marquee Ribbon */}
-        <div className="mt-8 sm:mt-10 -mx-3.5 sm:-mx-6 lg:-mx-8 border-y border-orange-200/70 bg-[#1f1d1b] py-2.5 sm:py-3 text-white shadow-inner">
-          <div className="animate-marquee-track flex items-center gap-6 sm:gap-8 text-[11px] sm:text-xs font-black uppercase tracking-wider text-white">
-            {marqueeVibeItems.concat(marqueeVibeItems).map((text, idx) => (
-              <span key={`${text}-${idx}`} className="flex items-center gap-6 sm:gap-8 shrink-0">
-                <span className="flex items-center gap-2">
-                  <span className="text-[#ff7a00] font-bold">•</span>
-                  <span>{text}</span>
-                </span>
-              </span>
-            ))}
-          </div>
+        <div className="relative mt-10 sm:mt-14">
+          <ScrollExpand
+            src="/z-cafe-exterior-hero.png"
+            alt="Z Cafe & Restro exterior in Anisabad, Patna"
+            startWidth={88}
+            startHeight={78}
+            startRadius={30}
+            endRadius={20}
+            mediaZoom={1.04}
+            scrollDistance={0.1}
+            holdDistance={0}
+            smoothing={0.08}
+            overlayScrim={0}
+            useWindowScroll
+          />
+        </div>
+
+        <div className="mt-6 -mx-4 border-y border-orange-100 sm:-mx-6 lg:-mx-8">
+          <CurvedMenuLoop text={menuLoopText} />
         </div>
       </section>
 
@@ -630,25 +470,28 @@ export default function HomePage() {
         <div className="mx-auto max-w-[1280px]">
           <div className="text-center max-w-xl mx-auto">
             <span className="text-[10px] font-black uppercase tracking-widest text-[#d86400]">
-              Culinary Highlights
+              A taste of our menu
             </span>
             <h2 id="creations-heading" className="mt-1.5 sm:mt-2 text-2xl sm:text-3xl lg:text-4xl font-black text-[#1f1b17] tracking-tight">
-              Featured Food Items
+              Something for every craving
             </h2>
+            <p className="mt-3 text-sm leading-6 text-[#776b61]">Explore a wide selection across Indian, Chinese, tandoor, biryani, drinks, and desserts.</p>
           </div>
 
-          {/* Responsive Grid: 1 Col on Phone, 2 Cols on Tablet, 3 Cols on Laptop */}
-          <div className="mt-8 sm:mt-10 grid gap-4 sm:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-8 grid grid-cols-1 gap-4 sm:mt-10 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
             {foodItems.map((dish) => (
-              <div
+              <SpotlightCard
                 key={dish.id}
-                className="group overflow-hidden rounded-2xl sm:rounded-[24px] border border-[#eee4d8] bg-[#fffcf9] p-2.5 sm:p-3 transition-all duration-300 hover:border-[#ff7a00] hover:shadow-lg hover:-translate-y-1"
+                spotlightColor="rgba(255, 122, 0, 0.16)"
+                className="group rounded-2xl border border-[#eee4d8] bg-[#fffcf9] p-2.5 transition-all duration-300 hover:-translate-y-1 hover:border-[#ff7a00] hover:shadow-lg sm:rounded-[24px] sm:p-3"
               >
                 <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl sm:rounded-[18px] bg-[#1a1816]">
-                  <img
+                  <Image
                     src={dish.image}
                     alt={dish.name}
-                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    fill
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                    className="object-cover transition-transform duration-500 group-hover:scale-105"
                   />
                 </div>
 
@@ -656,41 +499,74 @@ export default function HomePage() {
                   <h3 className="text-sm sm:text-base font-black text-[#1f1b17] group-hover:text-[#ff7a00] transition-colors">
                     {dish.name}
                   </h3>
+                  <p className="mt-1.5 text-xs leading-5 text-[#776b61]">{dish.shortTitle}</p>
                 </div>
-              </div>
+              </SpotlightCard>
             ))}
+          </div>
+
+          <div className="relative mt-10 h-[300px] overflow-hidden rounded-[28px] border border-orange-100 bg-gradient-to-br from-[#fffaf5] to-[#fff1e2] sm:mt-12">
+            <div className="pointer-events-none absolute inset-x-0 top-6 z-[2] px-5 text-center">
+              <p className="text-xs font-black uppercase tracking-[0.16em] text-[#c55c00]">Dining with us?</p>
+              <p className="mt-1 text-sm font-bold text-[#5f5045]">Use your table QR to open the complete live menu.</p>
+            </div>
+            <FlyingButton
+              theme="light"
+              size="medium"
+              altitude={88}
+              hoverTime={1.6}
+              jets={2}
+              thrusters
+              trigger="hover"
+              carryCursor={false}
+              smoke={0.55}
+              turbulence={0.45}
+              wobble={0.4}
+              ramp={false}
+              thrustColor="#ff9a3c"
+              smokeColor="#eadfd5"
+              buttonColor="#ff7a00"
+              textColor="#ffffff"
+              onClick={() => setIsScannerOpen(true)}
+            >
+              Scan QR for full menu
+            </FlyingButton>
           </div>
         </div>
       </section>
 
-      {/* AMBIANCE SECTION (RESPONSIVE STACK ON PHONE, 2 COLUMNS ON LAPTOP) */}
-      <section id="atmosphere" className="scroll-mt-20 bg-[#1f1d1b] text-white px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20" aria-labelledby="ambiance-heading">
+      {/* ABOUT THE RESTAURANT */}
+      <section id="atmosphere" className="scroll-mt-20 border-y border-orange-100 bg-[#fff8f1] px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20" aria-labelledby="ambiance-heading">
         <div className="mx-auto max-w-[1280px]">
-          <div className="grid gap-8 lg:gap-12 grid-cols-1 lg:grid-cols-2 lg:items-center">
-            <div className="relative overflow-hidden rounded-2xl sm:rounded-[28px] border border-white/10 shadow-2xl">
-              <img
-                src="/food/ambiance.jpg"
-                alt="Z Cafe & Restro Ambiance"
-                className="h-full w-full object-cover"
-              />
+          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-2 lg:gap-14">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4">
+              <div className="relative aspect-[4/5] overflow-hidden rounded-2xl shadow-[0_20px_45px_rgba(65,39,18,0.12)] sm:rounded-[28px]">
+                <Image src="/food/sizzler.jpg" alt="Tandoor favourites served at Z Cafe & Restro" fill sizes="(max-width: 1024px) 50vw, 25vw" className="object-cover" />
+              </div>
+              <div className="relative mt-8 aspect-[4/5] overflow-hidden rounded-2xl shadow-[0_20px_45px_rgba(65,39,18,0.12)] sm:rounded-[28px]">
+                <Image src="/food/drinks.jpg" alt="Shakes and mocktails from the Z Cafe & Restro menu" fill sizes="(max-width: 1024px) 50vw, 25vw" className="object-cover" />
+              </div>
             </div>
 
             <div className="px-1 sm:px-0">
-              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-[#ffb067]">
-                The Z Experience
+              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-[#c55c00]">
+                About {brand}
               </span>
-              <h2 id="ambiance-heading" className="mt-1.5 sm:mt-2 text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight leading-tight">
-                Warm Lighting. Cozy Seating. Memorable Moments.
+              <h2 id="ambiance-heading" className="mt-2 text-2xl font-black leading-tight tracking-tight text-[#1f1b17] sm:text-3xl lg:text-4xl">
+                Familiar flavours, relaxed café moments.
               </h2>
-              <p className="mt-3 text-xs sm:text-sm text-white/70 leading-relaxed">
-                A welcoming haven on Beur Jail Road, Anisabad. Designed for dates, friendly meetups, and comforting gourmet dining.
+              <p className="mt-4 text-sm leading-7 text-[#6b5d52]">
+                Whether you are stopping by for coffee, sharing starters with friends, or sitting down for a full family meal, our menu brings together popular Indian and Chinese dishes in one welcoming place.
+              </p>
+              <p className="mt-3 text-sm leading-7 text-[#6b5d52]">
+                Visit us on Beur Jail Road in Anisabad and enjoy your favourites at a pace that feels easy.
               </p>
 
               <div className="mt-6 flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   onClick={() => setIsScannerOpen(true)}
-                  className="inline-flex items-center gap-2 rounded-full bg-[#ff7a00] px-4 sm:px-5 py-2.5 text-xs font-black text-white hover:bg-[#e66e00] transition-colors"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#ff7a00] px-4 text-xs font-black text-white transition-colors hover:bg-[#e66e00] sm:px-5"
                 >
                   <CameraIcon className="h-3.5 w-3.5" />
                   <span>Scan Table QR</span>
@@ -699,7 +575,7 @@ export default function HomePage() {
                 {phoneHref && (
                   <a
                     href={phoneHref}
-                    className="rounded-full border border-white/20 bg-white/5 px-4 sm:px-5 py-2.5 text-xs font-bold text-white hover:bg-white/10 transition-colors"
+                    className="inline-flex min-h-11 items-center rounded-full border border-[#e4d8cd] bg-white px-4 text-xs font-bold text-[#44382f] transition-colors hover:border-[#ff7a00] hover:text-[#b65300] sm:px-5"
                   >
                     Call: {phone}
                   </a>
@@ -723,32 +599,38 @@ export default function HomePage() {
           </div>
 
           <dl className="mt-8 sm:mt-10 grid gap-4 sm:gap-6 grid-cols-1 md:grid-cols-3">
-            <div className="rounded-2xl sm:rounded-[24px] border border-[#eee4d8] bg-white p-5 sm:p-6 shadow-sm">
+            <SpotlightCard spotlightColor="rgba(255, 122, 0, 0.14)" className="rounded-2xl border border-[#eee4d8] bg-white p-5 shadow-sm sm:rounded-[24px] sm:p-6">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#fff0df]">
                 <LocationIcon />
               </span>
               <dt className="mt-3.5 text-xs font-black uppercase tracking-wider text-[#d86400]">Address</dt>
               <dd className="mt-1 text-xs sm:text-sm font-extrabold text-[#242424] leading-relaxed">{address}</dd>
-            </div>
+            </SpotlightCard>
 
-            <div className="rounded-2xl sm:rounded-[24px] border border-[#eee4d8] bg-white p-5 sm:p-6 shadow-sm">
+            <SpotlightCard spotlightColor="rgba(255, 122, 0, 0.14)" className="rounded-2xl border border-[#eee4d8] bg-white p-5 shadow-sm sm:rounded-[24px] sm:p-6">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#fff0df]">
                 <ClockIcon />
               </span>
               <dt className="mt-3.5 text-xs font-black uppercase tracking-wider text-[#d86400]">Service Hours</dt>
               <dd className="mt-1 text-base sm:text-lg font-black text-[#242424]">{openingHours}</dd>
               <p className="mt-1 text-xs text-[#776b61]">Monday through Sunday</p>
-            </div>
+            </SpotlightCard>
 
-            <div className="rounded-2xl sm:rounded-[24px] border border-[#eee4d8] bg-white p-5 sm:p-6 shadow-sm">
+            <SpotlightCard spotlightColor="rgba(255, 122, 0, 0.14)" className="rounded-2xl border border-[#eee4d8] bg-white p-5 shadow-sm sm:rounded-[24px] sm:p-6">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#fff0df]">
                 <PhoneIcon />
               </span>
-              <dt className="mt-3.5 text-xs font-black uppercase tracking-wider text-[#d86400]">Contact</dt>
+              <dt className="mt-3.5 text-xs font-black uppercase tracking-wider text-[#d86400]">Contact & Support</dt>
               <dd className="mt-1 text-sm sm:text-base font-black text-[#242424]">
                 {phoneHref ? <a href={phoneHref} className="hover:text-[#ff7a00]">{phone}</a> : phone}
               </dd>
-            </div>
+              <dd className="mt-1.5 text-xs sm:text-sm font-bold text-[#d86400]">
+                <a href={emailHref} className="hover:underline inline-flex items-center gap-1.5">
+                  <MailIcon className="h-3.5 w-3.5" />
+                  {email}
+                </a>
+              </dd>
+            </SpotlightCard>
           </dl>
         </div>
       </section>
@@ -761,7 +643,12 @@ export default function HomePage() {
           <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 font-bold text-[#554a41]">
             <a href="#food-items" className="hover:text-[#ff7a00]">Food Items</a>
             <a href="#atmosphere" className="hover:text-[#ff7a00]">Ambiance</a>
+            <button type="button" onClick={openEventModal} className="hover:text-[#ff7a00]">Book an Event</button>
             <a href="#visit" className="hover:text-[#ff7a00]">Location</a>
+            <a href={emailHref} className="hover:text-[#ff7a00] inline-flex items-center gap-1">
+              <MailIcon className="h-3 w-3" />
+              Support
+            </a>
             <Link href="/auth" className="hover:text-[#ff7a00]">Staff</Link>
           </div>
 

@@ -122,6 +122,37 @@ const validators = {
         is_available: { bsonType: "bool" },
         display_order: { bsonType: ["int", "long", "double"] },
         prep_time_minutes: { bsonType: ["int", "long", "double"] },
+        variants: {
+          bsonType: "array",
+          items: {
+            bsonType: "object",
+            required: ["id", "name", "price"],
+            properties: {
+              id: { bsonType: "string" },
+              name: { bsonType: "string" },
+              price: { bsonType: ["double", "int", "long", "decimal"] },
+            },
+          },
+        },
+        addons: {
+          bsonType: "array",
+          items: {
+            bsonType: "object",
+            required: ["id", "name", "price"],
+            properties: {
+              id: { bsonType: "string" },
+              name: { bsonType: "string" },
+              price: { bsonType: ["double", "int", "long", "decimal"] },
+            },
+          },
+        },
+        is_chef_special: { bsonType: "bool" },
+        seed_source: { bsonType: "string" },
+        source_name: { bsonType: "string" },
+        source_page: { bsonType: ["int", "long", "double"] },
+        price_label: { bsonType: "string" },
+        price_status: { enum: ["fixed", "ask_team"] },
+        dietary_type: { enum: ["vegetarian", "non_vegetarian", "veg_and_non_veg"] },
       },
     },
   },
@@ -268,6 +299,43 @@ const validators = {
       },
     },
   },
+  prebookings: {
+    $jsonSchema: {
+      bsonType: "object",
+      required: ["id", "customer_name", "customer_phone", "event_type", "event_at", "guest_count", "menu_items", "status", "created_at", "updated_at"],
+      properties: {
+        id: { bsonType: "string" },
+        customer_name: { bsonType: "string" },
+        customer_phone: { bsonType: "string" },
+        customer_email: { bsonType: "string" },
+        event_type: { enum: ["birthday", "anniversary", "corporate", "family", "other"] },
+        event_at: { bsonType: "string" },
+        guest_count: { bsonType: ["int", "long", "double"] },
+        menu_items: {
+          bsonType: "array",
+          items: {
+            bsonType: "object",
+            required: ["menu_item_id", "name", "quantity", "unit_price"],
+            properties: {
+              menu_item_id: { bsonType: "string" },
+              name: { bsonType: "string" },
+              quantity: { bsonType: ["int", "long", "double"] },
+              unit_price: { bsonType: ["double", "int", "long", "decimal"] },
+            },
+          },
+        },
+        menu_notes: { bsonType: "string" },
+        special_requests: { bsonType: "string" },
+        status: { enum: ["pending", "confirmed", "declined", "cancelled", "completed"] },
+        created_at: { bsonType: "string" },
+        updated_at: { bsonType: "string" },
+        confirmed_at: { bsonType: "string" },
+        completed_at: { bsonType: "string" },
+        cancelled_at: { bsonType: "string" },
+        deduplication_key: { bsonType: "string" },
+      },
+    },
+  },
 };
 
 const client = new MongoClient(uri);
@@ -298,6 +366,9 @@ try {
 
   await Promise.all([
     db.collection("users").createIndex({ email: 1 }, { unique: true }),
+    db.collection("categories").createIndex({ id: 1 }, { unique: true }),
+    db.collection("items").createIndex({ id: 1 }, { unique: true }),
+    db.collection("items").createIndex({ category_id: 1, is_available: 1, display_order: 1 }),
     db.collection("tables").createIndex({ qr_token: 1 }, { unique: true }),
     db.collection("sessions").createIndex({ table_id: 1 }, { unique: true, partialFilterExpression: { status: { $in: ["active", "bill_generated"] } } }),
     db.collection("orders").createIndex({ created_at: -1 }),
@@ -310,6 +381,9 @@ try {
     db.collection("coupons").createIndex({ id: 1 }, { unique: true }),
     db.collection("coupons").createIndex({ code: 1 }, { unique: true }),
     db.collection("coupons").createIndex({ customer_id: 1, status: 1 }),
+    db.collection("prebookings").createIndex({ deduplication_key: 1 }, { unique: true, sparse: true }),
+    db.collection("prebookings").createIndex({ status: 1, event_at: 1 }),
+    db.collection("prebookings").createIndex({ created_at: -1 }),
   ]);
   await db.collection("settings").updateOne(
     { id: "restaurant-default" },
