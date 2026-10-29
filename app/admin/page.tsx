@@ -20,6 +20,7 @@ import {
   ReviewStats,
   MenuItemVariant,
   MenuItemAddon,
+  DietBreakdown,
 } from "@/lib/types";
 import QRCodeSVG from "@/components/QRCodeSVG";
 import BrandLogo from "@/components/BrandLogo";
@@ -3963,10 +3964,10 @@ export default function AdminPortal() {
         {/* TAB 6: REPORTS & ANALYTICS - Full Width */}
         {/* ============================================================= */}
         {activeTab === "reports" && (() => {
-          const totalPayments = (reports?.payment_methods.cash ?? 0) + (reports?.payment_methods.upi ?? 0) + (reports?.payment_methods.card ?? 0);
-          const cashAmount = reports?.payment_methods.cash ?? 0;
-          const upiAmount = reports?.payment_methods.upi ?? 0;
-          const cardAmount = reports?.payment_methods.card ?? 0;
+          const totalPayments = (reports?.payment_methods?.cash ?? 0) + (reports?.payment_methods?.upi ?? 0) + (reports?.payment_methods?.card ?? 0);
+          const cashAmount = reports?.payment_methods?.cash ?? 0;
+          const upiAmount = reports?.payment_methods?.upi ?? 0;
+          const cardAmount = reports?.payment_methods?.card ?? 0;
 
           const cashPct = totalPayments > 0 ? (cashAmount / totalPayments) * 100 : 0;
           const upiPct = totalPayments > 0 ? (upiAmount / totalPayments) * 100 : 0;
@@ -3982,7 +3983,20 @@ export default function AdminPortal() {
             : null;
 
           const categorySales = reports?.category_sales ?? [];
-          const dietBreakdown = reports?.diet_breakdown ?? { veg_quantity: 0, non_veg_quantity: 0, veg_revenue: 0, non_veg_revenue: 0, veg_percentage: 50 };
+          const defaultDietBreakdown: DietBreakdown = {
+            veg_quantity: 0,
+            non_veg_quantity: 0,
+            veg_revenue: 0,
+            non_veg_revenue: 0,
+            veg_percentage: 50,
+            non_veg_percentage: 50,
+            catalog_veg_count: 0,
+            catalog_non_veg_count: 0,
+            catalog_veg_percentage: 50,
+            catalog_non_veg_percentage: 50,
+            has_order_data: false,
+          };
+          const dietBreakdown: DietBreakdown = reports?.diet_breakdown ?? defaultDietBreakdown;
           const tableSales = reports?.table_sales ?? [];
           const maxTableRev = tableSales.length > 0 ? Math.max(...tableSales.map((t) => t.revenue), 1) : 1;
           const taxDiscounts = reports?.tax_and_discounts ?? { total_tax_collected: 0, total_discount_given: 0, gross_subtotal: 0 };
