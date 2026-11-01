@@ -3,30 +3,18 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const CATEGORY_CONFIG = [
-  ["VEG CHINESE STARTERS", true, "/food/sizzler.jpg", 18],
-  ["NON-VEG CHINESE STARTERS", false, "/food/sizzler.jpg", 20],
-  ["INDIAN STARTERS", true, "/food/sizzler.jpg", 18],
-  ["SOUPS", true, "/food/sizzler.jpg", 12],
-  ["VEG TANDOOR STARTERS", true, "/food/sizzler.jpg", 22],
-  ["NON-VEG TANDOOR STARTERS", false, "/food/sizzler.jpg", 25],
-  ["SIGNATURE COMBOS", true, "/food/sizzler.jpg", 22],
-  ["VEG MAIN COURSE", true, "/food/sizzler.jpg", 22],
-  ["DAL", true, "/food/sizzler.jpg", 18],
-  ["EGG SPECIALITIES", false, "/food/sizzler.jpg", 20],
-  ["CHICKEN SPECIALITIES", false, "/food/sizzler.jpg", 25],
-  ["MUTTON SPECIALITIES", false, "/food/sizzler.jpg", 30],
-  ["BREAD BASKET", true, "/food/sizzler.jpg", 10],
-  ["BIRYANI", true, "/food/sizzler.jpg", 25],
-  ["NOODLES", true, "/food/sizzler.jpg", 18],
-  ["RICE & PULAO", true, "/food/sizzler.jpg", 18],
-  ["ROLLS", true, "/food/burger.jpg", 15],
-  ["MAGGI", true, "/food/sizzler.jpg", 12],
-  ["PASTA", true, "/food/sizzler.jpg", 20],
-  ["LIGHT BITES", true, "/food/sizzler.jpg", 8],
-  ["SHAKES", true, "/food/drinks.jpg", 8],
-  ["COFFEE & HOT DRINKS", true, "/food/coffee.jpg", 8],
-  ["MOCKTAILS", true, "/food/drinks.jpg", 8],
-  ["DESSERTS & ICE CREAM", true, "/food/coffee.jpg", 8],
+  ["VEG CHINESE STARTERS", ["VEG CHINESE STARTERS"], true, "/food/sizzler.jpg", 18],
+  ["NON-VEG CHINESE STARTERS", ["NON-VEG CHINESE STARTERS"], false, "/food/sizzler.jpg", 20],
+  ["INDIAN STARTERS & SOUPS", ["INDIAN STARTERS", "SOUPS"], true, "/food/sizzler.jpg", 18],
+  ["VEG TANDOOR STARTERS", ["VEG TANDOOR STARTERS"], true, "/food/sizzler.jpg", 22],
+  ["NON-VEG TANDOOR STARTERS", ["NON-VEG TANDOOR STARTERS"], false, "/food/sizzler.jpg", 25],
+  ["SIGNATURE COMBOS", ["SIGNATURE COMBOS"], true, "/food/sizzler.jpg", 22],
+  ["VEG MAIN COURSE & DAL", ["VEG MAIN COURSE", "DAL"], true, "/food/sizzler.jpg", 22],
+  ["EGG, CHICKEN & MUTTON MAIN COURSE", ["EGG SPECIALITIES", "CHICKEN SPECIALITIES", "MUTTON SPECIALITIES"], false, "/food/sizzler.jpg", 25],
+  ["BREAD BASKET", ["BREAD BASKET"], true, "/food/sizzler.jpg", 10],
+  ["BIRYANI, RICE & NOODLES", ["BIRYANI", "NOODLES", "RICE & PULAO"], true, "/food/sizzler.jpg", 20],
+  ["ROLLS, MAGGI, PASTA & LIGHT BITES", ["ROLLS", "MAGGI", "PASTA", "LIGHT BITES"], true, "/food/burger.jpg", 15],
+  ["SHAKES, COFFEE, MOCKTAILS & DESSERTS", ["SHAKES", "COFFEE & HOT DRINKS", "MOCKTAILS", "DESSERTS & ICE CREAM"], true, "/food/drinks.jpg", 8],
 ];
 
 const slugify = (value) => String(value)
@@ -47,12 +35,12 @@ export const DEFAULT_MENU_CATEGORIES = CATEGORY_CONFIG.map(([name], index) => ({
   is_active: true,
 }));
 
-const configByHeading = new Map(CATEGORY_CONFIG.map((config, index) => [config[0], {
+const configByHeading = new Map(CATEGORY_CONFIG.flatMap((config, index) => config[1].map((heading) => [heading, {
   category: DEFAULT_MENU_CATEGORIES[index],
-  defaultVegetarian: config[1],
-  imageUrl: config[2],
-  prepTimeMinutes: config[3],
-}]));
+  defaultVegetarian: config[2],
+  imageUrl: config[3],
+  prepTimeMinutes: config[4],
+}])));
 
 const sourcePath = path.join(path.dirname(fileURLToPath(import.meta.url)), "z-cafe-official-menu.txt");
 const sourceLines = fs.readFileSync(sourcePath, "utf8").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
@@ -104,8 +92,8 @@ for (const line of sourceLines) {
     ];
   } else if (priceValues.length === 2) {
     variants = [
-      { id: "option-regular", name: "Regular", price: priceValues[0] },
-      { id: "option-special", name: "Special", price: priceValues[1] },
+      { id: "option-1", name: "Option 1", price: priceValues[0] },
+      { id: "option-2", name: "Option 2", price: priceValues[1] },
     ];
   }
 
@@ -134,6 +122,6 @@ for (const line of sourceLines) {
 }
 
 export const DEFAULT_MENU_METADATA = {
-  source: "official-z-cafe-menu-transcription-v1",
+  source: "z-cafe-patna-premium-menu-2026",
   pricing_note: "Prices are transcribed from the supplied Z CAFE & RESTRO menu. Items marked Ask our team are stored but disabled for ordering until a price is confirmed.",
 };

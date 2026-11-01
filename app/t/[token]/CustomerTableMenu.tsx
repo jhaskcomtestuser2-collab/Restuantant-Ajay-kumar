@@ -49,6 +49,7 @@ export default function CustomerTableMenu({
 
   // Filters & Search
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [isCategorySheetOpen, setIsCategorySheetOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [dietFilter, setDietFilter] = useState<"all" | "veg" | "non-veg">("all");
   const [chefSpecialOnly, setChefSpecialOnly] = useState(false);
@@ -109,6 +110,7 @@ export default function CustomerTableMenu({
   const hasOpenDialog =
     Boolean(selectedItemForModal) ||
     isCartOpen ||
+    isCategorySheetOpen ||
     showActiveOrdersModal ||
     showReviewModal ||
     showSplitBillModal;
@@ -132,6 +134,7 @@ export default function CustomerTableMenu({
     function closeDialog() {
       if (selectedItemForModal) setSelectedItemForModal(null);
       else if (isCartOpen) setIsCartOpen(false);
+      else if (isCategorySheetOpen) setIsCategorySheetOpen(false);
       else if (showActiveOrdersModal) setShowActiveOrdersModal(false);
       else if (showReviewModal) setShowReviewModal(false);
       else if (showSplitBillModal) setShowSplitBillModal(false);
@@ -161,7 +164,7 @@ export default function CustomerTableMenu({
       document.body.style.overflow = previousOverflow;
       previouslyFocused?.focus();
     };
-  }, [hasOpenDialog, isCartOpen, selectedItemForModal, showActiveOrdersModal, showReviewModal, showSplitBillModal]);
+  }, [hasOpenDialog, isCartOpen, isCategorySheetOpen, selectedItemForModal, showActiveOrdersModal, showReviewModal, showSplitBillModal]);
 
   // Quick preference presets for chef instructions
   const quickNotesPresets = [
@@ -236,6 +239,7 @@ export default function CustomerTableMenu({
   // Scroll to Category Section
   const scrollToCategory = (catId: string) => {
     setSelectedCategory(catId);
+    setIsCategorySheetOpen(false);
     if (catId === "all") {
       window.scrollTo({ top: 320, behavior: "smooth" });
       return;
@@ -569,22 +573,27 @@ export default function CustomerTableMenu({
       setAssistanceToast({ type: "server", message: closedReason || "Online QR ordering is currently closed by restaurant management." });
       return;
     }
-    const cleanDigits = customerPhone.replace(/\D/g, "");
-    if (cleanDigits.length < 10) {
+    const phoneForOrder = customerPhone.trim();
+    const cleanDigits = phoneForOrder.replace(/\D/g, "");
+    if (phoneForOrder && cleanDigits.length < 10) {
       setAssistanceToast({ type: "server", message: "Enter a valid 10-digit phone number to track your table orders." });
       return;
     }
 
     try {
       setIsSubmitting(true);
-      // Remember phone in localStorage
+      // Remember an entered phone number, but do not restore one the guest cleared.
       if (typeof window !== "undefined") {
-        localStorage.setItem("zcafe_customer_phone", customerPhone);
+        if (phoneForOrder) {
+          localStorage.setItem("zcafe_customer_phone", phoneForOrder);
+        } else {
+          localStorage.removeItem("zcafe_customer_phone");
+        }
       }
 
       const payload = {
         table_token: token,
-        customer_phone: customerPhone,
+        customer_phone: phoneForOrder || undefined,
         coupon_code: appliedCoupon?.code,
         notes: orderNotes.trim() || undefined,
         items: cart.map((line) => ({
@@ -1072,33 +1081,6 @@ export default function CustomerTableMenu({
             )}
           </div>
 
-          {/* Restaurant Category Carousel Tabs */}
-          {categories.length > 0 && (
-            <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pt-0.5" role="group" aria-label="Menu categories">
-              <button
-                onClick={() => scrollToCategory("all")}
-                aria-pressed={selectedCategory === "all"}
-                className={`pill-tab shrink-0 whitespace-nowrap ${selectedCategory === "all" ? "is-active" : ""}`}
-              >
-                All Dishes ({items.length})
-              </button>
-
-              {categories.map((cat) => {
-                const count = items.filter((i) => i.category_id === cat.id && i.is_available).length;
-                const isSelected = selectedCategory === cat.id;
-                return (
-                  <button
-                    key={cat.id}
-                    onClick={() => scrollToCategory(cat.id)}
-                    aria-pressed={isSelected}
-                    className={`pill-tab shrink-0 whitespace-nowrap ${isSelected ? "is-active" : ""}`}
-                  >
-                    {cat.name} ({count})
-                  </button>
-                );
-              })}
-            </div>
-          )}
         </div>
       )}
 
@@ -1335,6 +1317,41 @@ export default function CustomerTableMenu({
           </div>
         )}
       </main>
+
+      {categories.length > 0 && (
+        <div className={`fixed inset-x-0 z-40 flex justify-center px-4 ${cartItemCount > 0 ? "bottom-24 sm:bottom-28" : "bottom-4"}`}>
+          <button
+            type="button"
+            onClick={() => setIsCategorySheetOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={isCategorySheetOpen}
+            className="inline-flex min-h-12 items-center gap-2 rounded-full border border-stone-200 bg-stone-950 px-5 text-sm font-black text-white shadow-xl transition hover:bg-stone-800 focus:outline-none focus:ring-4 focus:ring-orange-200"
+          >
+            <svg aria-hidden="true" className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><path strokeLinecap="round" d="M4 7h16M4 12h16M4 17h16" /></svg>
+            Categories
+          </button>
+        </div>
+      )}
+
+      {isCategorySheetOpen && (
+        <div className="fixed inset-0 z-50 flex items-end bg-black/60 p-0 backdrop-blur-xs animate-in fade-in duration-150" onMouseDown={() => setIsCategorySheetOpen(false)}>
+          <div data-active-dialog="true" role="dialog" aria-modal="true" aria-labelledby="category-sheet-title" tabIndex={-1} className="w-full rounded-t-3xl bg-white p-5 shadow-2xl animate-in slide-in-from-bottom-6 sm:mx-auto sm:mb-4 sm:max-w-xl sm:rounded-3xl" onMouseDown={(event) => event.stopPropagation()}>
+            <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-stone-200" />
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <div><p className="text-xs font-black uppercase tracking-wider text-[#d86400]">Browse menu</p><h2 id="category-sheet-title" className="font-display text-xl font-black text-stone-950">Choose a category</h2></div>
+              <button type="button" onClick={() => setIsCategorySheetOpen(false)} className="min-h-11 rounded-full px-4 text-sm font-bold text-stone-700 hover:bg-stone-100">Done</button>
+            </div>
+            <div className="grid max-h-[55vh] grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3">
+              <button type="button" onClick={() => scrollToCategory("all")} aria-pressed={selectedCategory === "all"} className={`min-h-12 rounded-2xl border px-3 text-left text-sm font-bold transition ${selectedCategory === "all" ? "border-[#ff7a00] bg-[#fff3e8] text-[#b65300]" : "border-stone-200 bg-white text-stone-700 hover:border-[#ff7a00]"}`}>All dishes <span className="text-xs opacity-70">({items.length})</span></button>
+              {categories.map((cat) => {
+                const count = items.filter((item) => item.category_id === cat.id && item.is_available).length;
+                const isSelected = selectedCategory === cat.id;
+                return <button key={cat.id} type="button" onClick={() => scrollToCategory(cat.id)} aria-pressed={isSelected} className={`min-h-12 rounded-2xl border px-3 py-2 text-left text-sm font-bold leading-5 transition ${isSelected ? "border-[#ff7a00] bg-[#fff3e8] text-[#b65300]" : "border-stone-200 bg-white text-stone-700 hover:border-[#ff7a00]"}`}>{cat.name} <span className="text-xs opacity-70">({count})</span></button>;
+              })}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ------------------------------------------------------------- */}
       {/* FLOATING BOTTOM TABLE ORDER BAR */}
@@ -1670,9 +1687,9 @@ export default function CustomerTableMenu({
 
               {/* Bill Details */}
               <div className="bg-white p-3.5 rounded-2xl border border-[#e8e8e8] shadow-xs">
-                <label htmlFor="customer-phone" className="text-xs font-bold text-stone-700 block">Phone number <span className="font-normal text-amber-700">for table tracking &amp; rewards</span></label>
-                <input id="customer-phone" type="tel" inputMode="numeric" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value.replace(/[^0-9+ ]/g, "").slice(0, 16))} placeholder="10-digit mobile number" className="mt-2 w-full text-sm p-2.5 border border-stone-300 rounded-xl bg-stone-50 focus:outline-none focus:border-[#ff7a00]" required />
-                <p className="mt-1 text-[10px] text-stone-500">Order updates will be linked to your table session.</p>
+                <label htmlFor="customer-phone" className="text-xs font-bold text-stone-700 block">Phone number <span className="font-normal text-stone-500">(optional, for table tracking &amp; rewards)</span></label>
+                <input id="customer-phone" type="tel" inputMode="numeric" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value.replace(/[^0-9+ ]/g, "").slice(0, 16))} placeholder="10-digit mobile number" className="mt-2 w-full text-sm p-2.5 border border-stone-300 rounded-xl bg-stone-50 focus:outline-none focus:border-[#ff7a00]" />
+                <p className="mt-1 text-[10px] text-stone-500">Add a number to link order updates and loyalty rewards to your table session.</p>
               </div>
 
               <div className="rounded-2xl border border-[#e8e8e8] bg-white p-3.5 shadow-xs">

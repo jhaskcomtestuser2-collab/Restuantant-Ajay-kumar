@@ -11,8 +11,8 @@ test("default menu has unique stable IDs and valid category references", () => {
 });
 
 test("every default item contains complete customer-facing data", () => {
-  assert.equal(DEFAULT_MENU_CATEGORIES.length, 24);
-  assert.equal(DEFAULT_MENU_ITEMS.length, 225);
+  assert.equal(DEFAULT_MENU_CATEGORIES.length, 12);
+  assert.equal(DEFAULT_MENU_ITEMS.length, 227);
   for (const item of DEFAULT_MENU_ITEMS) {
     assert.ok(item.name.trim(), "name is required");
     assert.ok(item.description.trim().length >= 20, `${item.name} needs a useful description`);
@@ -38,12 +38,12 @@ test("every default item contains complete customer-facing data", () => {
 
 test("official prices and special price options match the supplied menu", () => {
   const byName = (name) => DEFAULT_MENU_ITEMS.filter((item) => item.name === name);
-  assert.equal(byName("Paneer Chilli")[0].price, 219);
+  assert.equal(byName("Paneer Chilli")[0].price, 279);
   assert.deepEqual(byName("Paneer Chilli")[0].variants.map((variant) => variant.name), ["Dry", "Gravy"]);
-  assert.equal(byName("Chicken Tandoori")[0].price, 499);
-  assert.equal(byName("Chicken Biryani")[0].price, 239);
-  assert.deepEqual(byName("Egg Kathi Roll")[0].variants.map((variant) => variant.price), [89, 99]);
-  assert.equal(byName("Kheer")[0].price_status, "ask_team");
+  assert.equal(byName("Chicken Tandoori (Full)")[0].price, 549);
+  assert.equal(byName("Chicken Biryani")[0].price, 299);
+  assert.deepEqual(byName("Egg Kathi Roll")[0].variants.map((variant) => variant.price), [119, 139]);
+  assert.equal(byName("Kheer")[0].price, 89);
 });
 
 test("variant and add-on prices are complete and positive", () => {

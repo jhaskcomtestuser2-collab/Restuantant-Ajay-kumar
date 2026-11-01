@@ -39,7 +39,7 @@ const defaultSettings: RestaurantSettings = {
   city: "Patna",
   state: "Bihar",
   pincode: "800002",
-  phone: "+91 98765 43210",
+  phone: "+91 70332 30579",
   email: "contact@zcaferestro.in",
   gst_number: "10KZPPK2402C1ZU",
   tax_percentage: 5,
@@ -539,6 +539,16 @@ export async function deleteMenuItem(id: string) {
   return true;
 }
 
+export async function bulkUpdateMenuItemsAvailability(is_available: boolean, category_id?: string) {
+  const db = await database();
+  const query: Record<string, unknown> = {};
+  if (category_id && category_id !== "all") {
+    query.category_id = category_id;
+  }
+  await db.collection("items").updateMany(query, { $set: { is_available } });
+  return true;
+}
+
 export async function getSessions(limit = 200) {
   const db = await database();
   const [sessions, tables] = await Promise.all([
@@ -620,10 +630,20 @@ export async function createCustomerOrder(
   if (!session) throw new Error("Unable to create dining session");
   const menuIds = items.map((item) => item.menu_item_id);
   const menuItems = await db.collection<MenuItem>("items").find({ id: { $in: menuIds } }).toArray();
+  const categoryIds = [...new Set(menuItems.map((m) => m.category_id).filter(Boolean))];
+  const itemCategories = categoryIds.length > 0
+    ? await db.collection<MenuCategory>("categories").find({ id: { $in: categoryIds } }).toArray()
+    : [];
+  const categoryMap = new Map(itemCategories.map((c) => [c.id, c]));
+
   const createdItems: OrderItem[] = [];
   for (const input of items) {
     const menu = menuItems.find((item) => item.id === input.menu_item_id);
     if (!menu || !menu.is_available) throw new Error("One or more selected dishes are no longer available.");
+    const cat = categoryMap.get(menu.category_id);
+    if (cat && cat.is_active === false) {
+      throw new Error(`The category "${cat.name}" is currently deactivated on the menu.`);
+    }
     const quantity = Number(input.quantity);
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_ORDER_ITEM_QUANTITY) {
       throw new Error(`Each dish quantity must be between 1 and ${MAX_ORDER_ITEM_QUANTITY}.`);

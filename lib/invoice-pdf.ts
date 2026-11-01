@@ -46,7 +46,7 @@ export function generateInvoicePDF(inv: Invoice, settings?: RestaurantSettings |
 
   // GST, Phone & Email Support
   const gstin = settings?.gst_number || "10KZPPK2402C1ZU";
-  const phone = settings?.phone || "+91 98765 43210";
+  const phone = settings?.phone || "+91 70332 30579";
   const email = settings?.email || "contact@zcaferestro.in";
   doc.text(`Phone: ${phone}   |   Email: ${email}   |   GSTIN: ${gstin}`, pageWidth / 2, y, { align: "center" });
   y += 4.5;

@@ -481,6 +481,7 @@ export default function AdminPortal() {
   const [menuSearchQuery, setMenuSearchQuery] = useState("");
   const [menuDietFilter, setMenuDietFilter] = useState<"all" | "veg" | "non-veg">("all");
   const [menuCategoryFilter, setMenuCategoryFilter] = useState<string>("all");
+  const [menuStatusFilter, setMenuStatusFilter] = useState<"all" | "active" | "deactive">("all");
   const [isAddItemModalOpen, setIsAddItemModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
   const [newItemName, setNewItemName] = useState("");
@@ -489,8 +490,11 @@ export default function AdminPortal() {
   const [newItemDesc, setNewItemDesc] = useState("");
   const [newItemImage, setNewItemImage] = useState("");
   const [newItemVeg, setNewItemVeg] = useState(true);
+  const [newItemAvailable, setNewItemAvailable] = useState(true);
   const [newItemVariants, setNewItemVariants] = useState<MenuItemVariant[]>([]);
   const [newItemAddons, setNewItemAddons] = useState<MenuItemAddon[]>([]);
+  const [togglingItemId, setTogglingItemId] = useState<string | null>(null);
+  const [isBulkUpdatingMenu, setIsBulkUpdatingMenu] = useState(false);
 
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [isAddMenuDropdownOpen, setIsAddMenuDropdownOpen] = useState(false);
@@ -608,15 +612,21 @@ export default function AdminPortal() {
   };
 
   const handleToggleCategoryActive = async (cat: MenuCategory) => {
+    const nextState = !cat.is_active;
+    setCategories((prev) => prev.map((c) => (c.id === cat.id ? { ...c, is_active: nextState } : c)));
     try {
-      await fetch(`/api/menu/categories/${cat.id}`, {
+      const res = await fetch(`/api/menu/categories/${cat.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ is_active: !cat.is_active }),
+        body: JSON.stringify({ is_active: nextState }),
       });
+      if (!res.ok) throw new Error("Failed to update category status");
+      showToast(nextState ? `Category "${cat.name}" is now ACTIVE.` : `Category "${cat.name}" is now DEACTIVATED.`);
       loadAllData();
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
+      setCategories((prev) => prev.map((c) => (c.id === cat.id ? { ...c, is_active: cat.is_active } : c)));
+      alert(e.message || "Failed to toggle category");
     }
   };
 
@@ -648,7 +658,7 @@ export default function AdminPortal() {
           newItemImage.trim() ||
           "https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=600&auto=format&fit=crop&q=80",
         is_vegetarian: newItemVeg,
-        is_available: true,
+        is_available: newItemAvailable,
         variants: newItemVariants.filter((v) => v.name.trim() && v.price >= 0),
         addons: newItemAddons.filter((a) => a.name.trim() && a.price >= 0),
       };
@@ -659,14 +669,14 @@ export default function AdminPortal() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        showToast("Dish details updated.");
+        showToast(`Dish "${newItemName.trim()}" updated.`);
       } else {
         await fetch("/api/menu/items", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        showToast("New dish added to menu.");
+        showToast(`New dish "${newItemName.trim()}" added to menu.`);
       }
 
       setIsAddItemModalOpen(false);
@@ -678,15 +688,47 @@ export default function AdminPortal() {
   };
 
   const handleToggleItemAvailability = async (item: MenuItem) => {
+    const nextState = !item.is_available;
+    setTogglingItemId(item.id);
+    setMenuItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, is_available: nextState } : i)));
     try {
-      await fetch(`/api/menu/items/${item.id}`, {
+      const res = await fetch(`/api/menu/items/${item.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ is_available: !item.is_available }),
+        body: JSON.stringify({ is_available: nextState }),
       });
+      if (!res.ok) throw new Error("Failed to update item availability");
+      showToast(nextState ? `"${item.name}" is now ACTIVE on menu.` : `"${item.name}" is now DEACTIVATED.`);
       loadAllData();
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
+      setMenuItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, is_available: item.is_available } : i)));
+      alert(e.message || "Failed to update item availability");
+    } finally {
+      setTogglingItemId(null);
+    }
+  };
+
+  const handleBulkToggleItems = async (is_available: boolean, category_id?: string) => {
+    const actionWord = is_available ? "ACTIVATE" : "DEACTIVATE";
+    const catName = category_id && category_id !== "all" ? categories.find((c) => c.id === category_id)?.name : null;
+    const scopeMsg = catName ? `all dishes in "${catName}"` : "all dishes";
+    if (!confirm(`Are you sure you want to ${actionWord} ${scopeMsg}?`)) return;
+
+    setIsBulkUpdatingMenu(true);
+    try {
+      const res = await fetch("/api/menu/items", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ is_available, category_id: category_id && category_id !== "all" ? category_id : undefined }),
+      });
+      if (!res.ok) throw new Error("Failed to update items");
+      showToast(`Successfully ${is_available ? "ACTIVATED" : "DEACTIVATED"} ${scopeMsg}!`);
+      loadAllData();
+    } catch (e: any) {
+      alert(e.message || "Failed to update items");
+    } finally {
+      setIsBulkUpdatingMenu(false);
     }
   };
 
@@ -877,7 +919,7 @@ export default function AdminPortal() {
   <div class="header">
     <div class="brand">${settings?.name || "Z CAFE & RESTRO"}</div>
     <div class="sub">${settings?.address || "Beur Jail Road, Anisabad, Patna, Bihar 800002"}</div>
-    <div class="sub">Phone: ${settings?.phone || "+91 98765 43210"}</div>
+    <div class="sub">Phone: ${settings?.phone || "+91 70332 30579"}</div>
     ${settings?.gst_number ? `<div class="sub">GSTIN: ${settings.gst_number}</div>` : ""}
   </div>
   <div class="dashed"></div>
@@ -963,7 +1005,7 @@ export default function AdminPortal() {
 
   const uploadInvoiceToCloudinary = async (inv: Invoice): Promise<string | null> => {
     try {
-      const invHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Invoice ${inv.invoice_number}</title><style>body{font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;padding:32px;max-width:440px;margin:auto;border:1px solid #e5e5e5;border-radius:16px;color:#1c1917}h2{text-align:center;margin:6px 0 2px;color:#ff7a00}p{margin:4px 0;font-size:12px;color:#57534e}.hotel{font-size:11px;text-align:center;color:#78716c;margin-bottom:12px}.divider{border-top:1px dashed #d6d3d1;margin:12px 0}.items-table{width:100%;font-size:12px;border-collapse:collapse;margin:12px 0}.items-table td{padding:4px 0}.total-section{background:#f5f5f4;padding:12px;border-radius:8px;margin-top:12px;font-size:12px}.grand-total{font-size:16px;font-weight:800;color:#ff7a00;border-top:1px solid #e7e5e4;padding-top:6px;margin-top:6px}.footer{text-align:center;font-size:11px;color:#a8a29e;margin-top:20px}</style></head><body><h2>${settings?.name || settings?.hotel_name || 'Z CAFE & RESTRO'}</h2><div class="hotel">${settings?.address || 'First Floor, Z CAFE & RESTRO, Beur Jail Road, Anisabad, Patna, Bihar 800002'}<br>GSTIN: ${settings?.gst_number || '10KZPPK2402C1ZU'} | Phone: ${settings?.phone || '+91 98765 43210'} | Email: ${settings?.email || 'contact@zcaferestro.in'}</div><div class="divider"></div><div style="font-size:12px"><p><b>Invoice:</b> ${inv.invoice_number}</p><p><b>Table / Room:</b> ${inv.table_number || ''}</p><p><b>Date:</b> ${new Date(inv.generated_at).toLocaleString()}</p></div><div class="divider"></div><table class="items-table">${(inv.items || []).map((it: any) => `<tr><td>${it.item_name} ×${it.quantity}</td><td style="text-align:right">₹${Number(it.line_total).toFixed(2)}</td></tr>`).join('')}</table><div class="total-section"><div style="display:flex;justify-content:space-between"><span>Subtotal:</span><span>₹${Number(inv.subtotal).toFixed(2)}</span></div><div style="display:flex;justify-content:space-between"><span>Tax (${settings?.tax_percentage || 5}%):</span><span>₹${Number(inv.tax).toFixed(2)}</span></div>${Number(inv.discount) > 0 ? `<div style="display:flex;justify-content:space-between;color:#b91c1c"><span>Discount:</span><span>-₹${Number(inv.discount).toFixed(2)}</span></div>` : ''}<div class="grand-total" style="display:flex;justify-content:space-between"><span>Grand Total:</span><span>₹${Number(inv.grand_total).toFixed(2)}</span></div></div><div class="footer">${settings?.invoice_footer || 'Thank you for dining with us! We hope to serve you again soon.'}</div></body></html>`;
+      const invHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Invoice ${inv.invoice_number}</title><style>body{font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;padding:32px;max-width:440px;margin:auto;border:1px solid #e5e5e5;border-radius:16px;color:#1c1917}h2{text-align:center;margin:6px 0 2px;color:#ff7a00}p{margin:4px 0;font-size:12px;color:#57534e}.hotel{font-size:11px;text-align:center;color:#78716c;margin-bottom:12px}.divider{border-top:1px dashed #d6d3d1;margin:12px 0}.items-table{width:100%;font-size:12px;border-collapse:collapse;margin:12px 0}.items-table td{padding:4px 0}.total-section{background:#f5f5f4;padding:12px;border-radius:8px;margin-top:12px;font-size:12px}.grand-total{font-size:16px;font-weight:800;color:#ff7a00;border-top:1px solid #e7e5e4;padding-top:6px;margin-top:6px}.footer{text-align:center;font-size:11px;color:#a8a29e;margin-top:20px}</style></head><body><h2>${settings?.name || settings?.hotel_name || 'Z CAFE & RESTRO'}</h2><div class="hotel">${settings?.address || 'First Floor, Z CAFE & RESTRO, Beur Jail Road, Anisabad, Patna, Bihar 800002'}<br>GSTIN: ${settings?.gst_number || '10KZPPK2402C1ZU'} | Phone: ${settings?.phone || '+91 70332 30579'} | Email: ${settings?.email || 'contact@zcaferestro.in'}</div><div class="divider"></div><div style="font-size:12px"><p><b>Invoice:</b> ${inv.invoice_number}</p><p><b>Table / Room:</b> ${inv.table_number || ''}</p><p><b>Date:</b> ${new Date(inv.generated_at).toLocaleString()}</p></div><div class="divider"></div><table class="items-table">${(inv.items || []).map((it: any) => `<tr><td>${it.item_name} ×${it.quantity}</td><td style="text-align:right">₹${Number(it.line_total).toFixed(2)}</td></tr>`).join('')}</table><div class="total-section"><div style="display:flex;justify-content:space-between"><span>Subtotal:</span><span>₹${Number(inv.subtotal).toFixed(2)}</span></div><div style="display:flex;justify-content:space-between"><span>Tax (${settings?.tax_percentage || 5}%):</span><span>₹${Number(inv.tax).toFixed(2)}</span></div>${Number(inv.discount) > 0 ? `<div style="display:flex;justify-content:space-between;color:#b91c1c"><span>Discount:</span><span>-₹${Number(inv.discount).toFixed(2)}</span></div>` : ''}<div class="grand-total" style="display:flex;justify-content:space-between"><span>Grand Total:</span><span>₹${Number(inv.grand_total).toFixed(2)}</span></div></div><div class="footer">${settings?.invoice_footer || 'Thank you for dining with us! We hope to serve you again soon.'}</div></body></html>`;
       const blob = new Blob([invHtml], { type: "text/html" });
       const file = new File([blob], `${inv.invoice_number}.html`, { type: "text/html" });
       const fd = new FormData();
@@ -3321,6 +3363,7 @@ export default function AdminPortal() {
                         setNewItemDesc("");
                         setNewItemImage("");
                         setNewItemVeg(true);
+                        setNewItemAvailable(true);
                         setNewItemVariants([]);
                         setNewItemAddons([]);
                         setIsAddItemModalOpen(true);
@@ -3376,6 +3419,7 @@ export default function AdminPortal() {
                           setNewItemDesc("");
                           setNewItemImage("");
                           setNewItemVeg(true);
+                          setNewItemAvailable(true);
                           setNewItemVariants([]);
                           setNewItemAddons([]);
                           setIsAddItemModalOpen(true);
@@ -3422,31 +3466,132 @@ export default function AdminPortal() {
               </div>
             </div>
 
+            {/* Digital Menu Master Operational Status Card */}
+            <div
+              className={`p-5 rounded-3xl border transition-all duration-200 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xs ${
+                settings?.is_ordering_enabled !== false
+                  ? "bg-gradient-to-r from-emerald-50/90 via-emerald-50/40 to-white border-emerald-200"
+                  : "bg-gradient-to-r from-rose-50/90 via-amber-50/40 to-white border-rose-200"
+              }`}
+            >
+              <div className="flex items-start sm:items-center gap-3.5">
+                <div
+                  className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 border ${
+                    settings?.is_ordering_enabled !== false
+                      ? "bg-emerald-100 text-emerald-800 border-emerald-300"
+                      : "bg-rose-100 text-rose-800 border-rose-300 animate-pulse"
+                  }`}
+                >
+                  {settings?.is_ordering_enabled !== false ? (
+                    <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                      <polyline points="22 4 12 14.01 9 11.01" />
+                    </svg>
+                  ) : (
+                    <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                      <circle cx="12" cy="12" r="10" />
+                      <line x1="10" y1="15" x2="10" y2="9" />
+                      <line x1="14" y1="15" x2="14" y2="9" />
+                    </svg>
+                  )}
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="font-display font-black text-stone-900 text-base sm:text-lg">
+                      Digital QR Menu is {settings?.is_ordering_enabled !== false ? "ACTIVE & LIVE" : "DEACTIVATED"}
+                    </h3>
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider border ${
+                        settings?.is_ordering_enabled !== false
+                          ? "bg-emerald-100 text-emerald-900 border-emerald-300"
+                          : "bg-rose-100 text-rose-900 border-rose-300"
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          settings?.is_ordering_enabled !== false ? "bg-emerald-600 animate-ping" : "bg-rose-600"
+                        }`}
+                      />
+                      <span>{settings?.is_ordering_enabled !== false ? "Menu Active" : "Menu Deactivated"}</span>
+                    </span>
+                  </div>
+                  <p className="text-xs text-stone-600 mt-1">
+                    {settings?.is_ordering_enabled !== false
+                      ? "Guests scanning table QR codes can view the full food menu and place live orders directly to the kitchen."
+                      : "QR ordering is stopped restaurant-wide. Guests see an informative notice that menu ordering is currently paused."}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 shrink-0 self-start md:self-auto">
+                <div className="hidden lg:flex flex-col text-right text-xs">
+                  <span className="font-bold text-stone-800">
+                    {menuItems.filter((i) => i.is_available).length} Active Dishes
+                  </span>
+                  <span className="text-[11px] text-stone-500">
+                    {menuItems.filter((i) => !i.is_available).length} Deactivated
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleToggleOrdering}
+                  disabled={isTogglingOrders}
+                  className={`px-4 py-2.5 rounded-2xl text-xs font-black transition flex items-center gap-2 border shadow-sm cursor-pointer active:scale-95 ${
+                    settings?.is_ordering_enabled !== false
+                      ? "bg-rose-600 hover:bg-rose-700 text-white border-rose-700 shadow-rose-600/20"
+                      : "bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-700 shadow-emerald-600/20"
+                  }`}
+                  title={settings?.is_ordering_enabled !== false ? "Click to Deactivate entire menu" : "Click to Activate entire menu"}
+                >
+                  {isTogglingOrders ? (
+                    <span>Updating...</span>
+                  ) : settings?.is_ordering_enabled !== false ? (
+                    <>
+                      <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                        <circle cx="12" cy="12" r="10" />
+                        <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
+                      </svg>
+                      <span>Deactivate Menu</span>
+                    </>
+                  ) : (
+                    <>
+                      <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                        <polygon points="5 3 19 12 5 21 5 3" />
+                      </svg>
+                      <span>Activate Menu</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+
             {/* Subtabs & Filters */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#e8e8e8] pb-3">
               <div className="flex gap-4 text-xs font-bold">
                 <button
                   onClick={() => setMenuSubTab("items")}
-                  className={`pb-2 transition border-b-2 ${menuSubTab === "items"
+                  className={`pb-2 transition border-b-2 ${
+                    menuSubTab === "items"
                       ? "border-[#ff7a00] text-[#ff7a00]"
                       : "border-transparent text-stone-500 hover:text-stone-800"
-                    }`}
+                  }`}
                 >
                   Food Dishes ({menuItems.length})
                 </button>
                 <button
                   onClick={() => setMenuSubTab("categories")}
-                  className={`pb-2 transition border-b-2 ${menuSubTab === "categories"
+                  className={`pb-2 transition border-b-2 ${
+                    menuSubTab === "categories"
                       ? "border-[#ff7a00] text-[#ff7a00]"
                       : "border-transparent text-stone-500 hover:text-stone-800"
-                    }`}
+                  }`}
                 >
                   Categories ({categories.length})
                 </button>
               </div>
 
               {menuSubTab === "items" && (
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <input
                     type="text"
                     placeholder="Search dishes..."
@@ -3461,9 +3606,43 @@ export default function AdminPortal() {
                   >
                     <option value="all">All Categories</option>
                     {categories.map((c) => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
                     ))}
                   </select>
+
+                  <select
+                    value={menuStatusFilter}
+                    onChange={(e) => setMenuStatusFilter(e.target.value as any)}
+                    className="px-3 py-1.5 text-xs rounded-xl border border-stone-300 bg-white font-bold outline-none"
+                    title="Filter by Menu Active / Deactive status"
+                  >
+                    <option value="all">All Status ({menuItems.length})</option>
+                    <option value="active">Active Dishes ({menuItems.filter((i) => i.is_available).length})</option>
+                    <option value="deactive">Deactivated Dishes ({menuItems.filter((i) => !i.is_available).length})</option>
+                  </select>
+
+                  <div className="flex items-center gap-1.5 border-l border-stone-200 pl-2">
+                    <button
+                      type="button"
+                      onClick={() => handleBulkToggleItems(true, menuCategoryFilter !== "all" ? menuCategoryFilter : undefined)}
+                      disabled={isBulkUpdatingMenu}
+                      className="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-bold rounded-xl transition flex items-center gap-1 shadow-2xs"
+                      title="Activate all dishes in current selection"
+                    >
+                      ✓ Activate All
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleBulkToggleItems(false, menuCategoryFilter !== "all" ? menuCategoryFilter : undefined)}
+                      disabled={isBulkUpdatingMenu}
+                      className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 text-xs font-bold rounded-xl transition flex items-center gap-1 shadow-2xs"
+                      title="Deactivate all dishes in current selection"
+                    >
+                      ✕ Deactivate All
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -3479,19 +3658,22 @@ export default function AdminPortal() {
                         <th className="py-4 px-5">Category</th>
                         <th className="py-4 px-5">Diet</th>
                         <th className="py-4 px-5">Price</th>
-                        <th className="py-4 px-5">Availability</th>
+                        <th className="py-4 px-5">Menu Status</th>
                         <th className="py-4 px-5 text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-stone-100 text-stone-800">
                       {(() => {
                         const filtered = menuItems.filter((item) => {
+                          if (menuStatusFilter === "active" && !item.is_available) return false;
+                          if (menuStatusFilter === "deactive" && item.is_available) return false;
                           if (menuCategoryFilter !== "all" && item.category_id !== menuCategoryFilter) return false;
                           if (menuDietFilter === "veg" && !item.is_vegetarian) return false;
                           if (menuDietFilter === "non-veg" && item.is_vegetarian) return false;
                           if (menuSearchQuery.trim()) {
                             const q = menuSearchQuery.toLowerCase();
-                            if (!item.name.toLowerCase().includes(q) && !item.description?.toLowerCase().includes(q)) return false;
+                            if (!item.name.toLowerCase().includes(q) && !item.description?.toLowerCase().includes(q))
+                              return false;
                           }
                           return true;
                         });
@@ -3501,12 +3683,14 @@ export default function AdminPortal() {
                               <td colSpan={6} className="py-12 text-center text-stone-500">
                                 <div className="max-w-sm mx-auto space-y-2">
                                   <div className="text-sm font-bold text-stone-800">
-                                    {menuItems.length === 0 ? "No food dishes registered yet" : "No dishes match current filters"}
+                                    {menuItems.length === 0
+                                      ? "No food dishes registered yet"
+                                      : "No dishes match current filters"}
                                   </div>
                                   <p className="text-xs text-stone-500">
                                     {menuItems.length === 0
                                       ? "Click '+ Add Food Dish' above to create your first restaurant menu item."
-                                      : "Try clearing your search query or category filter to view all dishes."}
+                                      : "Try clearing your search query or status filter to view all dishes."}
                                   </p>
                                 </div>
                               </td>
@@ -3526,8 +3710,13 @@ export default function AdminPortal() {
                                     className="w-12 h-12 rounded-2xl object-cover bg-stone-100 border border-stone-200"
                                   />
                                   <div>
-                                    <div className="font-display font-bold text-stone-900 text-sm">
-                                      {item.name}
+                                    <div className="font-display font-bold text-stone-900 text-sm flex items-center gap-2">
+                                      <span>{item.name}</span>
+                                      {!item.is_available && (
+                                        <span className="text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.2 rounded-md">
+                                          Deactivated
+                                        </span>
+                                      )}
                                     </div>
                                     <div className="text-xs text-stone-500 truncate max-w-sm">
                                       {item.description || "Freshly cooked to order."}
@@ -3540,10 +3729,11 @@ export default function AdminPortal() {
                               </td>
                               <td className="py-4 px-5">
                                 <span
-                                  className={`text-[10px] font-black px-2.5 py-0.5 rounded-full ${item.is_vegetarian
+                                  className={`text-[10px] font-black px-2.5 py-0.5 rounded-full ${
+                                    item.is_vegetarian
                                       ? "bg-emerald-100 text-emerald-800"
                                       : "bg-rose-100 text-rose-800"
-                                    }`}
+                                  }`}
                                 >
                                   {item.is_vegetarian ? "VEG" : "NON-VEG"}
                                 </span>
@@ -3553,13 +3743,29 @@ export default function AdminPortal() {
                               </td>
                               <td className="py-4 px-5">
                                 <button
+                                  type="button"
                                   onClick={() => handleToggleItemAvailability(item)}
-                                  className={`px-3 py-1 rounded-full text-xs font-bold transition ${item.is_available
-                                      ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
-                                      : "bg-stone-200 text-stone-600 hover:bg-stone-300"
-                                    }`}
+                                  disabled={togglingItemId === item.id}
+                                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition cursor-pointer border shadow-2xs ${
+                                    item.is_available
+                                      ? "bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border-emerald-300"
+                                      : "bg-rose-50 hover:bg-rose-100 text-rose-900 border-rose-300"
+                                  }`}
+                                  title={
+                                    item.is_available
+                                      ? "Click to DEACTIVATE this dish on menu"
+                                      : "Click to ACTIVATE this dish on menu"
+                                  }
                                 >
-                                  {item.is_available ? "In Stock" : "Sold Out"}
+                                  <span
+                                    className={`w-2 h-2 rounded-full ${
+                                      item.is_available ? "bg-emerald-500 animate-pulse" : "bg-rose-500"
+                                    }`}
+                                  />
+                                  <span>{item.is_available ? "Active" : "Deactive"}</span>
+                                  <span className="text-[10px] font-medium opacity-60 ml-0.5">
+                                    {item.is_available ? "· Turn Off" : "· Turn On"}
+                                  </span>
                                 </button>
                               </td>
                               <td className="py-4 px-5 text-right space-x-3 text-xs">
@@ -3572,6 +3778,7 @@ export default function AdminPortal() {
                                     setNewItemDesc(item.description || "");
                                     setNewItemImage(item.image_url);
                                     setNewItemVeg(item.is_vegetarian);
+                                    setNewItemAvailable(item.is_available !== false);
                                     setNewItemVariants(item.variants || []);
                                     setNewItemAddons(item.addons || []);
                                     setIsAddItemModalOpen(true);
@@ -3736,6 +3943,7 @@ export default function AdminPortal() {
                                           setNewItemDesc("");
                                           setNewItemImage("");
                                           setNewItemVeg(true);
+                                          setNewItemAvailable(true);
                                           setNewItemVariants([]);
                                           setNewItemAddons([]);
                                           setIsAddItemModalOpen(true);
@@ -3750,15 +3958,15 @@ export default function AdminPortal() {
                                     <button
                                       type="button"
                                       onClick={() => handleToggleCategoryActive(cat)}
-                                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition ${
+                                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition cursor-pointer border shadow-2xs ${
                                         cat.is_active
-                                          ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
-                                          : "bg-stone-200 text-stone-600 hover:bg-stone-300"
+                                          ? "bg-emerald-50 text-emerald-900 border-emerald-300 hover:bg-emerald-100"
+                                          : "bg-rose-50 text-rose-900 border-rose-300 hover:bg-rose-100"
                                       }`}
-                                      title={cat.is_active ? "Visible to guests" : "Hidden from guests"}
+                                      title={cat.is_active ? "Click to DEACTIVATE category on menu" : "Click to ACTIVATE category on menu"}
                                     >
-                                      <span className={`w-1.5 h-1.5 rounded-full ${cat.is_active ? "bg-emerald-600 animate-pulse" : "bg-stone-400"}`} />
-                                      <span>{cat.is_active ? "Active" : "Hidden"}</span>
+                                      <span className={`w-2 h-2 rounded-full ${cat.is_active ? "bg-emerald-500 animate-pulse" : "bg-rose-500"}`} />
+                                      <span>{cat.is_active ? "Active" : "Deactive"}</span>
                                     </button>
                                   </td>
                                   <td className="py-4 px-5 text-right space-x-2">
@@ -3831,6 +4039,7 @@ export default function AdminPortal() {
                                 setNewItemDesc("");
                                 setNewItemImage("");
                                 setNewItemVeg(true);
+                                setNewItemAvailable(true);
                                 setNewItemVariants([]);
                                 setNewItemAddons([]);
                                 setIsAddItemModalOpen(true);
@@ -6320,6 +6529,53 @@ export default function AdminPortal() {
                 </div>
               </div>
 
+              {/* Menu Status (Active or Deactive) */}
+              <div className="rounded-2xl border border-stone-200/80 bg-stone-50/70 p-3.5 space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="font-bold text-stone-800 text-xs flex items-center gap-2">
+                    <span className={`w-2 h-2 rounded-full ${newItemAvailable ? "bg-emerald-500 animate-pulse" : "bg-rose-500"}`} />
+                    <span>Dish Menu Status</span>
+                  </label>
+                  <span className={`text-[11px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full ${
+                    newItemAvailable ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"
+                  }`}>
+                    {newItemAvailable ? "Active on Menu" : "Deactivated"}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setNewItemAvailable(true)}
+                    className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                      newItemAvailable
+                        ? "border-emerald-500 bg-emerald-50 text-emerald-900 shadow-xs ring-1 ring-emerald-500/30"
+                        : "border-stone-200 bg-white text-stone-600 hover:bg-stone-50"
+                    }`}
+                  >
+                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                    <span>Active (In Stock)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setNewItemAvailable(false)}
+                    className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                      !newItemAvailable
+                        ? "border-rose-500 bg-rose-50 text-rose-900 shadow-xs ring-1 ring-rose-500/30"
+                        : "border-stone-200 bg-white text-stone-600 hover:bg-stone-50"
+                    }`}
+                  >
+                    <span className="w-2 h-2 rounded-full bg-rose-500" />
+                    <span>Deactive (Sold Out)</span>
+                  </button>
+                </div>
+                <p className="text-[10px] text-stone-500">
+                  {newItemAvailable
+                    ? "✓ Active: Guests can view, customize, and order this dish directly from table QR codes."
+                    : "✕ Deactivated: Hidden from the guest digital menu so customers cannot place orders for it."}
+                </p>
+              </div>
+
               {/* Description */}
               <div>
                 <label className="font-bold text-stone-700 block mb-1.5">
@@ -6727,7 +6983,7 @@ export default function AdminPortal() {
                   {settings?.address || "First Floor, Z CAFE & RESTRO, Beur Jail Road, Anisabad, Patna, Bihar 800002"}
                 </div>
                 <div className="text-[11px] text-stone-500">
-                  Phone: {settings?.phone || "+91 98765 43210"} • Email: {settings?.email || "contact@zcaferestro.in"} • GSTIN: {settings?.gst_number || "10KZPPK2402C1ZU"}
+                  Phone: {settings?.phone || "+91 70332 30579"} • Email: {settings?.email || "contact@zcaferestro.in"} • GSTIN: {settings?.gst_number || "10KZPPK2402C1ZU"}
                 </div>
               </div>
 

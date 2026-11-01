@@ -275,7 +275,7 @@ export default function AuthPage() {
             </div>
 
             {/* Mode Switcher */}
-            <div className="inline-grid w-full grid-cols-2 rounded-full border border-[#e8e8e8] bg-[#f4f2ef] p-1.5 sm:w-auto" role="group" aria-label="Account action">
+            <div className="inline-flex rounded-full border border-[#e8e8e8] bg-[#f4f2ef] p-1.5" role="group" aria-label="Account action">
               <button
                 type="button"
                 aria-pressed={mode === "login"}
@@ -283,14 +283,6 @@ export default function AuthPage() {
                 className={`auth-mode-button min-h-10 rounded-full px-5 text-xs font-extrabold ${mode === "login" ? "is-active" : ""}`}
               >
                 Sign in
-              </button>
-              <button
-                type="button"
-                aria-pressed={mode === "signup"}
-                onClick={() => selectMode("signup")}
-                className={`auth-mode-button min-h-10 rounded-full px-5 text-xs font-extrabold ${mode === "signup" ? "is-active" : ""}`}
-              >
-                Create account
               </button>
             </div>
 
