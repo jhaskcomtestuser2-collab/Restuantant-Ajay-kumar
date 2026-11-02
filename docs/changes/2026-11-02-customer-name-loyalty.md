@@ -6,6 +6,8 @@ Added a customer-name field to the QR order cart and saved it with the mobile nu
 
 Added a manager-only editor to change quantities, remove extras, and add available menu items before order acceptance or bill generation.
 
+Removed the payment QR block from the admin bill screen; staff still select Cash, UPI, or Card before recording payment.
+
 ## What changed
 
 - `app/t/[token]/CustomerTableMenu.tsx`: captures, validates, and remembers customer names alongside phone numbers.
@@ -13,6 +15,7 @@ Added a manager-only editor to change quantities, remove extras, and add availab
 - `lib/mongo-store.ts`: validates the name and stores it on sessions, orders, and customer profiles.
 - `lib/types.ts`: adds customer-name fields to the relevant records.
 - `app/admin/page.tsx`: adds the order editor to pending orders and active bills.
+- `app/admin/page.tsx`: removes the in-bill UPI QR/standee presentation.
 - `app/api/orders/[id]/route.ts` and `lib/mongo-store.ts`: validate item edits and recalculate totals from menu data.
 
 ## Why this approach

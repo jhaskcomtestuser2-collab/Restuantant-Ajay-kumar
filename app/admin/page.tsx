@@ -7199,8 +7199,6 @@ export default function AdminPortal() {
                 const computedTax = (computedSubtotal * taxRate) / 100;
                 const finalTotal = Math.max(0, computedSubtotal + computedTax - billDiscount);
                 const splitAmount = Math.ceil(finalTotal / splitWays);
-                const upiVpa = settings?.upi_id || "zcafe@upi";
-                const upiUrl = `upi://pay?pa=${upiVpa}&pn=${encodeURIComponent(settings?.name || "ZCafe")}&am=${finalTotal.toFixed(2)}&cu=INR`;
 
                 return (
                   <div className="space-y-3">
@@ -7234,25 +7232,6 @@ export default function AdminPortal() {
                       </div>
                     </div>
 
-                    {/* Dynamic UPI Payment Display */}
-                    {selectedPaymentMethod === "upi" && (
-                      <div className="flex flex-col items-center rounded-2xl border border-blue-200 bg-blue-50/40 p-4 text-center">
-                        <span className="text-[11px] font-black uppercase tracking-wider text-blue-900 mb-2">
-                          Scan to Pay Full Bill (₹{finalTotal.toFixed(2)})
-                        </span>
-                        <div className="p-3 bg-white rounded-2xl border border-blue-200 shadow-xs mb-2">
-                          <QRCodeSVG
-                            value={upiUrl}
-                            tableNumber={selectedSessionForBill.table_number}
-                            restaurantName={settings?.name || "ZCafe & Restro"}
-                            size={160}
-                          />
-                        </div>
-                        <span className="text-[10px] font-mono text-stone-500">
-                          VPA: {upiVpa} • Compatible with GPay, PhonePe, Paytm
-                        </span>
-                      </div>
-                    )}
                   </div>
                 );
               })()}
