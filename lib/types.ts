@@ -307,6 +307,15 @@ export interface PrebookingMenuItem {
   unit_price: number;
 }
 
+export interface PrebookingPayment {
+  id: string;
+  amount: number;
+  method: PaymentMethod;
+  kind: "payment" | "refund";
+  paid_at: string;
+  note?: string;
+}
+
 export interface Prebooking {
   id: string;
   customer_name: string;
@@ -324,6 +333,8 @@ export interface Prebooking {
   confirmed_at?: string;
   completed_at?: string;
   cancelled_at?: string;
+  payments?: PrebookingPayment[];
+  bill_generated_at?: string;
 }
 
 export interface ReviewStats {

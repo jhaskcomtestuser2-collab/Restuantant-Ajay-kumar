@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { Prebooking, PrebookingStatus } from "@/lib/types";
+import type { PaymentMethod, Prebooking, PrebookingStatus } from "@/lib/types";
 
 const statusStyles: Record<PrebookingStatus, string> = {
   pending: "border-amber-200 bg-amber-50 text-amber-800",
@@ -13,6 +13,10 @@ const statusStyles: Record<PrebookingStatus, string> = {
 
 type FilterStatus = "all" | PrebookingStatus;
 
+function escapePrintHtml(value: string | number | undefined) {
+  return String(value ?? "—").replace(/[&<>'"]/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[character] || character);
+}
+
 export default function PrebookingsPanel() {
   const [prebookings, setPrebookings] = useState<Prebooking[]>([]);
   const [filter, setFilter] = useState<FilterStatus>("all");
@@ -21,6 +25,7 @@ export default function PrebookingsPanel() {
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [paymentDrafts, setPaymentDrafts] = useState<Record<string, { amount: string; method: PaymentMethod; kind: "payment" | "refund" }>>({});
 
   const loadPrebookings = useCallback(async (before?: string) => {
     setError(null);
@@ -68,6 +73,35 @@ export default function PrebookingsPanel() {
     } finally {
       setUpdatingId(null);
     }
+  }
+
+  function printMenu(booking: Prebooking) {
+    const printWindow = window.open("", "_blank", "noopener,noreferrer");
+    if (!printWindow) {
+      setError("Your browser blocked the print window. Please allow pop-ups and try again.");
+      return;
+    }
+    const eventDate = new Intl.DateTimeFormat("en-IN", { dateStyle: "full", timeStyle: "short" }).format(new Date(booking.event_at));
+    const totalItems = booking.menu_items.reduce((sum, item) => sum + item.quantity, 0);
+    const menuRows = booking.menu_items.map((item, index) => `<tr><td class="number">${index + 1}</td><td>${escapePrintHtml(item.name)}</td><td class="quantity">${item.quantity}</td></tr>`).join("");
+    printWindow.document.write(`<!doctype html><html><head><title>Event menu — ${escapePrintHtml(booking.customer_name)}</title><style>
+      @page { size: A4; margin: 14mm; } * { box-sizing: border-box; } body { color:#292524; font-family:Arial,sans-serif; margin:0; } .sheet { border:1px solid #e7e5e4; padding:28px; } .brand { color:#c2410c; font-size:12px; font-weight:800; letter-spacing:2px; text-transform:uppercase; } h1 { color:#1c1917; font-family:Georgia,serif; font-size:30px; margin:8px 0 4px; } .subtitle { color:#78716c; font-size:13px; margin:0 0 22px; } .details { background:#fff7ed; border:1px solid #fed7aa; display:grid; gap:12px; grid-template-columns:repeat(2,1fr); padding:16px; } .label { color:#9a3412; display:block; font-size:10px; font-weight:800; letter-spacing:1px; text-transform:uppercase; } .value { display:block; font-size:14px; font-weight:700; margin-top:4px; } h2 { border-bottom:2px solid #f97316; color:#1c1917; font-size:14px; letter-spacing:1px; margin:26px 0 0; padding-bottom:8px; text-transform:uppercase; } table { border-collapse:collapse; margin-top:10px; width:100%; } th { background:#292524; color:white; font-size:11px; padding:10px; text-align:left; text-transform:uppercase; } td { border-bottom:1px solid #e7e5e4; font-size:14px; padding:12px 10px; } .number,.quantity { text-align:center; width:70px; } .total { background:#f5f5f4; font-size:13px; font-weight:700; margin-top:12px; padding:12px; text-align:right; } .notes { background:#fafaf9; border-left:3px solid #f97316; font-size:13px; line-height:1.5; margin-top:16px; padding:12px; white-space:pre-wrap; } footer { border-top:1px solid #e7e5e4; color:#78716c; font-size:10px; margin-top:28px; padding-top:10px; text-align:center; } @media print { .sheet { border:0; padding:0; } }
+    </style></head><body><main class="sheet"><div class="brand">Z Cafe &amp; Restro · Event Desk</div><h1>Pre-booked Menu</h1><p class="subtitle">Prepared for a special dining experience</p><section class="details"><div><span class="label">Guest</span><span class="value">${escapePrintHtml(booking.customer_name)}</span></div><div><span class="label">Event</span><span class="value">${escapePrintHtml(booking.event_type)} · ${escapePrintHtml(eventDate)}</span></div><div><span class="label">Guests</span><span class="value">${booking.guest_count} people</span></div><div><span class="label">Contact</span><span class="value">${escapePrintHtml(booking.customer_phone)}</span></div></section><h2>Selected menu</h2><table><thead><tr><th class="number">#</th><th>Dish</th><th class="quantity">Qty</th></tr></thead><tbody>${menuRows}</tbody></table><div class="total">${totalItems} item portions requested</div>${booking.menu_notes ? `<div class="notes"><span class="label">Menu notes</span>${escapePrintHtml(booking.menu_notes)}</div>` : ""}${booking.special_requests ? `<div class="notes"><span class="label">Special requests</span>${escapePrintHtml(booking.special_requests)}</div>` : ""}<footer>Pre-booking reference: ${escapePrintHtml(booking.id)} · Printed ${escapePrintHtml(new Date().toLocaleString("en-IN"))}</footer></main><script>window.onload=()=>window.print();</script></body></html>`);
+    printWindow.document.close();
+  }
+
+  async function recordPayment(booking: Prebooking) {
+    const draft = paymentDrafts[booking.id] || { amount: "", method: "cash" as PaymentMethod, kind: "payment" as const };
+    setUpdatingId(booking.id); setError(null);
+    try {
+      const response = await fetch(`/api/prebookings/${booking.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "payment", ...draft }) });
+      const data = await response.json() as { prebooking?: Prebooking; error?: string };
+      if (!response.ok || !data.prebooking) throw new Error(data.error || "Could not record payment.");
+      setPrebookings((current) => current.map((item) => item.id === booking.id ? data.prebooking! : item));
+      setPaymentDrafts((current) => ({ ...current, [booking.id]: { amount: "", method: draft.method, kind: "payment" } }));
+      setSuccessMessage(draft.kind === "refund" ? "Refund recorded." : "Payment recorded.");
+    } catch (paymentError) { setError(paymentError instanceof Error ? paymentError.message : "Could not record payment."); }
+    finally { setUpdatingId(null); }
   }
 
   return (
@@ -124,6 +158,8 @@ export default function PrebookingsPanel() {
                   </div>
                   <p className="mt-1 text-sm font-bold text-stone-600">{new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(booking.event_at))}</p>
                 </div>
+
+                {(() => { const subtotal = booking.menu_items.reduce((sum, item) => sum + item.unit_price * item.quantity, 0); const paid = (booking.payments || []).reduce((sum, payment) => sum + (payment.kind === "refund" ? -payment.amount : payment.amount), 0); const draft = paymentDrafts[booking.id] || { amount: "", method: "cash" as PaymentMethod, kind: "payment" as const }; return <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3"><div className="flex justify-between text-sm font-bold text-stone-800"><span>Booking bill</span><span>₹{subtotal.toFixed(2)}</span></div><div className="mt-1 flex justify-between text-xs text-emerald-800"><span>Received</span><span>₹{paid.toFixed(2)}</span></div><div className="mt-1 flex justify-between text-sm font-black text-stone-900"><span>Balance</span><span>₹{Math.max(0, subtotal - paid).toFixed(2)}</span></div>{(booking.payments || []).length > 0 && <p className="mt-2 text-[11px] text-stone-600">{booking.payments!.map((payment) => `${payment.kind === "refund" ? "Refund" : "Paid"} ₹${payment.amount} (${payment.method.toUpperCase()})`).join(" · ")}</p>}<div className="mt-3 grid grid-cols-3 gap-2"><input aria-label="Payment amount" value={draft.amount} onChange={(event) => setPaymentDrafts((current) => ({ ...current, [booking.id]: { ...draft, amount: event.target.value } }))} type="number" min="0.01" step="0.01" placeholder="Amount" className="min-h-11 rounded-lg border border-stone-300 px-2 text-sm"/><select aria-label="Payment method" value={draft.method} onChange={(event) => setPaymentDrafts((current) => ({ ...current, [booking.id]: { ...draft, method: event.target.value as PaymentMethod } }))} className="min-h-11 rounded-lg border border-stone-300 px-2 text-sm"><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option></select><button type="button" disabled={updatingId === booking.id || !draft.amount} onClick={() => void recordPayment(booking)} className="min-h-11 rounded-lg bg-emerald-600 px-2 text-xs font-black text-white disabled:opacity-50">Record payment</button></div><button type="button" disabled={updatingId === booking.id || paid <= 0} onClick={() => setPaymentDrafts((current) => ({ ...current, [booking.id]: { ...draft, kind: "refund" } }))} className="mt-2 text-xs font-bold text-rose-700 underline">Refund a payment</button>{draft.kind === "refund" && <p className="mt-1 text-[11px] font-bold text-rose-700">Refund mode: submit the refund amount above.</p>}</div>; })()}
                 <span className="rounded-xl bg-orange-50 px-3 py-2 text-sm font-black text-[#b65300]">{booking.guest_count} guests</span>
               </div>
 
@@ -153,6 +189,7 @@ export default function PrebookingsPanel() {
                 )}
 
                 <div className="flex flex-wrap justify-end gap-2 border-t border-stone-100 pt-4">
+                  <button type="button" onClick={() => printMenu(booking)} className="min-h-11 rounded-xl border border-orange-200 px-4 text-xs font-black text-[#b65300] hover:bg-orange-50">Print menu</button>
                   {booking.status === "pending" && <>
                     <button type="button" disabled={updatingId === booking.id} onClick={() => void updateStatus(booking, "declined")} className="min-h-11 rounded-xl border border-rose-200 px-4 text-xs font-black text-rose-700 hover:bg-rose-50 disabled:opacity-50">Decline</button>
                     <button type="button" disabled={updatingId === booking.id} onClick={() => void updateStatus(booking, "confirmed")} className="min-h-11 rounded-xl bg-emerald-600 px-4 text-xs font-black text-white hover:bg-emerald-700 disabled:opacity-50">Confirm booking</button>

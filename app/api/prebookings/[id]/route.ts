@@ -1,14 +1,19 @@
 import { NextResponse } from "next/server";
 import { requireStaff, authErrorStatus } from "@/lib/auth";
-import { updatePrebookingStatus } from "@/lib/mongo-store";
+import { recordPrebookingPayment, updatePrebookingStatus } from "@/lib/mongo-store";
 import { PrebookingValidationError, prebookingStatuses } from "@/lib/prebooking";
-import type { PrebookingStatus } from "@/lib/types";
+import type { PaymentMethod, PrebookingStatus } from "@/lib/types";
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
     await requireStaff(request, ["manager"]);
     const { id } = await context.params;
-    const body = await request.json() as { status?: unknown };
+    const body = await request.json() as { status?: unknown; action?: unknown; amount?: unknown; method?: unknown; kind?: unknown; note?: unknown };
+    if (body.action === "payment") {
+      const method = body.method as PaymentMethod;
+      if (!(["cash", "upi", "card"] as PaymentMethod[]).includes(method)) return NextResponse.json({ error: "Select a valid payment method." }, { status: 400 });
+      return NextResponse.json({ prebooking: await recordPrebookingPayment(id, { amount: body.amount, method, kind: body.kind === "refund" ? "refund" : "payment", note: body.note }) });
+    }
     const status = String(body.status ?? "") as PrebookingStatus;
     if (!prebookingStatuses.includes(status) || status === "pending") {
       return NextResponse.json({ error: "Select a valid next status." }, { status: 400 });

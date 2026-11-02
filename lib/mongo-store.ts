@@ -5,7 +5,7 @@ import type {
   Coupon, CustomerProfile, CustomerVisit,
   ServiceRequest, ServiceRequestStatus, ServiceRequestType,
   CustomerReview, ReviewStats, MenuItemAddon, DietBreakdown,
-  Prebooking, PrebookingStatus,
+  Prebooking, PrebookingPayment, PrebookingStatus,
 } from "@/lib/types";
 import { getMongoDb } from "@/lib/mongodb";
 import type { Db } from "mongodb";
@@ -1559,4 +1559,21 @@ export async function updatePrebookingStatus(id: string, status: PrebookingStatu
   );
   if (!updated) throw new PrebookingValidationError("Pre-booking not found.");
   return updated;
+}
+
+export async function recordPrebookingPayment(id: string, input: { amount: unknown; method: PaymentMethod; kind?: "payment" | "refund"; note?: unknown }) {
+  const db = await database();
+  const booking = await db.collection<PrebookingDocument>("prebookings").findOne({ id }, { projection: { _id: 0, deduplication_key: 0 } });
+  if (!booking) throw new PrebookingValidationError("Pre-booking not found.");
+  if (booking.status === "declined" || booking.status === "cancelled") throw new PrebookingValidationError("Cancelled bookings cannot accept payments.");
+  const amount = Math.round(Number(input.amount) * 100) / 100;
+  if (!Number.isFinite(amount) || amount <= 0) throw new PrebookingValidationError("Enter a valid payment amount.");
+  const kind = input.kind === "refund" ? "refund" : "payment";
+  const subtotal = booking.menu_items.reduce((sum, item) => sum + item.unit_price * item.quantity, 0);
+  const paid = (booking.payments || []).reduce((sum, item) => sum + (item.kind === "refund" ? -item.amount : item.amount), 0);
+  if (kind === "payment" && paid + amount > subtotal) throw new PrebookingValidationError("Payment cannot exceed the remaining booking balance.");
+  if (kind === "refund" && amount > paid) throw new PrebookingValidationError("Refund cannot exceed the collected payment amount.");
+  const payment: PrebookingPayment = { id: randomUUID(), amount, method: input.method, kind, paid_at: new Date().toISOString(), note: String(input.note || "").trim().slice(0, 200) || undefined };
+  await db.collection<PrebookingDocument>("prebookings").updateOne({ id }, { $push: { payments: payment }, $set: { bill_generated_at: booking.bill_generated_at || payment.paid_at, updated_at: payment.paid_at } });
+  return db.collection<PrebookingDocument>("prebookings").findOne({ id }, { projection: { _id: 0, deduplication_key: 0 } });
 }
