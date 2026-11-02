@@ -28,6 +28,13 @@ export function normalizeCustomerPhone(value: unknown) {
   return digits.length === 10 ? `+91${digits}` : `+${digits}`;
 }
 
+export function normalizeCustomerName(value: unknown) {
+  const name = String(value ?? "").trim().replace(/\s+/g, " ");
+  if (!name) throw new Error("Enter the customer name.");
+  if (name.length > 80) throw new Error("Customer name must be 80 characters or fewer.");
+  return name;
+}
+
 
 const defaultSettings: RestaurantSettings = {
   id: "restaurant-default",
@@ -588,6 +595,7 @@ export async function createCustomerOrder(
   }[],
   notes?: string,
   customerPhone?: string,
+  customerName?: string,
   couponCode?: string,
 ) {
   const db = await database();
@@ -604,6 +612,9 @@ export async function createCustomerOrder(
   if (!items?.length) throw new Error("Order must contain at least one food item.");
   const now = new Date().toISOString();
   const normalizedPhone = customerPhone ? normalizeCustomerPhone(customerPhone) : undefined;
+  const normalizedName = customerName ? normalizeCustomerName(customerName) : undefined;
+  if (normalizedPhone && !normalizedName) throw new Error("Enter your name to earn loyalty rewards.");
+  if (normalizedName && !normalizedPhone) throw new Error("Enter a phone number to save your name for loyalty rewards.");
   let session: TableSession | null = await db.collection<TableSession>("sessions").findOne({ table_id: table.id, status: { $in: activeSessionStatuses } }, { projection: { _id: 0 } });
   if (!session) {
     const counter = await db.collection("counters").findOneAndUpdate(
@@ -612,7 +623,7 @@ export async function createCustomerOrder(
       { returnDocument: "after", upsert: true }
     );
     const number = Number(counter?.next_session_number ?? 1001);
-    const newSession: TableSession = { id: randomUUID(), table_id: table.id, session_number: number, status: "active", opened_at: now, closed_at: null, customer_phone: normalizedPhone };
+    const newSession: TableSession = { id: randomUUID(), table_id: table.id, session_number: number, status: "active", opened_at: now, closed_at: null, customer_phone: normalizedPhone, customer_name: normalizedName };
     try {
       await db.collection("sessions").insertOne(newSession);
       session = newSession;
@@ -624,8 +635,9 @@ export async function createCustomerOrder(
     await db.collection("tables").updateOne({ id: table.id }, { $set: { status: "occupied" } });
   }
   if (normalizedPhone && !session.customer_phone) {
-    await db.collection<TableSession>("sessions").updateOne({ id: session.id }, { $set: { customer_phone: normalizedPhone } });
+    await db.collection<TableSession>("sessions").updateOne({ id: session.id }, { $set: { customer_phone: normalizedPhone, customer_name: normalizedName } });
     session.customer_phone = normalizedPhone;
+    session.customer_name = normalizedName;
   }
   if (!session) throw new Error("Unable to create dining session");
   const menuIds = items.map((item) => item.menu_item_id);
@@ -715,8 +727,13 @@ export async function createCustomerOrder(
     items: createdItems,
     table_number: table.table_number,
     customer_phone: normalizedPhone || session.customer_phone,
+    customer_name: normalizedName || session.customer_name,
   };
-  if (normalizedPhone) await db.collection<CustomerProfile>("customers").updateOne({ phone: normalizedPhone }, { $setOnInsert: { id: randomUUID(), phone: normalizedPhone, total_visits: 0, total_spent: 0, created_at: now }, $set: { updated_at: now } }, { upsert: true });
+  if (normalizedPhone) await db.collection<CustomerProfile>("customers").updateOne(
+    { phone: normalizedPhone },
+    { $setOnInsert: { id: randomUUID(), phone: normalizedPhone, total_visits: 0, total_spent: 0, created_at: now, name: normalizedName }, $set: { updated_at: now } },
+    { upsert: true },
+  );
   try {
     await db.collection<OrderDoc>("orders").insertOne(order);
   } catch (error) {
@@ -781,6 +798,53 @@ export async function updateOrderStatus(orderId: string, status: OrderStatus) {
   const order = await db.collection<OrderDoc>("orders").findOne({ id: orderId }, { projection: { _id: 0 } });
   if (!order) throw new Error("Order not found");
   return order;
+}
+
+export async function updateOrderItems(orderId: string, requestedItems: { menu_item_id: string; quantity: number; order_item_id?: string }[]) {
+  if (!Array.isArray(requestedItems) || requestedItems.length === 0 || requestedItems.length > 50) {
+    throw new Error("An order must contain between 1 and 50 items.");
+  }
+  const db = await database();
+  const order = await db.collection<OrderDoc>("orders").findOne({ id: orderId }, { projection: { _id: 0 } });
+  if (!order) throw new Error("Order not found");
+  if (order.status === "rejected" || order.status === "completed") throw new Error("This order can no longer be edited.");
+  const session = await db.collection<TableSession>("sessions").findOne({ id: order.session_id }, { projection: { _id: 0 } });
+  if (!session || session.status !== "active") throw new Error("Order items can only be edited before bill generation.");
+
+  const existingById = new Map(order.items.map((item) => [item.id, item]));
+  const requestedKeys = new Set<string>();
+  const newMenuIds = new Set<string>();
+  for (const item of requestedItems) {
+    const menuItemId = String(item?.menu_item_id || "");
+    const quantity = Number(item?.quantity);
+    if (!menuItemId || !Number.isInteger(quantity) || quantity < 1 || quantity > MAX_ORDER_ITEM_QUANTITY) {
+      throw new Error(`Each item quantity must be between 1 and ${MAX_ORDER_ITEM_QUANTITY}.`);
+    }
+    const existing = item.order_item_id ? existingById.get(String(item.order_item_id)) : undefined;
+    if (item.order_item_id && (!existing || existing.menu_item_id !== menuItemId)) throw new Error("Invalid order item.");
+    const key = existing ? existing.id : `new:${menuItemId}`;
+    if (requestedKeys.has(key)) throw new Error("Duplicate order items are not allowed.");
+    requestedKeys.add(key);
+    if (!existing) newMenuIds.add(menuItemId);
+  }
+
+  const menuIds = [...newMenuIds];
+  const menuItems = menuIds.length ? await db.collection<MenuItem>("items").find({ id: { $in: menuIds }, is_available: true }).toArray() : [];
+  if (menuItems.length !== menuIds.length) throw new Error("One or more selected menu items are unavailable.");
+  const updatedItems: OrderItem[] = requestedItems.map((item) => {
+    const menuItemId = String(item.menu_item_id);
+    const quantity = Number(item.quantity);
+    const existing = item.order_item_id ? existingById.get(String(item.order_item_id)) : undefined;
+    if (existing) return { ...existing, quantity, line_total: existing.unit_price * quantity };
+    const menuItem = menuItems.find((item) => item.id === menuItemId)!;
+    return { id: randomUUID(), order_id: order.id, menu_item_id: menuItem.id, item_name: menuItem.name, unit_price: menuItem.price, quantity, line_total: menuItem.price * quantity };
+  });
+  const subtotal = updatedItems.reduce((sum, item) => sum + item.line_total, 0);
+  const now = new Date().toISOString();
+  await db.collection<OrderDoc>("orders").updateOne({ id: orderId }, { $set: { items: updatedItems, subtotal, updated_at: now } });
+  const updatedOrder = await db.collection<OrderDoc>("orders").findOne({ id: orderId }, { projection: { _id: 0 } });
+  if (!updatedOrder) throw new Error("Order not found");
+  return updatedOrder;
 }
 
 export async function generateBill(sessionId: string, discount = 0, pdfUrl?: string) {
@@ -897,7 +961,7 @@ async function recordCustomerVisit(sessionId: string, paymentId: string, amount:
 
   const customerProfile = await db.collection<CustomerProfile>("customers").findOneAndUpdate(
     { phone },
-    { $setOnInsert: { id: randomUUID(), phone, total_visits: 0, total_spent: 0, created_at: new Date().toISOString(), updated_at: new Date().toISOString() } },
+    { $setOnInsert: { id: randomUUID(), phone, name: session.customer_name, total_visits: 0, total_spent: 0, created_at: new Date().toISOString(), updated_at: new Date().toISOString() } },
     { upsert: true, returnDocument: "after", projection: { _id: 0 } },
   );
   if (!customerProfile) return null;
@@ -909,7 +973,9 @@ async function recordCustomerVisit(sessionId: string, paymentId: string, amount:
     if ((error as { code?: number }).code === 11000) return customerProfile;
     throw error;
   }
-  await db.collection<CustomerProfile>("customers").updateOne({ id: customerProfile.id }, { $inc: { total_visits: 1, total_spent: amount }, $set: { last_visit_at: visit.visited_at, updated_at: visit.visited_at } });
+  const profileUpdates: Record<string, string> = { last_visit_at: visit.visited_at, updated_at: visit.visited_at };
+  if (!customerProfile.name && session.customer_name) profileUpdates.name = session.customer_name;
+  await db.collection<CustomerProfile>("customers").updateOne({ id: customerProfile.id }, { $inc: { total_visits: 1, total_spent: amount }, $set: profileUpdates });
   if ([3, 5, 10].includes(visit.visit_number)) {
     // BUG-031 Fix: 8-char crypto random string to avoid duplicate code collision
     const code = `VISIT${visit.visit_number}-${randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase()}`;

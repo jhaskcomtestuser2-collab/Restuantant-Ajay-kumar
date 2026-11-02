@@ -55,6 +55,7 @@ export async function POST(request: Request) {
       body.items,
       body.notes,
       body.customer_phone,
+      body.customer_name,
       body.coupon_code,
     );
     if (!result.session) throw new Error("Unable to create dining session");

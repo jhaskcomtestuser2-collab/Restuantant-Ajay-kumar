@@ -149,6 +149,7 @@ export interface TableSession {
   running_total?: number;
   orders_count?: number;
   customer_phone?: string;
+  customer_name?: string;
 }
 
 export interface OrderItem {
@@ -181,6 +182,7 @@ export interface Order {
   items?: OrderItem[];
   table_number?: string;
   customer_phone?: string;
+  customer_name?: string;
 }
 
 export type CouponDiscountType = "percentage" | "fixed";

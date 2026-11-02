@@ -59,6 +59,7 @@ export default function CustomerTableMenu({
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [orderNotes, setOrderNotes] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [customerName, setCustomerName] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [couponCode, setCouponCode] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(null);
@@ -104,6 +105,8 @@ export default function CustomerTableMenu({
     if (typeof window !== "undefined") {
       const savedPhone = localStorage.getItem("zcafe_customer_phone");
       if (savedPhone) setCustomerPhone(savedPhone);
+      const savedName = localStorage.getItem("zcafe_customer_name");
+      if (savedName) setCustomerName(savedName);
     }
   }, []);
 
@@ -574,9 +577,18 @@ export default function CustomerTableMenu({
       return;
     }
     const phoneForOrder = customerPhone.trim();
+    const nameForOrder = customerName.trim().replace(/\s+/g, " ");
     const cleanDigits = phoneForOrder.replace(/\D/g, "");
     if (phoneForOrder && cleanDigits.length < 10) {
       setAssistanceToast({ type: "server", message: "Enter a valid 10-digit phone number to track your table orders." });
+      return;
+    }
+    if (phoneForOrder && !nameForOrder) {
+      setAssistanceToast({ type: "server", message: "Enter your name to earn loyalty rewards." });
+      return;
+    }
+    if (nameForOrder && !phoneForOrder) {
+      setAssistanceToast({ type: "server", message: "Enter a phone number to save your name for loyalty rewards." });
       return;
     }
 
@@ -586,14 +598,17 @@ export default function CustomerTableMenu({
       if (typeof window !== "undefined") {
         if (phoneForOrder) {
           localStorage.setItem("zcafe_customer_phone", phoneForOrder);
+          localStorage.setItem("zcafe_customer_name", nameForOrder);
         } else {
           localStorage.removeItem("zcafe_customer_phone");
+          localStorage.removeItem("zcafe_customer_name");
         }
       }
 
       const payload = {
         table_token: token,
         customer_phone: phoneForOrder || undefined,
+        customer_name: nameForOrder || undefined,
         coupon_code: appliedCoupon?.code,
         notes: orderNotes.trim() || undefined,
         items: cart.map((line) => ({
@@ -1687,9 +1702,11 @@ export default function CustomerTableMenu({
 
               {/* Bill Details */}
               <div className="bg-white p-3.5 rounded-2xl border border-[#e8e8e8] shadow-xs">
-                <label htmlFor="customer-phone" className="text-xs font-bold text-stone-700 block">Phone number <span className="font-normal text-stone-500">(optional, for table tracking &amp; rewards)</span></label>
+                <label htmlFor="customer-name" className="text-xs font-bold text-stone-700 block">Your name <span className="font-normal text-stone-500">(with mobile number, for rewards)</span></label>
+                <input id="customer-name" type="text" autoComplete="name" value={customerName} onChange={(e) => setCustomerName(e.target.value.slice(0, 80))} placeholder="Enter your full name" className="mt-2 w-full text-sm p-2.5 border border-stone-300 rounded-xl bg-stone-50 focus:outline-none focus:border-[#ff7a00]" />
+                <label htmlFor="customer-phone" className="mt-3 text-xs font-bold text-stone-700 block">Phone number <span className="font-normal text-stone-500">(optional, for table tracking &amp; rewards)</span></label>
                 <input id="customer-phone" type="tel" inputMode="numeric" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value.replace(/[^0-9+ ]/g, "").slice(0, 16))} placeholder="10-digit mobile number" className="mt-2 w-full text-sm p-2.5 border border-stone-300 rounded-xl bg-stone-50 focus:outline-none focus:border-[#ff7a00]" />
-                <p className="mt-1 text-[10px] text-stone-500">Add a number to link order updates and loyalty rewards to your table session.</p>
+                <p className="mt-1 text-[10px] text-stone-500">Enter both fields to save your name and link loyalty rewards to this table session.</p>
               </div>
 
               <div className="rounded-2xl border border-[#e8e8e8] bg-white p-3.5 shadow-xs">

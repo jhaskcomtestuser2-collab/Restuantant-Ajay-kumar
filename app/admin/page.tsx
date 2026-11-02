@@ -7,6 +7,7 @@ import {
   MenuCategory,
   MenuItem,
   Order,
+  OrderItem,
   TableSession,
   Invoice,
   RestaurantSettings,
@@ -766,6 +767,9 @@ export default function AdminPortal() {
   // BILLING & INVOICE MANAGEMENT
   // -------------------------------------------------------------
   const [selectedSessionForBill, setSelectedSessionForBill] = useState<TableSession | null>(null);
+  const [editingOrder, setEditingOrder] = useState<Order | null>(null);
+  const [orderItemDraft, setOrderItemDraft] = useState<OrderItem[]>([]);
+  const [isSavingOrderItems, setIsSavingOrderItems] = useState(false);
   const [sessionDetail, setSessionDetail] = useState<{
     session: TableSession;
     orders: Order[];
@@ -778,7 +782,7 @@ export default function AdminPortal() {
   const [isBillPaidSuccess, setIsBillPaidSuccess] = useState(false);
 
   const hasOpenDialog = Boolean(
-    selectedTableForQR || isAddTableOpen || isAddItemModalOpen || isAddCategoryOpen || selectedSessionForBill,
+    selectedTableForQR || isAddTableOpen || isAddItemModalOpen || isAddCategoryOpen || selectedSessionForBill || editingOrder,
   );
 
   useEffect(() => {
@@ -800,6 +804,7 @@ export default function AdminPortal() {
       else if (isAddTableOpen) setIsAddTableOpen(false);
       else if (isAddItemModalOpen) setIsAddItemModalOpen(false);
       else if (isAddCategoryOpen) setIsAddCategoryOpen(false);
+      else if (editingOrder) setEditingOrder(null);
       else if (selectedSessionForBill) {
         setSelectedSessionForBill(null);
         setIsBillPaidSuccess(false);
@@ -830,7 +835,7 @@ export default function AdminPortal() {
       document.body.style.overflow = previousOverflow;
       previouslyFocused?.focus();
     };
-  }, [hasOpenDialog, isAddCategoryOpen, isAddItemModalOpen, isAddTableOpen, selectedSessionForBill, selectedTableForQR]);
+  }, [hasOpenDialog, editingOrder, isAddCategoryOpen, isAddItemModalOpen, isAddTableOpen, selectedSessionForBill, selectedTableForQR]);
 
   const openBillingModal = async (session: TableSession) => {
     setSelectedSessionForBill(session);
@@ -851,6 +856,34 @@ export default function AdminPortal() {
       }
     } catch (e) {
       console.error(e);
+    }
+  };
+
+  const openOrderEditor = (order: Order) => {
+    setEditingOrder(order);
+    setOrderItemDraft((order.items || []).map((item) => ({ ...item })));
+  };
+
+  const saveOrderItems = async () => {
+    if (!editingOrder || orderItemDraft.length === 0 || isSavingOrderItems) return;
+    try {
+      setIsSavingOrderItems(true);
+      const response = await fetch(`/api/orders/${editingOrder.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: orderItemDraft.map((item) => ({ menu_item_id: item.menu_item_id, quantity: item.quantity, order_item_id: item.id.startsWith("draft-") ? undefined : item.id })) }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to update order items.");
+      setOrders((current) => current.map((order) => order.id === data.order.id ? data.order : order));
+      setSessionDetail((current) => current ? { ...current, orders: current.orders.map((order) => order.id === data.order.id ? data.order : order) } : current);
+      setEditingOrder(null);
+      showToast("Order items updated. The bill total has been recalculated.");
+      loadAllData();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Unable to update order items.");
+    } finally {
+      setIsSavingOrderItems(false);
     }
   };
 
@@ -2201,7 +2234,13 @@ export default function AdminPortal() {
                             ₹{ord.subtotal}
                           </span>
                         </div>
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="grid grid-cols-3 gap-2">
+                          <button
+                            onClick={() => openOrderEditor(ord)}
+                            className="py-2.5 bg-white hover:bg-stone-50 text-stone-700 border border-stone-300 font-bold text-xs rounded-xl transition"
+                          >
+                            Edit items
+                          </button>
                           <button
                             onClick={() => handleUpdateOrderStatus(ord.id, "rejected")}
                             className="py-2.5 bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold text-xs rounded-xl transition"
@@ -6948,6 +6987,39 @@ export default function AdminPortal() {
         </div>
       )}
 
+      {editingOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+          <div data-active-dialog="true" role="dialog" aria-modal="true" aria-labelledby="order-editor-title" tabIndex={-1} className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
+            <div className="border-b border-stone-200 pb-3">
+              <p className="text-xs font-bold uppercase tracking-wide text-[#ff7a00]">Order #{editingOrder.order_number}</p>
+              <h3 id="order-editor-title" className="mt-1 text-xl font-black text-stone-900">Edit order items</h3>
+              <p className="mt-1 text-xs text-stone-500">Change quantities, remove extras, or add an available menu item before bill generation.</p>
+            </div>
+            <div className="mt-4 space-y-2">
+              {orderItemDraft.map((item, index) => (
+                <div key={`${item.menu_item_id}-${index}`} className="flex items-center gap-2 rounded-2xl border border-stone-200 p-3">
+                  <div className="min-w-0 flex-1"><p className="truncate text-sm font-bold text-stone-900">{item.item_name}</p><p className="text-xs text-stone-500">₹{item.unit_price} each</p></div>
+                  <button type="button" aria-label={`Decrease ${item.item_name} quantity`} onClick={() => setOrderItemDraft((current) => current.map((line, lineIndex) => lineIndex === index ? { ...line, quantity: Math.max(1, line.quantity - 1) } : line))} className="h-9 w-9 rounded-lg border border-stone-300 font-black hover:bg-stone-100">−</button>
+                  <span className="w-6 text-center text-sm font-black">{item.quantity}</span>
+                  <button type="button" aria-label={`Increase ${item.item_name} quantity`} onClick={() => setOrderItemDraft((current) => current.map((line, lineIndex) => lineIndex === index ? { ...line, quantity: Math.min(99, line.quantity + 1) } : line))} className="h-9 w-9 rounded-lg border border-stone-300 font-black hover:bg-stone-100">+</button>
+                  <button type="button" aria-label={`Remove ${item.item_name}`} onClick={() => setOrderItemDraft((current) => current.filter((_, lineIndex) => lineIndex !== index))} className="min-h-9 rounded-lg px-2 text-xs font-bold text-rose-700 hover:bg-rose-50">Remove</button>
+                </div>
+              ))}
+              {orderItemDraft.length === 0 && <p className="rounded-xl bg-rose-50 p-3 text-xs text-rose-800">Add at least one item before saving this order.</p>}
+            </div>
+            <label htmlFor="add-order-menu-item" className="mt-4 block text-xs font-bold text-stone-700">Add menu item</label>
+            <select id="add-order-menu-item" defaultValue="" onChange={(event) => { const menuItem = menuItems.find((item) => item.id === event.target.value); if (!menuItem) return; setOrderItemDraft((current) => { const match = current.findIndex((line) => line.menu_item_id === menuItem.id); if (match >= 0) return current.map((line, index) => index === match ? { ...line, quantity: Math.min(99, line.quantity + 1) } : line); return [...current, { id: `draft-${menuItem.id}`, order_id: editingOrder.id, menu_item_id: menuItem.id, item_name: menuItem.name, unit_price: menuItem.price, quantity: 1, line_total: menuItem.price }]; }); event.currentTarget.value = ""; }} className="mt-1 min-h-11 w-full rounded-xl border border-stone-300 bg-white px-3 text-sm">
+              <option value="">Select an available item</option>
+              {menuItems.filter((item) => item.is_available).map((item) => <option key={item.id} value={item.id}>{item.name} — ₹{item.price}</option>)}
+            </select>
+            <div className="mt-5 flex items-center justify-between gap-3 border-t border-stone-200 pt-4">
+              <button type="button" onClick={() => setEditingOrder(null)} disabled={isSavingOrderItems} className="min-h-11 rounded-xl px-4 text-sm font-bold text-stone-700 hover:bg-stone-100">Cancel</button>
+              <button type="button" onClick={saveOrderItems} disabled={isSavingOrderItems || orderItemDraft.length === 0} className="min-h-11 rounded-xl bg-[#ff7a00] px-4 text-sm font-black text-white hover:bg-[#e96f00] disabled:cursor-not-allowed disabled:opacity-50">{isSavingOrderItems ? "Saving..." : "Save order changes"}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ------------------------------------------------------------- */}
       {/* MODAL: BILLING & PRINTABLE INVOICE */}
       {/* ------------------------------------------------------------- */}
@@ -6998,6 +7070,18 @@ export default function AdminPortal() {
               </div>
 
               {/* Itemized Order Summary */}
+              {!isBillPaidSuccess && sessionDetail?.orders?.some((order) => order.status !== "rejected" && order.status !== "completed") && (
+                <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                  <p className="font-bold">Check items before generating the bill</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {sessionDetail.orders.filter((order) => order.status !== "rejected" && order.status !== "completed").map((order) => (
+                      <button key={order.id} type="button" onClick={() => openOrderEditor(order)} className="rounded-xl border border-amber-300 bg-white px-3 py-2 font-bold hover:bg-amber-100">
+                        Edit order #{order.order_number}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <div className="divide-y divide-stone-200/70 border-y border-stone-200 py-1">
                 <div className="grid grid-cols-12 font-bold py-1 text-stone-600">
                   <div className="col-span-6">Item</div>
