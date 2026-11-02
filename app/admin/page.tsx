@@ -26,6 +26,7 @@ import {
 import QRCodeSVG from "@/components/QRCodeSVG";
 import BrandLogo from "@/components/BrandLogo";
 import PrebookingsPanel from "@/components/admin/PrebookingsPanel";
+import { isBillableOrderStatus } from "@/lib/billing-session";
 
 type AdminTab =
   | "dashboard"
@@ -775,6 +776,8 @@ export default function AdminPortal() {
     orders: Order[];
     invoice?: Invoice;
   } | null>(null);
+  const [isSessionDetailLoading, setIsSessionDetailLoading] = useState(false);
+  const [sessionDetailError, setSessionDetailError] = useState<string | null>(null);
   const [billDiscount, setBillDiscount] = useState<number>(0);
   const [generatedInvoice, setGeneratedInvoice] = useState<Invoice | null>(null);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<PaymentMethod>("cash");
@@ -839,25 +842,31 @@ export default function AdminPortal() {
 
   const openBillingModal = async (session: TableSession) => {
     setSelectedSessionForBill(session);
+    setSessionDetail(null);
+    setSessionDetailError(null);
+    setIsSessionDetailLoading(true);
     setBillDiscount(0);
     setGeneratedInvoice(null);
     setIsBillPaidSuccess(false);
     try {
       const res = await fetch(`/api/sessions/${session.id}`);
-      if (res.ok) {
-        const d = await res.json();
-        setSessionDetail(d.session);
-        if (d.session.invoice) {
-          setGeneratedInvoice(d.session.invoice);
-          if (d.session.status === "paid") {
-            setIsBillPaidSuccess(true);
-          }
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || "Could not load the dining session.");
+      setSessionDetail(d.session);
+      if (d.session.invoice) {
+        setGeneratedInvoice(d.session.invoice);
+        if (d.session.status === "paid") {
+          setIsBillPaidSuccess(true);
         }
       }
-    } catch (e) {
-      console.error(e);
+    } catch (error) {
+      setSessionDetailError(error instanceof Error ? error.message : "Could not load the dining session.");
+    } finally {
+      setIsSessionDetailLoading(false);
     }
   };
+
+  const hasBillableOrders = Boolean(sessionDetail?.orders.some((order) => isBillableOrderStatus(order.status)));
 
   const openOrderEditor = (order: Order) => {
     setEditingOrder(order);
@@ -1098,7 +1107,7 @@ export default function AdminPortal() {
   };
 
   const handleMarkAsPaid = async () => {
-    if (!selectedSessionForBill || isProcessingPayment) return;
+    if (!selectedSessionForBill || isProcessingPayment || !hasBillableOrders) return;
     try {
       setIsProcessingPayment(true);
       const res = await fetch("/api/billing", {
@@ -1131,6 +1140,29 @@ export default function AdminPortal() {
       });
     } catch (e: any) {
       alert(e.message);
+    } finally {
+      setIsProcessingPayment(false);
+    }
+  };
+
+  const handleCloseUnbillableSession = async () => {
+    if (!selectedSessionForBill || hasBillableOrders || isProcessingPayment) return;
+    if (!window.confirm("Close this empty or rejected-only session without recording a payment? The table will become available.")) return;
+    try {
+      setIsProcessingPayment(true);
+      const res = await fetch("/api/billing", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "close_unbillable", session_id: selectedSessionForBill.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not close the session.");
+      showToast(data.message);
+      setSelectedSessionForBill(null);
+      setSessionDetail(null);
+      await loadAllData();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Could not close the session.");
     } finally {
       setIsProcessingPayment(false);
     }
@@ -2316,8 +2348,8 @@ export default function AdminPortal() {
                             Session TS-{sess.session_number} • Opened {new Date(sess.opened_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                           </div>
                           <div className="text-xs text-stone-600 flex justify-between pt-2 border-t border-stone-200">
-                            <span>Accepted Orders:</span>
-                            <span className="font-bold text-stone-900">{sess.orders_count || 1}</span>
+                            <span>Billable Orders:</span>
+                            <span className="font-bold text-stone-900">{sess.orders_count ?? 0}</span>
                           </div>
                         </div>
 
@@ -4178,8 +4210,8 @@ export default function AdminPortal() {
 
                       <div className="p-3.5 bg-[#f7f7f7] rounded-2xl space-y-1.5 text-xs">
                         <div className="flex justify-between text-stone-600">
-                          <span>Accepted Orders:</span>
-                          <span className="font-bold text-stone-800">{session.orders_count || 1}</span>
+                          <span>Billable Orders:</span>
+                          <span className="font-bold text-stone-800">{session.orders_count ?? 0}</span>
                         </div>
                         <div className="flex justify-between text-stone-900 font-extrabold pt-1.5 border-t border-stone-200">
                           <span>Running Total:</span>
@@ -7082,6 +7114,21 @@ export default function AdminPortal() {
                   </div>
                 </div>
               )}
+              {isSessionDetailLoading && (
+                <p className="rounded-2xl border border-stone-200 bg-stone-50 p-3 text-xs font-bold text-stone-600">Loading dining-session orders…</p>
+              )}
+              {sessionDetailError && (
+                <div className="rounded-2xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-900">
+                  <p className="font-bold">{sessionDetailError}</p>
+                  <button type="button" onClick={() => void openBillingModal(selectedSessionForBill)} className="mt-2 font-bold underline">Retry</button>
+                </div>
+              )}
+              {!isSessionDetailLoading && !sessionDetailError && sessionDetail && !hasBillableOrders && (
+                <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+                  <p className="font-bold">No billable orders in this session.</p>
+                  <p className="mt-1">All orders were rejected, or no order was created. No payment can be recorded.</p>
+                </div>
+              )}
               <div className="divide-y divide-stone-200/70 border-y border-stone-200 py-1">
                 <div className="grid grid-cols-12 font-bold py-1 text-stone-600">
                   <div className="col-span-6">Item</div>
@@ -7287,6 +7334,17 @@ export default function AdminPortal() {
                 </div>
               ) : (
                 <div className="space-y-3 pt-2">
+                  {isSessionDetailLoading || sessionDetailError ? null : !hasBillableOrders ? (
+                    <button
+                      type="button"
+                      onClick={handleCloseUnbillableSession}
+                      disabled={isProcessingPayment}
+                      className="w-full rounded-2xl bg-stone-900 py-3 text-xs font-bold text-white transition hover:bg-black disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {isProcessingPayment ? "Closing Session…" : "Close Session Without Payment"}
+                    </button>
+                  ) : (
+                    <>
                   {generatedInvoice && (
                     <div className="p-3 bg-amber-50 border border-amber-300 rounded-2xl flex items-center justify-between text-xs">
                       <div>
@@ -7341,6 +7399,8 @@ export default function AdminPortal() {
                       </span>
                     </button>
                   </div>
+                    </>
+                  )}
                 </div>
               )}
             </div>

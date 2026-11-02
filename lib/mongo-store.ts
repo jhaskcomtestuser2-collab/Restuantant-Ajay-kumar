@@ -8,12 +8,13 @@ import type {
   Prebooking, PrebookingPayment, PrebookingStatus,
 } from "@/lib/types";
 import { getMongoDb } from "@/lib/mongodb";
+import { billableOrderStatuses } from "@/lib/billing-session";
 import type { Db } from "mongodb";
 import { PrebookingValidationError, type ValidatedPrebookingInput } from "@/lib/prebooking";
 
 type OrderDoc = Order & { items: OrderItem[] };
 const activeSessionStatuses: SessionStatus[] = ["active", "bill_generated"];
-const billableStatuses: OrderStatus[] = ["placed", "accepted", "sent_to_kitchen", "preparing", "ready", "completed"];
+const billableStatuses: OrderStatus[] = [...billableOrderStatuses];
 const MAX_ORDER_ITEM_QUANTITY = 99;
 
 export function escapeRegex(str: string): string {
@@ -569,8 +570,8 @@ export async function getSessions(limit = 200) {
   return sessions.map((session) => ({
     ...session,
     table_number: tables.find((table) => table.id === session.table_id)?.table_number ?? "Unknown Table",
-    running_total: orders.filter((order) => order.session_id === session.id && order.status !== "rejected").reduce((sum, order) => sum + order.subtotal, 0),
-    orders_count: orders.filter((order) => order.session_id === session.id).length
+    running_total: orders.filter((order) => order.session_id === session.id && billableStatuses.includes(order.status)).reduce((sum, order) => sum + order.subtotal, 0),
+    orders_count: orders.filter((order) => order.session_id === session.id && billableStatuses.includes(order.status)).length
   }));
 }
 
@@ -581,7 +582,7 @@ export async function getSessionDetails(id: string) {
   const table = await getTableById(session.table_id);
   const orders = await db.collection<OrderDoc>("orders").find({ session_id: id }).sort({ created_at: 1 }).project({ _id: 0 }).toArray();
   const invoice = await db.collection<Invoice>("invoices").findOne({ session_id: id }, { projection: { _id: 0 } });
-  return { ...session, ...withTable(session, table ?? undefined), orders: orders.map((order) => withTable(order, table ?? undefined)), invoice: invoice ?? undefined, orders_count: orders.length, running_total: orders.filter((order) => order.status !== "rejected").reduce((sum, order) => sum + order.subtotal, 0) };
+  return { ...session, ...withTable(session, table ?? undefined), orders: orders.map((order) => withTable(order, table ?? undefined)), invoice: invoice ?? undefined, orders_count: orders.filter((order) => billableStatuses.includes(order.status)).length, running_total: orders.filter((order) => billableStatuses.includes(order.status)).reduce((sum, order) => sum + order.subtotal, 0) };
 }
 
 export async function createCustomerOrder(
@@ -854,7 +855,7 @@ export async function generateBill(sessionId: string, discount = 0, pdfUrl?: str
   const table = await getTableById(session.table_id);
   if (!table) throw new Error("Table not found for session");
   const orders = await db.collection<OrderDoc>("orders").find({ session_id: sessionId, status: { $in: billableStatuses } }).toArray();
-  if (!orders.length) throw new Error("No accepted orders found for this dining session.");
+  if (!orders.length) throw new Error("This dining session has no billable orders. Add and accept an order before generating a bill.");
   const itemMap = new Map<string, { item_name: string; unit_price: number; quantity: number; line_total: number }>();
   orders.flatMap((order) => order.items).forEach((item) => {
     let displayName = item.item_name;
@@ -944,6 +945,28 @@ export async function settlePayment(sessionId: string, method: PaymentMethod, di
   await db.collection("orders").updateMany({ session_id: sessionId, status: { $in: billableStatuses } }, { $set: { status: "completed", updated_at: new Date().toISOString() } });
   await recordCustomerVisit(sessionId, payment.id, payment.amount);
   return { invoice: result.invoice, payment, session: { ...result.session, status: "paid" as SessionStatus, closed_at: new Date().toISOString() }, table: { ...result.table, status: "available" as const } };
+}
+
+export async function closeUnbillableSession(sessionId: string) {
+  const db = await database();
+  const session = await db.collection<TableSession>("sessions").findOne({ id: sessionId }, { projection: { _id: 0 } });
+  if (!session) throw new Error("Session not found");
+  if (!activeSessionStatuses.includes(session.status)) throw new Error("Only an active dining session can be closed without payment.");
+
+  const billableOrder = await db.collection<OrderDoc>("orders").findOne({
+    session_id: sessionId,
+    status: { $in: billableStatuses },
+  }, { projection: { _id: 0, id: 1 } });
+  if (billableOrder) throw new Error("This session has billable orders and must be settled through payment.");
+
+  const closedAt = new Date().toISOString();
+  const closeResult = await db.collection<TableSession>("sessions").updateOne(
+    { id: sessionId, status: { $in: activeSessionStatuses } },
+    { $set: { status: "closed", closed_at: closedAt } },
+  );
+  if (closeResult.modifiedCount !== 1) throw new Error("This session was changed by another request. Refresh and try again.");
+  await db.collection<RestaurantTable>("tables").updateOne({ id: session.table_id }, { $set: { status: "available" } });
+  return { session: { ...session, status: "closed" as SessionStatus, closed_at: closedAt } };
 }
 
 async function recordCustomerVisit(sessionId: string, paymentId: string, amount: number) {
