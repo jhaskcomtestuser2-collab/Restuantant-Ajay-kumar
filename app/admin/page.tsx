@@ -41,6 +41,8 @@ type AdminTab =
   | "reviews"
   | "settings";
 
+type ReportRange = "today" | "week" | "all" | "custom";
+
 export default function AdminPortal() {
   const [activeTab, setActiveTab] = useState<AdminTab>("dashboard");
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -92,7 +94,12 @@ export default function AdminPortal() {
   const [sessions, setSessions] = useState<TableSession[]>([]);
   const [settings, setSettings] = useState<RestaurantSettings | null>(null);
   const [reports, setReports] = useState<ReportsSummary | null>(null);
-  const [reportRange, setReportRange] = useState<"today" | "week" | "all">("today");
+  const [reportRange, setReportRange] = useState<ReportRange>("today");
+  const [customStartDate, setCustomStartDate] = useState("");
+  const [customEndDate, setCustomEndDate] = useState("");
+  const [appliedCustomStartDate, setAppliedCustomStartDate] = useState("");
+  const [appliedCustomEndDate, setAppliedCustomEndDate] = useState("");
+  const [isCustomRangeFormOpen, setIsCustomRangeFormOpen] = useState(false);
   const [isRefreshingReports, setIsRefreshingReports] = useState(false);
   const [customers, setCustomers] = useState<CustomerProfile[]>([]);
   const [coupons, setCoupons] = useState<Coupon[]>([]);
@@ -124,14 +131,39 @@ export default function AdminPortal() {
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  const handleReportRangeChange = async (newRange: "today" | "week" | "all") => {
+  const getReportsUrl = useCallback((range: ReportRange, startDate = appliedCustomStartDate, endDate = appliedCustomEndDate) => {
+    const params = new URLSearchParams({ range });
+    if (range === "custom") {
+      params.set("start_date", startDate);
+      params.set("end_date", endDate);
+    }
+    return `/api/reports?${params.toString()}`;
+  }, [appliedCustomStartDate, appliedCustomEndDate]);
+
+  const handleReportRangeChange = async (newRange: ReportRange, startDate = customStartDate, endDate = customEndDate) => {
+    if (newRange === "custom" && (!startDate || !endDate)) {
+      showToast("Choose both a start and end date for the custom report.");
+      return;
+    }
+    if (newRange === "custom" && startDate > endDate) {
+      showToast("The custom report start date must be on or before its end date.");
+      return;
+    }
+    if (newRange === "custom") {
+      setAppliedCustomStartDate(startDate);
+      setAppliedCustomEndDate(endDate);
+      setIsCustomRangeFormOpen(true);
+    }
     setReportRange(newRange);
     setIsRefreshingReports(true);
     try {
-      const res = await fetch(`/api/reports?range=${newRange}`);
+      const res = await fetch(getReportsUrl(newRange, startDate, endDate));
       if (res.ok) {
         const d = await res.json();
         setReports(d.reports || null);
+      } else {
+        const d = await res.json().catch(() => null);
+        showToast(d?.error || "Unable to refresh the report.");
       }
     } catch (e) {
       console.error("Failed to load reports for range", e);
@@ -152,7 +184,7 @@ export default function AdminPortal() {
         fetch("/api/orders"),
         fetch("/api/sessions"),
         fetch("/api/settings"),
-        fetch(`/api/reports?range=${reportRange}`),
+        fetch(getReportsUrl(reportRange)),
         fetch("/api/customers"),
         fetch("/api/coupons"),
         fetch("/api/service-requests?status=all"),
@@ -201,7 +233,7 @@ export default function AdminPortal() {
     } finally {
       setLoading(false);
     }
-  }, [reportRange]);
+  }, [reportRange, getReportsUrl]);
 
   // Service Request Status Handler (Feature 1)
   const handleUpdateServiceStatus = async (id: string, status: "acknowledged" | "completed" | "cancelled") => {
@@ -4285,12 +4317,20 @@ export default function AdminPortal() {
           const tableSales = reports?.table_sales ?? [];
           const maxTableRev = tableSales.length > 0 ? Math.max(...tableSales.map((t) => t.revenue), 1) : 1;
           const taxDiscounts = reports?.tax_and_discounts ?? { total_tax_collected: 0, total_discount_given: 0, gross_subtotal: 0 };
+          const operationalMetrics = reports?.operational_metrics ?? {
+            completed_orders: 0,
+            open_kitchen_tickets: 0,
+            rejection_rate: 0,
+            settlement_rate: 0,
+            revenue_per_served_table: 0,
+          };
           const recentCancelled = reports?.recent_cancelled ?? [];
 
           const rangeLabels = {
             today: "Today (Live Shift)",
             week: "Last 7 Days (Weekly)",
             all: "All Time (Historic)",
+            custom: customStartDate && customEndDate ? `${customStartDate} to ${customEndDate}` : "Custom Date Range",
           };
 
           return (
@@ -4345,7 +4385,39 @@ export default function AdminPortal() {
                     >
                       All Time
                     </button>
+                    <button
+                      onClick={() => {
+                        setIsCustomRangeFormOpen(true);
+                        if (!customStartDate || !customEndDate) {
+                          const today = new Date().toISOString().slice(0, 10);
+                          setCustomStartDate(today);
+                          setCustomEndDate(today);
+                        }
+                      }}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${reportRange === "custom"
+                          ? "bg-white text-stone-900 shadow-xs"
+                          : "text-stone-600 hover:text-stone-900"
+                        }`}
+                    >
+                      Custom
+                    </button>
                   </div>
+
+                  {isCustomRangeFormOpen && (
+                    <div className="flex flex-wrap items-end gap-2 rounded-2xl border border-stone-200 bg-stone-50 p-2">
+                      <label className="grid gap-1 text-[10px] font-bold uppercase tracking-wide text-stone-500">
+                        From
+                        <input aria-label="Report start date" type="date" value={customStartDate} max={customEndDate || undefined} onChange={(event) => setCustomStartDate(event.target.value)} className="rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs font-medium normal-case text-stone-800 outline-none focus:border-[#ff7a00]" />
+                      </label>
+                      <label className="grid gap-1 text-[10px] font-bold uppercase tracking-wide text-stone-500">
+                        To
+                        <input aria-label="Report end date" type="date" value={customEndDate} min={customStartDate || undefined} onChange={(event) => setCustomEndDate(event.target.value)} className="rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs font-medium normal-case text-stone-800 outline-none focus:border-[#ff7a00]" />
+                      </label>
+                      <button onClick={() => handleReportRangeChange("custom")} disabled={!customStartDate || !customEndDate || isRefreshingReports} className="rounded-xl bg-stone-900 px-3 py-2 text-xs font-bold text-white transition hover:bg-stone-700 disabled:cursor-not-allowed disabled:opacity-50">
+                        Apply
+                      </button>
+                    </div>
+                  )}
 
                   <button
                     onClick={() => handleReportRangeChange(reportRange)}
@@ -4506,6 +4578,23 @@ export default function AdminPortal() {
                     </div>
                   </div>
                 </div>
+              </div>
+
+              {/* Operational funnel and settlement health */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+                {[
+                  ["Completed tickets", operationalMetrics.completed_orders.toLocaleString("en-IN"), "Handed over to diners", "text-emerald-700", "bg-emerald-50"],
+                  ["Open kitchen queue", operationalMetrics.open_kitchen_tickets.toLocaleString("en-IN"), "Accepted through ready", "text-amber-700", "bg-amber-50"],
+                  ["Settlement rate", `${operationalMetrics.settlement_rate.toFixed(0)}%`, "Paid invoices in period", "text-blue-700", "bg-blue-50"],
+                  ["Rejection rate", `${operationalMetrics.rejection_rate.toFixed(0)}%`, "Voided kitchen tickets", "text-rose-700", "bg-rose-50"],
+                  ["Revenue / served table", `₹${operationalMetrics.revenue_per_served_table.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`, "Settled revenue efficiency", "text-purple-700", "bg-purple-50"],
+                ].map(([label, value, detail, textClass, backgroundClass]) => (
+                  <div key={label} className={`rounded-2xl border border-stone-200/80 p-4 ${backgroundClass}`}>
+                    <p className="text-[10px] font-black uppercase tracking-wider text-stone-500">{label}</p>
+                    <p className={`mt-2 text-2xl font-black ${textClass}`}>{value}</p>
+                    <p className="mt-1 text-[11px] font-medium text-stone-500">{detail}</p>
+                  </div>
+                ))}
               </div>
 
               {/* Hourly Dining Rush & Kitchen Demand Heatmap */}

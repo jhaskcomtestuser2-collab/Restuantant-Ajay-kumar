@@ -383,8 +383,16 @@ export interface TaxAndDiscounts {
   gross_subtotal: number;
 }
 
+export interface OperationalMetrics {
+  completed_orders: number;
+  open_kitchen_tickets: number;
+  rejection_rate: number;
+  settlement_rate: number;
+  revenue_per_served_table: number;
+}
+
 export interface ReportsSummary {
-  range?: "today" | "week" | "all";
+  range?: "today" | "week" | "all" | "custom";
   today_sales: number;
   today_orders: number;
   average_order_value: number;
@@ -412,4 +420,5 @@ export interface ReportsSummary {
   category_sales?: CategorySalesPoint[];
   diet_breakdown?: DietBreakdown;
   tax_and_discounts?: TaxAndDiscounts;
+  operational_metrics?: OperationalMetrics;
 }

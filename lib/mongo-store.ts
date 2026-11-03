@@ -1082,10 +1082,27 @@ export async function attachInvoiceUrl(invoiceId: string, pdfUrl: string) {
   return db.collection<Invoice>("invoices").findOne({ id: invoiceId }, { projection: { _id: 0 } });
 }
 
-export async function getReports(range: "today" | "week" | "all" = "today"): Promise<ReportsSummary> {
+type ReportRange = "today" | "week" | "all" | "custom";
+
+function parseReportDate(value: string | undefined, label: string): Date {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    throw new Error(`${label} must use YYYY-MM-DD format.`);
+  }
+  const date = new Date(`${value}T00:00:00.000Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+    throw new Error(`${label} is not a valid calendar date.`);
+  }
+  return date;
+}
+
+export async function getReports(
+  range: ReportRange = "today",
+  customRange?: { startDate?: string; endDate?: string }
+): Promise<ReportsSummary> {
   const db = await database();
 
   let startDate: Date | null = null;
+  let endDate: Date | null = null;
   if (range === "today") {
     startDate = new Date();
     startDate.setHours(0, 0, 0, 0);
@@ -1093,12 +1110,21 @@ export async function getReports(range: "today" | "week" | "all" = "today"): Pro
     startDate = new Date();
     startDate.setDate(startDate.getDate() - 7);
     startDate.setHours(0, 0, 0, 0);
+  } else if (range === "custom") {
+    startDate = parseReportDate(customRange?.startDate, "Start date");
+    const inclusiveEndDate = parseReportDate(customRange?.endDate, "End date");
+    if (startDate > inclusiveEndDate) throw new Error("Start date cannot be after end date.");
+    endDate = new Date(inclusiveEndDate);
+    endDate.setUTCDate(endDate.getUTCDate() + 1);
   }
 
   // BUG-044 Fix: Push startDate filter into MongoDB queries rather than loading 30,000 documents into Node.js memory
-  const orderQuery = startDate ? { created_at: { $gte: startDate.toISOString() } } : {};
-  const paymentQuery = startDate ? { paid_at: { $gte: startDate.toISOString() } } : {};
-  const invoiceQuery = startDate ? { generated_at: { $gte: startDate.toISOString() } } : {};
+  const dateFilter = (field: string) => startDate
+    ? { [field]: { $gte: startDate.toISOString(), ...(endDate ? { $lt: endDate.toISOString() } : {}) } }
+    : {};
+  const orderQuery = dateFilter("created_at");
+  const paymentQuery = dateFilter("paid_at");
+  const invoiceQuery = dateFilter("generated_at");
 
   const [filteredOrders, filteredPayments, tables, filteredInvoices, categories, items] = await Promise.all([
     db.collection<OrderDoc>("orders").find(orderQuery).sort({ created_at: -1 }).limit(5000).toArray(),
@@ -1308,10 +1334,17 @@ export async function getReports(range: "today" | "week" | "all" = "today"): Pro
   const grossSubtotal = filteredInvoices.reduce((sum, inv) => sum + (Number(inv.subtotal) || 0), 0);
 
   const activeTablesCount = tables.filter((t) => t.status !== "available").length;
+  const eligibleOrders = filteredOrders.filter((order) => order.status !== "rejected");
+  const completedOrders = eligibleOrders.filter((order) => order.status === "completed").length;
+  const openKitchenTickets = eligibleOrders.filter((order) => ["accepted", "sent_to_kitchen", "preparing", "ready"].includes(order.status)).length;
+  const settledInvoiceIds = new Set(filteredPayments.map((payment) => payment.invoice_id));
+  const settledInvoices = filteredInvoices.filter((invoice) => settledInvoiceIds.has(invoice.id)).length;
+  const servedTableCount = tableMap.size;
+  const settledRevenue = filteredPayments.reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0);
 
   return {
     range,
-    today_sales: filteredPayments.reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0),
+    today_sales: settledRevenue,
     today_orders: filteredOrders.length,
     average_order_value: filteredOrders.length
       ? filteredOrders.reduce((sum, order) => sum + (Number(order.subtotal) || 0), 0) / filteredOrders.length
@@ -1335,6 +1368,13 @@ export async function getReports(range: "today" | "week" | "all" = "today"): Pro
       total_tax_collected: totalTax,
       total_discount_given: totalDiscount,
       gross_subtotal: grossSubtotal,
+    },
+    operational_metrics: {
+      completed_orders: completedOrders,
+      open_kitchen_tickets: openKitchenTickets,
+      rejection_rate: filteredOrders.length ? (filteredOrders.filter((order) => order.status === "rejected").length / filteredOrders.length) * 100 : 0,
+      settlement_rate: filteredInvoices.length ? (settledInvoices / filteredInvoices.length) * 100 : 0,
+      revenue_per_served_table: servedTableCount ? settledRevenue / servedTableCount : 0,
     },
   };
 }
