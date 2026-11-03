@@ -867,6 +867,11 @@ export default function AdminPortal() {
   };
 
   const hasBillableOrders = Boolean(sessionDetail?.orders.some((order) => isBillableOrderStatus(order.status)));
+  const canCloseUnbillableSession = Boolean(
+    sessionDetail &&
+    !hasBillableOrders &&
+    (sessionDetail.session.status === "active" || sessionDetail.session.status === "bill_generated"),
+  );
 
   const openOrderEditor = (order: Order) => {
     setEditingOrder(order);
@@ -1146,7 +1151,7 @@ export default function AdminPortal() {
   };
 
   const handleCloseUnbillableSession = async () => {
-    if (!selectedSessionForBill || hasBillableOrders || isProcessingPayment) return;
+    if (!selectedSessionForBill || !canCloseUnbillableSession || isProcessingPayment) return;
     if (!window.confirm("Close this empty or rejected-only session without recording a payment? The table will become available.")) return;
     try {
       setIsProcessingPayment(true);
@@ -7334,7 +7339,7 @@ export default function AdminPortal() {
                 </div>
               ) : (
                 <div className="space-y-3 pt-2">
-                  {isSessionDetailLoading || sessionDetailError ? null : !hasBillableOrders ? (
+                  {isSessionDetailLoading || sessionDetailError ? null : !hasBillableOrders && canCloseUnbillableSession ? (
                     <button
                       type="button"
                       onClick={handleCloseUnbillableSession}
@@ -7343,6 +7348,10 @@ export default function AdminPortal() {
                     >
                       {isProcessingPayment ? "Closing Session…" : "Close Session Without Payment"}
                     </button>
+                  ) : !hasBillableOrders ? (
+                    <p className="rounded-2xl border border-stone-200 bg-stone-50 p-3 text-xs text-stone-700">
+                      This session is already closed or paid. Refresh the page before taking another action.
+                    </p>
                   ) : (
                     <>
                   {generatedInvoice && (

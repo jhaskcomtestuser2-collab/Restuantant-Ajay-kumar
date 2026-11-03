@@ -1,12 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
 import "./globals.css";
-
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-sans",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "Z CAFE & RESTRO | Luxury Dining & Smart QR Orders",
@@ -26,7 +19,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${inter.variable} h-full antialiased scroll-smooth`}>
+    <html lang="en" className="h-full antialiased scroll-smooth">
       <body className="min-h-full min-w-0 overflow-x-clip flex flex-col bg-[#f7f7f7] text-[#242424] font-sans selection:bg-[#ffe4ca] selection:text-[#7a3900]">
         {children}
       </body>

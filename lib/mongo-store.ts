@@ -951,7 +951,7 @@ export async function closeUnbillableSession(sessionId: string) {
   const db = await database();
   const session = await db.collection<TableSession>("sessions").findOne({ id: sessionId }, { projection: { _id: 0 } });
   if (!session) throw new Error("Session not found");
-  if (!activeSessionStatuses.includes(session.status)) throw new Error("Only an active dining session can be closed without payment.");
+  if (!activeSessionStatuses.includes(session.status)) throw new Error("Only an active or bill-generated dining session can be closed without payment.");
 
   const billableOrder = await db.collection<OrderDoc>("orders").findOne({
     session_id: sessionId,

@@ -5,8 +5,10 @@ import Link from "next/link";
 import { MenuItem, MenuCategory, RestaurantTable, Order, MenuItemVariant, MenuItemAddon, ServiceRequest } from "@/lib/types";
 import BrandLogo from "@/components/BrandLogo";
 import QRCodeSVG from "@/components/QRCodeSVG";
+import { getDishImageUrl } from "@/lib/dish-image";
 
 interface CustomerCartLine {
+  id: string;
   item: MenuItem;
   quantity: number;
   special_instructions: string;
@@ -18,6 +20,50 @@ interface AppliedCoupon {
   code: string;
   title: string;
   discount: number;
+}
+
+function createCartLineId(): string {
+  return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function DishPhoto({
+  src,
+  alt,
+  width,
+  height,
+  className,
+  loading = "lazy",
+}: {
+  src: string;
+  alt: string;
+  width: number;
+  height: number;
+  className: string;
+  loading?: "eager" | "lazy";
+}) {
+  const [hasFailed, setHasFailed] = useState(!src.trim());
+
+  if (hasFailed) {
+    return (
+      <div role="img" aria-label={`${alt} image unavailable`} className={`${className} flex items-center justify-center bg-linear-to-br from-amber-50 to-orange-100 p-3 text-center text-[10px] font-bold leading-tight text-amber-800`}>
+        Photo coming soon
+      </div>
+    );
+  }
+
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={getDishImageUrl(src, width, height)}
+      alt={alt}
+      className={className}
+      loading={loading}
+      decoding="async"
+      width={width}
+      height={height}
+      onError={() => setHasFailed(true)}
+    />
+  );
 }
 
 export default function CustomerTableMenu({
@@ -266,7 +312,7 @@ export default function CustomerTableMenu({
         // Fetch table details and menu concurrently
         const [tableRes, menuRes] = await Promise.all([
           fetch(`/api/tables/by-token/${token}`),
-          fetch("/api/menu"),
+          fetch("/api/menu", { cache: "no-store" }),
         ]);
 
         if (!tableRes.ok) {
@@ -487,6 +533,7 @@ export default function CustomerTableMenu({
         return [
           ...prev,
           {
+            id: createCartLineId(),
             item: selectedItemForModal,
             quantity: modalQuantity,
             special_instructions: modalInstructions.trim(),
@@ -523,10 +570,29 @@ export default function CustomerTableMenu({
         updated[idx] = { ...updated[idx], quantity: newQty };
         return updated;
       } else if (delta > 0) {
-        return [...prev, { item, quantity: 1, special_instructions: "" }];
+        return [...prev, { id: createCartLineId(), item, quantity: 1, special_instructions: "" }];
       }
       return prev;
     });
+  };
+
+  // Cart-drawer controls must act on this exact variant/add-on line, not just its base menu item.
+  const updateCartLineQuantity = (lineId: string, delta: number) => {
+    clearAppliedCouponForCartChange();
+    setCart((prev) => {
+      const lineIndex = prev.findIndex((line) => line.id === lineId);
+      if (lineIndex === -1) return prev;
+      const quantity = prev[lineIndex].quantity + delta;
+      if (quantity <= 0) return prev.filter((line) => line.id !== lineId);
+      const updated = [...prev];
+      updated[lineIndex] = { ...updated[lineIndex], quantity };
+      return updated;
+    });
+  };
+
+  const removeCartLine = (lineId: string) => {
+    clearAppliedCouponForCartChange();
+    setCart((prev) => prev.filter((line) => line.id !== lineId));
   };
 
   // Submit Customer Review (Feature 2)
@@ -583,26 +649,14 @@ export default function CustomerTableMenu({
       setAssistanceToast({ type: "server", message: "Enter a valid 10-digit phone number to track your table orders." });
       return;
     }
-    if (phoneForOrder && !nameForOrder) {
-      setAssistanceToast({ type: "server", message: "Enter your name to earn loyalty rewards." });
-      return;
-    }
-    if (nameForOrder && !phoneForOrder) {
-      setAssistanceToast({ type: "server", message: "Enter a phone number to save your name for loyalty rewards." });
-      return;
-    }
-
     try {
       setIsSubmitting(true);
       // Remember an entered phone number, but do not restore one the guest cleared.
       if (typeof window !== "undefined") {
-        if (phoneForOrder) {
-          localStorage.setItem("zcafe_customer_phone", phoneForOrder);
-          localStorage.setItem("zcafe_customer_name", nameForOrder);
-        } else {
-          localStorage.removeItem("zcafe_customer_phone");
-          localStorage.removeItem("zcafe_customer_name");
-        }
+        if (phoneForOrder) localStorage.setItem("zcafe_customer_phone", phoneForOrder);
+        else localStorage.removeItem("zcafe_customer_phone");
+        if (nameForOrder) localStorage.setItem("zcafe_customer_name", nameForOrder);
+        else localStorage.removeItem("zcafe_customer_name");
       }
 
       const payload = {
@@ -1200,7 +1254,9 @@ export default function CustomerTableMenu({
                   {!isCollapsed && (
                     <div className="divide-y divide-[#eeeeee]">
                       {catItems.map((item) => {
-                        const inCart = cart.find((l) => l.item.id === item.id);
+                        const cartLines = cart.filter((line) => line.item.id === item.id);
+                        const inCart = cartLines.length > 0;
+                        const cartItemQuantity = cartLines.reduce((total, line) => total + line.quantity, 0);
                         const isSpecial = isChefSpecial(item);
 
                         return (
@@ -1251,12 +1307,13 @@ export default function CustomerTableMenu({
                                 aria-label={`View ${item.name} details`}
                                 className="group h-[100px] w-[124px] overflow-hidden rounded-2xl border border-stone-200/80 bg-stone-100 shadow-xs sm:h-[110px] sm:w-[144px]"
                               >
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img
+                                <DishPhoto
                                   src={item.image_url}
                                   alt={item.name}
                                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                   loading="lazy"
+                                  width={288}
+                                  height={220}
                                 />
                               </button>
 
@@ -1275,7 +1332,7 @@ export default function CustomerTableMenu({
                                     &minus;
                                   </button>
                                   <span className="text-stone-950 font-black text-xs">
-                                    {inCart.quantity}
+                                    {cartItemQuantity}
                                   </span>
                                   <button
                                     type="button"
@@ -1402,11 +1459,13 @@ export default function CustomerTableMenu({
           <div data-active-dialog="true" role="dialog" aria-modal="true" aria-labelledby="item-dialog-title" tabIndex={-1} className="flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl animate-in slide-in-from-bottom-6 sm:rounded-3xl">
             {/* Modal Image Header */}
             <div className="relative h-48 sm:h-56 bg-stone-100 shrink-0">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+              <DishPhoto
                 src={selectedItemForModal.image_url}
                 alt={selectedItemForModal.name}
                 className="w-full h-full object-cover"
+                width={768}
+                height={512}
+                loading="eager"
               />
               <button
                 onClick={() => setSelectedItemForModal(null)}
@@ -1619,7 +1678,7 @@ export default function CustomerTableMenu({
             <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#f7f7f7]">
               {cart.map((line) => (
                 <div
-                  key={line.item.id}
+                  key={line.id}
                   className="bg-white border border-[#e8e8e8] rounded-2xl p-3.5 flex flex-col gap-2 shadow-xs"
                 >
                   <div className="flex items-start justify-between">
@@ -1658,7 +1717,7 @@ export default function CustomerTableMenu({
 
                   <div className="flex items-center justify-between pt-2 border-t border-[#eeeeee]">
                     <button
-                      onClick={() => handleQuickAdd(line.item, -line.quantity)}
+                      onClick={() => removeCartLine(line.id)}
                       className="text-xs text-rose-600 hover:text-rose-700 font-bold"
                     >
                       Remove
@@ -1667,7 +1726,7 @@ export default function CustomerTableMenu({
                     {/* Stepper */}
                     <div className="flex items-center border border-stone-300 rounded-xl overflow-hidden bg-white">
                       <button
-                        onClick={() => handleQuickAdd(line.item, -1)}
+                        onClick={() => updateCartLineQuantity(line.id, -1)}
                         className="px-2.5 py-0.5 font-bold hover:bg-stone-100 transition text-stone-700"
                       >
                         &minus;
@@ -1676,7 +1735,7 @@ export default function CustomerTableMenu({
                         {line.quantity}
                       </span>
                       <button
-                        onClick={() => handleQuickAdd(line.item, 1)}
+                        onClick={() => updateCartLineQuantity(line.id, 1)}
                         className="px-2.5 py-0.5 font-bold hover:bg-stone-100 transition text-stone-700"
                       >
                         +
@@ -1702,11 +1761,11 @@ export default function CustomerTableMenu({
 
               {/* Bill Details */}
               <div className="bg-white p-3.5 rounded-2xl border border-[#e8e8e8] shadow-xs">
-                <label htmlFor="customer-name" className="text-xs font-bold text-stone-700 block">Your name <span className="font-normal text-stone-500">(with mobile number, for rewards)</span></label>
+                <label htmlFor="customer-name" className="text-xs font-bold text-stone-700 block">Your name <span className="font-normal text-stone-500">(optional)</span></label>
                 <input id="customer-name" type="text" autoComplete="name" value={customerName} onChange={(e) => setCustomerName(e.target.value.slice(0, 80))} placeholder="Enter your full name" className="mt-2 w-full text-sm p-2.5 border border-stone-300 rounded-xl bg-stone-50 focus:outline-none focus:border-[#ff7a00]" />
                 <label htmlFor="customer-phone" className="mt-3 text-xs font-bold text-stone-700 block">Phone number <span className="font-normal text-stone-500">(optional, for table tracking &amp; rewards)</span></label>
                 <input id="customer-phone" type="tel" inputMode="numeric" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value.replace(/[^0-9+ ]/g, "").slice(0, 16))} placeholder="10-digit mobile number" className="mt-2 w-full text-sm p-2.5 border border-stone-300 rounded-xl bg-stone-50 focus:outline-none focus:border-[#ff7a00]" />
-                <p className="mt-1 text-[10px] text-stone-500">Enter both fields to save your name and link loyalty rewards to this table session.</p>
+                <p className="mt-1 text-[10px] text-stone-500">Both fields are optional. Add both if you want loyalty rewards linked to this table session.</p>
               </div>
 
               <div className="rounded-2xl border border-[#e8e8e8] bg-white p-3.5 shadow-xs">

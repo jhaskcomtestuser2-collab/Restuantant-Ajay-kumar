@@ -16,6 +16,10 @@
     "db:update:signature-combos-and-veg-main": "node scripts/update-signature-combo-and-veg-main-images.mjs --apply",
     "db:update:egg-chicken-mutton-main": "node scripts/update-egg-chicken-mutton-main-images.mjs --apply",
     "db:update:bread-basket": "node scripts/update-bread-basket-images.mjs --apply",
+    "db:update:rolls-maggi-pasta": "node scripts/update-rolls-maggi-pasta-images.mjs --apply",
+    "db:update:second-menu-batch": "node scripts/update-second-menu-image-batch.mjs --apply",
+    "db:update:final-drinks-desserts": "node scripts/update-final-drinks-desserts-images.mjs --apply",
+    "db:upsert:thalis": "node scripts/upsert-thali-menu.mjs --apply",
     "test:menu": "node --test tests/default-menu.test.mjs",
     "test:prebooking": "node --experimental-strip-types --test tests/prebooking.test.mjs"
   },

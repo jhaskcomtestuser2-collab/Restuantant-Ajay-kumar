@@ -2,6 +2,7 @@
 
 @layer base {
   :root {
+    --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-display: var(--font-sans);
     --brand-primary: #ff7a00;
     --brand-primary-hover: #e96f00;
