@@ -19,25 +19,25 @@ const foodItems = [
     id: "tandoor",
     name: "Tandoor Starters",
     shortTitle: "Paneer tikka, kebabs and tandoori favourites",
-    image: "/food/sizzler.jpg",
+    image: "/food/tandoor-starters.jpg",
   },
   {
     id: "chinese",
     name: "Chinese Favourites",
     shortTitle: "Noodles, fried rice, chilli paneer and Manchurian",
-    image: "/food/menu-chinese.png",
+    image: "/food/chinese-favourites.jpg",
   },
   {
     id: "coffee",
     name: "Coffee & Hot Drinks",
     shortTitle: "Hot coffee, cold coffee and chocolate coffee",
-    image: "/food/coffee.jpg",
+    image: "/food/coffee-hot-drinks.jpg",
   },
   {
     id: "drinks",
     name: "Shakes & Mocktails",
     shortTitle: "Classic shakes, fruit punch, mojitos and coolers",
-    image: "/food/drinks.jpg",
+    image: "/food/shakes-mocktails.jpg",
   },
 ];
 
@@ -218,7 +218,7 @@ export default function HomePage() {
   const brand = settings?.name || "Z CAFE & RESTRO";
   const openingHours = settings?.opening_hours || "11:00 AM - 11:00 PM";
   const address = settings?.address || "First Floor, Z CAFE & RESTRO, Beur Jail Road, Anisabad, Patna, Bihar 800002";
-  const phone = settings?.phone || "+91 70332 30579";
+  const phone = settings?.phone && !settings.phone.includes("98765") ? settings.phone : "+91 70332 30579";
   const phoneHref = phone ? `tel:${phone.replace(/[^\d+]/g, "")}` : "";
   const whatsappNumber = phone.replace(/\D/g, "");
   const whatsappHref = whatsappNumber ? `https://wa.me/${whatsappNumber}` : "";
@@ -541,10 +541,10 @@ export default function HomePage() {
           <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-2 lg:gap-14">
             <div className="grid grid-cols-2 gap-3 sm:gap-4">
               <div className="relative aspect-[4/5] overflow-hidden rounded-2xl shadow-[0_20px_45px_rgba(65,39,18,0.12)] sm:rounded-[28px]">
-                <Image src="/food/sizzler.jpg" alt="Tandoor favourites served at Z Cafe & Restro" fill sizes="(max-width: 1024px) 50vw, 25vw" className="object-cover" />
+                <Image src="/food/tandoor-starters.jpg" alt="Tandoor favourites served at Z Cafe & Restro" fill sizes="(max-width: 1024px) 50vw, 25vw" className="object-cover" />
               </div>
               <div className="relative mt-8 aspect-[4/5] overflow-hidden rounded-2xl shadow-[0_20px_45px_rgba(65,39,18,0.12)] sm:rounded-[28px]">
-                <Image src="/food/drinks.jpg" alt="Shakes and mocktails from the Z Cafe & Restro menu" fill sizes="(max-width: 1024px) 50vw, 25vw" className="object-cover" />
+                <Image src="/food/shakes-mocktails.jpg" alt="Shakes and mocktails from the Z Cafe & Restro menu" fill sizes="(max-width: 1024px) 50vw, 25vw" className="object-cover" />
               </div>
             </div>
 
