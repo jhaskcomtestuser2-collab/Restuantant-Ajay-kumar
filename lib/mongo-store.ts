@@ -111,7 +111,7 @@ async function ensureStoreInitialized(db: Db): Promise<void> {
           existingSettings.address.includes("Bangalore") ||
           existingSettings.gst_number === "29AABCT3518Q1Z4" ||
           !existingSettings.gst_number ||
-          existingSettings.name === "ZCafe & Restro" ||
+        existingSettings.name === "ZCafe & Restro" ||
           existingSettings.phone !== "+91 70332 30579";
 
         if (shouldUpdateOfficialDetails) {
@@ -780,13 +780,13 @@ export async function updateOrderStatus(orderId: string, status: OrderStatus) {
     !currentOrder.coupon_released_at;
   const updateResult = shouldReleaseCoupon
     ? await db.collection<OrderDoc>("orders").updateOne(
-        { id: orderId, coupon_released_at: { $exists: false } },
-        { $set: { status, updated_at: now, coupon_released_at: now, discount: 0 } },
-      )
+      { id: orderId, coupon_released_at: { $exists: false } },
+      { $set: { status, updated_at: now, coupon_released_at: now, discount: 0 } },
+    )
     : await db.collection<OrderDoc>("orders").updateOne(
-        { id: orderId },
-        { $set: { status, updated_at: now, ...(status === "rejected" ? { discount: 0 } : {}) } },
-      );
+      { id: orderId },
+      { $set: { status, updated_at: now, ...(status === "rejected" ? { discount: 0 } : {}) } },
+    );
   if (shouldReleaseCoupon && updateResult.modifiedCount === 1 && currentOrder.coupon_id) {
     try {
       await releaseCouponRedemption(currentOrder.coupon_id);

@@ -165,7 +165,7 @@ export default function HomePage() {
         if (!res.ok) return;
         const data = (await res.json()) as { settings?: RestaurantSettings | null };
         setSettings(data.settings ?? null);
-      } catch {}
+      } catch { }
     }
 
     void loadSettings();
@@ -225,16 +225,14 @@ export default function HomePage() {
   const email = settings?.email || "contact@zcaferestro.in";
   const emailHref = `mailto:${email}`;
   const restaurantOpen = settings?.is_open ?? settings?.is_ordering_enabled !== false;
-  const desktopNavClass = (sectionId: string) => `inline-flex min-h-11 items-center rounded-full px-4 transition-all ${
-    activeSection === sectionId
+  const desktopNavClass = (sectionId: string) => `inline-flex min-h-11 items-center rounded-full px-4 transition-all ${activeSection === sectionId
       ? "bg-white text-[#c55c00] shadow-sm ring-1 ring-orange-900/5"
       : "hover:bg-white hover:text-[#d86400] hover:shadow-sm"
-  }`;
-  const mobileNavClass = (sectionId: string) => `flex min-h-11 items-center gap-3 rounded-xl px-4 text-sm font-bold transition-colors ${
-    activeSection === sectionId
+    }`;
+  const mobileNavClass = (sectionId: string) => `flex min-h-11 items-center gap-3 rounded-xl px-4 text-sm font-bold transition-colors ${activeSection === sectionId
       ? "bg-[#fff3e8] text-[#b65300]"
       : "text-[#444] hover:bg-[#fff3e8] hover:text-[#b65300]"
-  }`;
+    }`;
 
   return (
     <main className="app-shell overflow-x-clip text-[#242424]">
