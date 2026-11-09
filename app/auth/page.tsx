@@ -37,7 +37,8 @@ export default function AuthPage() {
   const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("mode") !== "signup") return;
+    if (new URLSearchParams(window.location.search).get("mode") !== "signup")
+      return;
     const timeoutId = window.setTimeout(() => setMode("signup"), 0);
     return () => window.clearTimeout(timeoutId);
   }, []);
@@ -86,9 +87,12 @@ export default function AuthPage() {
 
     if (mode === "forgot") {
       if (!email.includes("@")) return setError("Enter a valid email address.");
-      if (!masterPin.trim()) return setError("Enter the Master Owner PIN / Security Key.");
-      if (password.length < 8) return setError("Use a password with at least 8 characters.");
-      if (password !== confirmPassword) return setError("Passwords do not match.");
+      if (!masterPin.trim())
+        return setError("Enter the Master Owner PIN / Security Key.");
+      if (password.length < 8)
+        return setError("Use a password with at least 8 characters.");
+      if (password !== confirmPassword)
+        return setError("Passwords do not match.");
 
       setBusy(true);
       try {
@@ -106,59 +110,82 @@ export default function AuthPage() {
           setError(data.error || "Password reset failed.");
           return;
         }
-        setNotice(data.message || "Password updated successfully. You can now sign in.");
+        setNotice(
+          data.message || "Password updated successfully. You can now sign in.",
+        );
         setMode("login");
         setPassword("");
         setConfirmPassword("");
         setMasterPin("");
       } catch (authError) {
-        setError(authError instanceof Error ? authError.message : "Password reset failed.");
+        setError(
+          authError instanceof Error
+            ? authError.message
+            : "Password reset failed.",
+        );
       } finally {
         setBusy(false);
       }
       return;
     }
 
-    if (mode === "signup" && name.trim().length < 2) return setError("Enter your full name.");
+    if (mode === "signup" && name.trim().length < 2)
+      return setError("Enter your full name.");
     if (!email.includes("@")) return setError("Enter a valid email address.");
-    if (password.length < 8) return setError("Use a password with at least 8 characters.");
+    if (password.length < 8)
+      return setError("Use a password with at least 8 characters.");
     if (mode === "signup" && !agreedToPolicy) {
-      return setError("Please check the box to agree to the Privacy Policy & Terms of Service.");
+      return setError(
+        "Please check the box to agree to the Privacy Policy & Terms of Service.",
+      );
     }
 
     setBusy(true);
     try {
-      const response = await fetch(`/api/auth/${mode === "login" ? "login" : "signup"}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          mode === "login"
-            ? { email, password }
-            : { email, password, full_name: name, master_pin: masterPin }
-        ),
-      });
+      const response = await fetch(
+        `/api/auth/${mode === "login" ? "login" : "signup"}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(
+            mode === "login"
+              ? { email, password }
+              : { email, password, full_name: name, master_pin: masterPin },
+          ),
+        },
+      );
       const data = await response.json();
       if (!response.ok) {
         localStorage.removeItem("zcafe_access_token");
-        document.cookie = "restaurant_session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+        document.cookie =
+          "restaurant_session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
         setError(data.error || "Authentication failed.");
         return;
       }
       if (mode === "signup" && data.requires_email_confirmation) {
         setMode("login");
         setPassword("");
-        setNotice(data.message || "Account created. Confirm your email, then sign in.");
+        setNotice(
+          data.message || "Account created. Confirm your email, then sign in.",
+        );
         return;
       }
       if (!data.access_token) {
-        setError("Authentication succeeded, but no session was returned. Please try signing in again.");
+        setError(
+          "Authentication succeeded, but no session was returned. Please try signing in again.",
+        );
         return;
       }
       localStorage.removeItem("zcafe_access_token");
-      const redirectUrl = new URLSearchParams(window.location.search).get("redirect") || "/admin";
+      const redirectUrl =
+        new URLSearchParams(window.location.search).get("redirect") || "/admin";
       router.push(redirectUrl);
     } catch (authError) {
-      setError(authError instanceof Error ? authError.message : "Authentication failed.");
+      setError(
+        authError instanceof Error
+          ? authError.message
+          : "Authentication failed.",
+      );
     } finally {
       setBusy(false);
     }
@@ -167,12 +194,17 @@ export default function AuthPage() {
   return (
     <main className="auth-page relative flex min-h-screen min-w-0 items-center justify-center overflow-x-clip px-3 py-3 sm:px-6 sm:py-12">
       {/* Background Ambient Glows */}
-      <div aria-hidden="true" className="pointer-events-none absolute -left-40 top-10 h-96 w-96 rounded-full bg-[#ff7a00]/15 blur-[120px]" />
-      <div aria-hidden="true" className="pointer-events-none absolute -right-32 bottom-10 h-96 w-96 rounded-full bg-[#ffb067]/15 blur-[120px]" />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -left-40 top-10 h-96 w-96 rounded-full bg-[#ff7a00]/15 blur-[120px]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-32 bottom-10 h-96 w-96 rounded-full bg-[#ffb067]/15 blur-[120px]"
+      />
 
       {/* Main Auth Container with Open-Fully Animation */}
       <div className="auth-panel hero-enter mx-auto grid w-full max-w-6xl overflow-hidden rounded-3xl border border-white/80 bg-white shadow-[0_32px_90px_rgba(45,35,27,.16)] sm:rounded-[36px] lg:grid-cols-[.96fr_1.04fr]">
-        
         {/* Left Column: Visual Panel + Live Typing Animation */}
         <section className="relative hidden min-h-[740px] overflow-hidden bg-[#1c1c1c] p-10 text-white lg:flex lg:flex-col lg:justify-between xl:p-14">
           <div
@@ -180,8 +212,14 @@ export default function AuthPage() {
             className="auth-image absolute inset-0 scale-[1.03] bg-cover bg-center opacity-65 transition-transform duration-1000"
             style={{ backgroundImage: `url(${authImage})` }}
           />
-          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-black/40 via-[#1c120b]/55 to-[#16120f]/95" />
-          <div aria-hidden="true" className="absolute -bottom-24 -left-20 h-80 w-80 rounded-full bg-[#ff7a00]/25 blur-3xl" />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-b from-black/40 via-[#1c120b]/55 to-[#16120f]/95"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute -bottom-24 -left-20 h-80 w-80 rounded-full bg-[#ff7a00]/25 blur-3xl"
+          />
 
           {/* Top Logo */}
           <div className="relative z-10 flex items-center justify-between">
@@ -204,20 +242,36 @@ export default function AuthPage() {
             {/* Kinetic Typewriter Headline */}
             <h1 className="home-display mt-5 min-h-[3.3em] text-4xl leading-[1.02] tracking-[-0.04em] text-white sm:text-5xl xl:text-6xl">
               <span>{displayText}</span>
-              <span className="inline-block w-1 h-8 sm:h-10 ml-1 bg-[#ff7a00] animate-pulse align-middle" aria-hidden="true" />
+              <span
+                className="inline-block w-1 h-8 sm:h-10 ml-1 bg-[#ff7a00] animate-pulse align-middle"
+                aria-hidden="true"
+              />
             </h1>
 
             <p className="mt-4 max-w-sm text-sm leading-7 text-white/75 xl:text-base">
-              Menus, table QR codes, kitchen tickets, billing, and live reports stay together in one calm workspace.
+              Menus, table QR codes, kitchen tickets, billing, and live reports
+              stay together in one calm workspace.
             </p>
 
-            <ul className="mt-8 grid grid-cols-3 gap-3 text-xs" aria-label="Workspace capabilities">
+            <ul
+              className="mt-8 grid grid-cols-3 gap-3 text-xs"
+              aria-label="Workspace capabilities"
+            >
               {[
                 {
                   title: "Tables",
                   desc: "Live sessions",
                   icon: (
-                    <svg className="h-4 w-4 text-[#ffb067]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <svg
+                      className="h-4 w-4 text-[#ffb067]"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
                       <rect width="18" height="18" x="3" y="3" rx="2" />
                       <path d="M3 9h18M9 21V9" />
                     </svg>
@@ -227,7 +281,16 @@ export default function AuthPage() {
                   title: "Kitchen",
                   desc: "Order flow",
                   icon: (
-                    <svg className="h-4 w-4 text-[#ffb067]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <svg
+                      className="h-4 w-4 text-[#ffb067]"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
                       <path d="M4 14h16v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" />
                       <path d="M6 14V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v9" />
                       <line x1="9" x2="15" y1="9" y2="9" />
@@ -238,7 +301,16 @@ export default function AuthPage() {
                   title: "Billing",
                   desc: "Clear checkout",
                   icon: (
-                    <svg className="h-4 w-4 text-[#ffb067]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <svg
+                      className="h-4 w-4 text-[#ffb067]"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
                       <rect width="20" height="14" x="2" y="5" rx="2" />
                       <line x1="2" x2="22" y1="10" y2="10" />
                       <path d="M6 15h4" />
@@ -250,9 +322,15 @@ export default function AuthPage() {
                   key={item.title}
                   className="rounded-2xl border border-white/15 bg-white/10 p-3.5 backdrop-blur-md transition-transform duration-300 hover:scale-105"
                 >
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10">{item.icon}</span>
-                  <strong className="block mt-2 text-sm text-white font-bold">{item.title}</strong>
-                  <span className="mt-0.5 block text-[11px] leading-4 text-white/60">{item.desc}</span>
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10">
+                    {item.icon}
+                  </span>
+                  <strong className="block mt-2 text-sm text-white font-bold">
+                    {item.title}
+                  </strong>
+                  <span className="mt-0.5 block text-[11px] leading-4 text-white/60">
+                    {item.desc}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -264,18 +342,27 @@ export default function AuthPage() {
           <div className="mx-auto flex w-full max-w-lg flex-col justify-center">
             <div className="mb-6 flex items-center justify-between lg:hidden">
               <BrandLogo subtitle="STAFF OPERATIONS" size="md" />
-              <Link href="/" className="text-xs font-bold text-[#ff7a00]">← Home</Link>
+              <Link href="/" className="text-xs font-bold text-[#ff7a00]">
+                ← Home
+              </Link>
             </div>
 
             <div className="hidden lg:flex items-center justify-between mb-6">
               <BrandLogo subtitle="STAFF OPERATIONS" size="md" />
-              <Link href="/" className="text-xs font-bold text-[#d97706] hover:text-[#b45309] transition-colors">
+              <Link
+                href="/"
+                className="text-xs font-bold text-[#d97706] hover:text-[#b45309] transition-colors"
+              >
                 ← Return to Café Home
               </Link>
             </div>
 
             {/* Mode Switcher */}
-            <div className="inline-flex rounded-full border border-[#e8e8e8] bg-[#f4f2ef] p-1.5" role="group" aria-label="Account action">
+            <div
+              className="inline-flex rounded-full border border-[#e8e8e8] bg-[#f4f2ef] p-1.5"
+              role="group"
+              aria-label="Account action"
+            >
               <button
                 type="button"
                 aria-pressed={mode === "login"}
@@ -289,21 +376,25 @@ export default function AuthPage() {
             {/* Header copy */}
             <div key={mode} className="auth-copy-enter mt-8">
               <p className="eyebrow">
-                {mode === "login" ? "Welcome back" : mode === "signup" ? "Get started" : "Owner PIN Recovery"}
+                {mode === "login"
+                  ? "Welcome back"
+                  : mode === "signup"
+                    ? "Get started"
+                    : "Owner PIN Recovery"}
               </p>
               <h2 className="home-display mt-2.5 text-3xl leading-[1.05] tracking-[-0.04em] text-[#242424] sm:text-4xl">
                 {mode === "login"
                   ? "Sign in to your workspace."
                   : mode === "signup"
-                  ? "Create a staff account."
-                  : "Reset workspace password."}
+                    ? "Create a staff account."
+                    : "Reset workspace password."}
               </h2>
               <p className="mt-3 text-sm leading-6 text-[#707070]">
                 {mode === "login"
                   ? "Use your restaurant workspace credentials to continue."
                   : mode === "signup"
-                  ? "Set up secure access for your restaurant team."
-                  : "Enter your staff email and Master Owner PIN to reset or authorize your password without email."}
+                    ? "Set up secure access for your restaurant team."
+                    : "Enter your staff email and Master Owner PIN to reset or authorize your password without email."}
               </p>
             </div>
 
@@ -320,7 +411,13 @@ export default function AuthPage() {
                       autoComplete="name"
                       required
                     />
-                    <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-stone-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <svg
+                      className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-stone-400"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                    >
                       <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
                       <circle cx="12" cy="7" r="4" />
                     </svg>
@@ -340,7 +437,13 @@ export default function AuthPage() {
                     autoComplete="email"
                     required
                   />
-                  <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-stone-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <svg
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-stone-400"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  >
                     <rect width="20" height="16" x="2" y="4" rx="2" />
                     <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
                   </svg>
@@ -359,7 +462,13 @@ export default function AuthPage() {
                       placeholder="Enter Master Owner PIN"
                       required={mode === "forgot"}
                     />
-                    <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#ff7a00]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <svg
+                      className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#ff7a00]"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                    >
                       <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
                       <path d="M7 11V7a5 5 0 0 1 10 0v4" />
                     </svg>
@@ -370,14 +479,26 @@ export default function AuthPage() {
                       aria-label={showMasterPin ? "Hide PIN" : "Show PIN"}
                     >
                       {showMasterPin ? (
-                        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <svg
+                          className="h-4 w-4"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                        >
                           <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
                           <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
                           <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
                           <line x1="2" x2="22" y1="2" y2="22" />
                         </svg>
                       ) : (
-                        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <svg
+                          className="h-4 w-4"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                        >
                           <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
                           <circle cx="12" cy="12" r="3" />
                         </svg>
@@ -386,8 +507,8 @@ export default function AuthPage() {
                   </div>
                   <span className="mt-1.5 block text-xs font-normal text-[#858585]">
                     {mode === "signup"
-                      ? "Owner PIN required to authorize new staff registrations (default: 2402)."
-                      : "Secret PIN configured by restaurant management in .env.local (default: 2402)."}
+                      ? "Owner PIN required to authorize new staff registrations and secure workspace access."
+                      : "Secret PIN configured by restaurant management"}
                   </span>
                 </label>
               )}
@@ -412,11 +533,19 @@ export default function AuthPage() {
                     onChange={(event) => setPassword(event.target.value)}
                     className="workspace-input w-full pl-11 pr-11 py-3.5 font-normal text-sm"
                     placeholder="Minimum 8 characters"
-                    autoComplete={mode === "login" ? "current-password" : "new-password"}
+                    autoComplete={
+                      mode === "login" ? "current-password" : "new-password"
+                    }
                     minLength={8}
                     required
                   />
-                  <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-stone-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <svg
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-stone-400"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  >
                     <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
                     <path d="M7 11V7a5 5 0 0 1 10 0v4" />
                   </svg>
@@ -424,24 +553,40 @@ export default function AuthPage() {
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute right-3.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700"
-                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-label={
+                      showPassword ? "Hide password" : "Show password"
+                    }
                   >
                     {showPassword ? (
-                      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <svg
+                        className="h-4 w-4"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                      >
                         <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
                         <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
                         <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
                         <line x1="2" x2="22" y1="2" y2="22" />
                       </svg>
                     ) : (
-                      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <svg
+                        className="h-4 w-4"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                      >
                         <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
                         <circle cx="12" cy="12" r="3" />
                       </svg>
                     )}
                   </button>
                 </div>
-                <span className="mt-1.5 block text-xs font-normal text-[#858585]">Use at least 8 characters.</span>
+                <span className="mt-1.5 block text-xs font-normal text-[#858585]">
+                  Use at least 8 characters.
+                </span>
               </label>
 
               {mode === "forgot" && (
@@ -451,13 +596,21 @@ export default function AuthPage() {
                     <input
                       type={showPassword ? "text" : "password"}
                       value={confirmPassword}
-                      onChange={(event) => setConfirmPassword(event.target.value)}
+                      onChange={(event) =>
+                        setConfirmPassword(event.target.value)
+                      }
                       className="workspace-input w-full pl-11 pr-4 py-3.5 font-normal text-sm"
                       placeholder="Re-enter new password"
                       minLength={8}
                       required
                     />
-                    <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-stone-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <svg
+                      className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-stone-400"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                    >
                       <path d="M20 6 9 17l-5-5" />
                     </svg>
                   </div>
@@ -477,7 +630,10 @@ export default function AuthPage() {
                       required
                     />
                   </div>
-                  <label htmlFor="policy-consent" className="text-xs leading-5 text-[#555] select-none cursor-pointer">
+                  <label
+                    htmlFor="policy-consent"
+                    className="text-xs leading-5 text-[#555] select-none cursor-pointer"
+                  >
                     I agree to the{" "}
                     <button
                       type="button"
@@ -492,12 +648,18 @@ export default function AuthPage() {
               )}
 
               {error && (
-                <p className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm leading-6 text-rose-800 animate-badge-glow" role="alert">
+                <p
+                  className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm leading-6 text-rose-800 animate-badge-glow"
+                  role="alert"
+                >
                   {error}
                 </p>
               )}
               {notice && (
-                <p className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-6 text-emerald-800" role="status">
+                <p
+                  className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-6 text-emerald-800"
+                  role="status"
+                >
                   {notice}
                 </p>
               )}
@@ -512,7 +674,11 @@ export default function AuthPage() {
                   {busy ? (
                     <>
                       <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                      <span>{mode === "forgot" ? "Resetting password..." : "Authenticating..."}</span>
+                      <span>
+                        {mode === "forgot"
+                          ? "Resetting password..."
+                          : "Authenticating..."}
+                      </span>
                     </>
                   ) : (
                     <>
@@ -520,10 +686,15 @@ export default function AuthPage() {
                         {mode === "login"
                           ? "Sign in to workspace"
                           : mode === "signup"
-                          ? "Create staff account"
-                          : "Reset Password & Save"}
+                            ? "Create staff account"
+                            : "Reset Password & Save"}
                       </span>
-                      <span className="transition-transform duration-300 group-hover:translate-x-1.5" aria-hidden="true">→</span>
+                      <span
+                        className="transition-transform duration-300 group-hover:translate-x-1.5"
+                        aria-hidden="true"
+                      >
+                        →
+                      </span>
                     </>
                   )}
                 </span>
@@ -543,12 +714,20 @@ export default function AuthPage() {
             </form>
 
             <p className="mt-5 flex items-center justify-center gap-2 text-center text-xs leading-5 text-[#858585]">
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#fff3e8] text-[#d86400] text-[10px]" aria-hidden="true">✓</span>
+              <span
+                className="flex h-5 w-5 items-center justify-center rounded-full bg-[#fff3e8] text-[#d86400] text-[10px]"
+                aria-hidden="true"
+              >
+                ✓
+              </span>
               Access is limited to authorized restaurant staff.
             </p>
             <p className="mt-2 text-center text-[11px] text-stone-500">
               Need technical help or clearance? Contact{" "}
-              <a href="mailto:contact@zcaferestro.in" className="font-bold text-[#ff7a00] hover:underline">
+              <a
+                href="mailto:contact@zcaferestro.in"
+                className="font-bold text-[#ff7a00] hover:underline"
+              >
                 contact@zcaferestro.in
               </a>
             </p>
@@ -563,9 +742,14 @@ export default function AuthPage() {
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 backdrop-blur-sm animate-hero-rise sm:p-4"
         >
-          <div data-active-dialog="true" className="relative flex w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-white p-5 shadow-2xl ring-1 ring-black/5 sm:p-8">
+          <div
+            data-active-dialog="true"
+            className="relative flex w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-white p-5 shadow-2xl ring-1 ring-black/5 sm:p-8"
+          >
             <div className="flex items-center justify-between border-b border-stone-200 pb-4">
-              <h3 className="text-lg font-black text-[#242424]">Privacy Policy & Terms</h3>
+              <h3 className="text-lg font-black text-[#242424]">
+                Privacy Policy & Terms
+              </h3>
               <button
                 type="button"
                 onClick={() => setShowPolicyModal(false)}
@@ -578,20 +762,38 @@ export default function AuthPage() {
 
             <div className="mt-4 min-h-0 flex-1 overflow-y-auto space-y-3 text-xs leading-6 text-stone-600 pr-2">
               <p>
-                <strong>1. Data Protection:</strong> ZCafe & Restro is committed to safeguarding restaurant operational data, staff credentials, and guest order records in compliance with applicable privacy regulations.
+                <strong>1. Data Protection:</strong> ZCafe & Restro is committed
+                to safeguarding restaurant operational data, staff credentials,
+                and guest order records in compliance with applicable privacy
+                regulations.
               </p>
               <p>
-                <strong>2. Authorized Access:</strong> Staff accounts are strictly designated for certified restaurant personnel. Unauthorized sharing or misuse of admin credentials is prohibited.
+                <strong>2. Authorized Access:</strong> Staff accounts are
+                strictly designated for certified restaurant personnel.
+                Unauthorized sharing or misuse of admin credentials is
+                prohibited.
               </p>
               <p>
-                <strong>3. Order & Payment Privacy:</strong> Guest table orders and billing records are stored securely with end-to-end audit logs. Payment processing adheres to standard PCI security protocols.
+                <strong>3. Order & Payment Privacy:</strong> Guest table orders
+                and billing records are stored securely with end-to-end audit
+                logs. Payment processing adheres to standard PCI security
+                protocols.
               </p>
               <p>
-                <strong>4. Service Terms:</strong> The system availability and kitchen synchronization operate in real time under continuous server monitoring.
+                <strong>4. Service Terms:</strong> The system availability and
+                kitchen synchronization operate in real time under continuous
+                server monitoring.
               </p>
               <p>
-                <strong>5. Technical Support:</strong> Inquiries and support requests can be addressed directly to{" "}
-                <a href="mailto:contact@zcaferestro.in" className="font-semibold text-[#ff7a00] underline">contact@zcaferestro.in</a>.
+                <strong>5. Technical Support:</strong> Inquiries and support
+                requests can be addressed directly to{" "}
+                <a
+                  href="mailto:contact@zcaferestro.in"
+                  className="font-semibold text-[#ff7a00] underline"
+                >
+                  contact@zcaferestro.in
+                </a>
+                .
               </p>
             </div>
 
