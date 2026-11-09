@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import BrandLogo from "@/components/BrandLogo";
 import EventPrebookingForm from "@/components/EventPrebookingForm";
+import EventGallery from "@/components/EventGallery";
 import TableQRScannerModal from "@/components/TableQRScannerModal";
 import CurvedMenuLoop from "@/components/react-bits/CurvedMenuLoop";
 import GradientText from "@/components/react-bits/GradientText";
@@ -532,6 +533,8 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      <EventGallery onBook={openEventModal} />
 
       {/* ABOUT THE RESTAURANT */}
       <section id="atmosphere" className="scroll-mt-20 border-y border-orange-100 bg-[#fff8f1] px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20" aria-labelledby="ambiance-heading">
