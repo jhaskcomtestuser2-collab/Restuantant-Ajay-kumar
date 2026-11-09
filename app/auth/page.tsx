@@ -206,7 +206,7 @@ export default function AuthPage() {
       {/* Main Auth Container with Open-Fully Animation */}
       <div className="auth-panel hero-enter mx-auto grid w-full max-w-6xl overflow-hidden rounded-3xl border border-white/80 bg-white shadow-[0_32px_90px_rgba(45,35,27,.16)] sm:rounded-[36px] lg:grid-cols-[.96fr_1.04fr]">
         {/* Left Column: Visual Panel + Live Typing Animation */}
-        <section className="relative hidden min-h-[740px] overflow-hidden bg-[#1c1c1c] p-10 text-white lg:flex lg:flex-col lg:justify-between xl:p-14">
+        <section className="relative hidden min-h-185 overflow-hidden bg-[#1c1c1c] p-10 text-white lg:flex lg:flex-col lg:justify-between xl:p-14">
           <div
             aria-hidden="true"
             className="auth-image absolute inset-0 scale-[1.03] bg-cover bg-center opacity-65 transition-transform duration-1000"
