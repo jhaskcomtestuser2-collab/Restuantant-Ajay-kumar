@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState, useCallback, useEffect, useRef } from "react";
+import { useState, useCallback, useEffect, useRef, type ReactNode } from "react";
 
 interface GalleryItem {
   src: string;
@@ -86,7 +86,7 @@ const galleryItems: GalleryItem[] = [
 
 type Category = "all" | "food" | "ambiance" | "events";
 
-const filters: { label: string; value: Category; icon: JSX.Element }[] = [
+const filters: { label: string; value: Category; icon: ReactNode }[] = [
   {
     label: "All Photos",
     value: "all",
@@ -423,22 +423,6 @@ export default function PhotoGallery() {
           </div>
         </div>
       )}
-
-      <style jsx>{`
-        .gallery-card {
-          animation: gallery-fade-in 600ms ease-out both;
-        }
-        @keyframes gallery-fade-in {
-          from {
-            opacity: 0;
-            transform: translateY(16px) scale(0.97);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0) scale(1);
-          }
-        }
-      `}</style>
     </section>
   );
 }
