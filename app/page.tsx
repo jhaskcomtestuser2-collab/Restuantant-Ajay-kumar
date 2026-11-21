@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import BrandLogo from "@/components/BrandLogo";
 import EventPrebookingForm from "@/components/EventPrebookingForm";
 import EventGallery from "@/components/EventGallery";
+import PhotoGallery from "@/components/PhotoGallery";
 import TableQRScannerModal from "@/components/TableQRScannerModal";
 import CurvedMenuLoop from "@/components/react-bits/CurvedMenuLoop";
 import GradientText from "@/components/react-bits/GradientText";
@@ -141,7 +142,7 @@ export default function HomePage() {
           const y = window.scrollY;
           const sectionOffset = y + Math.min(260, window.innerHeight * 0.32);
           let nextSection = "";
-          for (const sectionId of ["food-items", "atmosphere", "visit"]) {
+          for (const sectionId of ["food-items", "gallery", "atmosphere", "visit"]) {
             const section = document.getElementById(sectionId);
             if (section && sectionOffset >= section.offsetTop) nextSection = sectionId;
           }
@@ -295,6 +296,9 @@ export default function HomePage() {
             <a href="#food-items" className={desktopNavClass("food-items")} aria-current={activeSection === "food-items" ? "location" : undefined}>
               Menu
             </a>
+            <a href="#gallery" className={desktopNavClass("gallery")} aria-current={activeSection === "gallery" ? "location" : undefined}>
+              Gallery
+            </a>
             <a href="#atmosphere" className={desktopNavClass("atmosphere")} aria-current={activeSection === "atmosphere" ? "location" : undefined}>
               About
             </a>
@@ -362,6 +366,14 @@ export default function HomePage() {
               >
                 <FoodNavIcon />
                 Menu
+              </a>
+              <a
+                href="#gallery"
+                className={mobileNavClass("gallery")}
+                onClick={() => setMobileNavOpen(false)}
+              >
+                <CameraIcon className="h-4 w-4" />
+                Gallery
               </a>
               <a
                 href="#atmosphere"
@@ -536,6 +548,9 @@ export default function HomePage() {
 
       <EventGallery onBook={openEventModal} />
 
+      {/* PHOTO GALLERY */}
+      <PhotoGallery />
+
       {/* ABOUT THE RESTAURANT */}
       <section id="atmosphere" className="scroll-mt-20 border-y border-orange-100 bg-[#fff8f1] px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20" aria-labelledby="ambiance-heading">
         <div className="mx-auto max-w-[1280px]">
@@ -643,6 +658,7 @@ export default function HomePage() {
 
           <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 font-bold text-[#554a41]">
             <a href="#food-items" className="hover:text-[#ff7a00]">Food Items</a>
+            <a href="#gallery" className="hover:text-[#ff7a00]">Gallery</a>
             <a href="#atmosphere" className="hover:text-[#ff7a00]">Ambiance</a>
             <button type="button" onClick={openEventModal} className="hover:text-[#ff7a00]">Book an Event</button>
             <a href="#visit" className="hover:text-[#ff7a00]">Location</a>
@@ -654,6 +670,10 @@ export default function HomePage() {
           </div>
 
           <p className="text-[11px] text-[#888]">© {brand}. All rights reserved.</p>
+          <div className="flex items-center gap-4 text-[11px] text-[#999]">
+            <Link href="/privacy-policy" className="hover:text-[#ff7a00]">Privacy Policy</Link>
+            <Link href="/terms-and-conditions" className="hover:text-[#ff7a00]">Terms & Conditions</Link>
+          </div>
         </div>
       </footer>
     </main>
