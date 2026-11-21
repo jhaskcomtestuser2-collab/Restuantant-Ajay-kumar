@@ -314,12 +314,24 @@ export default function PhotoGallery() {
       {/* Lightbox */}
       {lightboxIndex !== null && (
         <div
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/90 backdrop-blur-xl"
+          className="fixed inset-0 z-[80] flex items-center justify-center overflow-hidden bg-black/95"
           onClick={closeLightbox}
           role="dialog"
           aria-modal="true"
           aria-label={`Viewing ${filtered[lightboxIndex].caption}`}
         >
+          {/* Blurred background image fill */}
+          <div className="pointer-events-none absolute inset-0 -m-8">
+            <Image
+              src={filtered[lightboxIndex].src}
+              alt=""
+              fill
+              sizes="100vw"
+              className="object-cover blur-[60px] brightness-[0.35] saturate-150 scale-125"
+              priority
+            />
+            <div className="absolute inset-0 bg-black/40" />
+          </div>
           {/* Close */}
           <button
             type="button"
