@@ -912,6 +912,7 @@ export async function generateBill(sessionId: string, discount = 0, pdfUrl?: str
     grand_total,
     generated_at: existing?.generated_at ?? new Date().toISOString(),
     pdf_url: pdfUrl || existing?.pdf_url,
+    public_token: existing?.public_token ?? randomUUID().replace(/-/g, ""),
     items: [...itemMap.values()],
     revisions_count: (existing?.revisions_count ?? 0) + (existing ? 1 : 0),
   };
@@ -1080,6 +1081,30 @@ export async function attachInvoiceUrl(invoiceId: string, pdfUrl: string) {
   const db = await database();
   await db.collection<Invoice>("invoices").updateOne({ id: invoiceId }, { $set: { pdf_url: pdfUrl } });
   return db.collection<Invoice>("invoices").findOne({ id: invoiceId }, { projection: { _id: 0 } });
+}
+
+export async function updateSessionCustomerPhone(sessionId: string, customerPhone: unknown) {
+  const phone = normalizeCustomerPhone(customerPhone);
+  const db = await database();
+  const result = await db.collection<TableSession>("sessions").findOneAndUpdate(
+    { id: sessionId },
+    { $set: { customer_phone: phone } },
+    { returnDocument: "after", projection: { _id: 0 } },
+  );
+  if (!result) throw new Error("Dining session not found.");
+  return result;
+}
+
+export async function getInvoiceByPublicToken(token: string) {
+  if (!/^[a-f0-9]{32}$/i.test(token)) return null;
+  const db = await database();
+  const invoice = await db.collection<Invoice>("invoices").findOne(
+    { public_token: token },
+    { projection: { _id: 0 } },
+  );
+  if (!invoice) return null;
+  const settings = await getSettings();
+  return { invoice, settings };
 }
 
 type ReportRange = "today" | "week" | "all" | "custom";

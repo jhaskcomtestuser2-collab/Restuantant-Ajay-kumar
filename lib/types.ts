@@ -240,6 +240,8 @@ export interface Invoice {
   discount: number;
   grand_total: number;
   pdf_url?: string;
+  /** Random, public-safe token used only by the customer invoice link. */
+  public_token?: string;
   generated_at: string;
   revisions_count?: number;
   items?: {

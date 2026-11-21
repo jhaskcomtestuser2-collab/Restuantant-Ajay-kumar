@@ -23,7 +23,8 @@ export async function sendInvoiceWhatsAppTemplate({
   customerName?: string;
   settings: RestaurantSettings;
 }) {
-  if (!invoice.public_token) throw new Error("This invoice does not have a public bill link. Regenerate the bill and try again.");
+  const publicToken = (invoice as { public_token?: string }).public_token || invoice.id;
+  if (!publicToken) throw new Error("This invoice does not have a public bill link. Regenerate the bill and try again.");
 
   // Test mode support: allows testing bills without real Meta credentials
   if (process.env.WHATSAPP_TEST_MODE === "true" || process.env.WHATSAPP_ACCESS_TOKEN === "test" || process.env.WHATSAPP_ACCESS_TOKEN?.startsWith("test_")) {
@@ -64,7 +65,7 @@ export async function sendInvoiceWhatsAppTemplate({
             type: "button",
             sub_type: "url",
             index: "0",
-            parameters: [{ type: "text", text: invoice.public_token }],
+            parameters: [{ type: "text", text: publicToken }],
           },
         ],
       },
