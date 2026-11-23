@@ -7414,6 +7414,14 @@ export default function AdminPortal() {
                       )}
                     </div>
                   </div>
+                  {generatedInvoice?.public_token && (
+                    <div className="flex flex-col gap-2 rounded-2xl border border-stone-200 bg-stone-50 p-3 text-xs sm:flex-row sm:items-center sm:justify-between">
+                      <p className="text-stone-700">Secure customer bill link is ready.</p>
+                      <div className="flex flex-wrap gap-2">
+                        <a href={`/invoice/${generatedInvoice.public_token}`} target="_blank" rel="noreferrer" className="min-h-11 rounded-xl border border-stone-300 bg-white px-3 py-2 font-bold text-stone-800 hover:bg-stone-100 flex items-center justify-center">Open bill link</a>
+                      </div>
+                    </div>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
