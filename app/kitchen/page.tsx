@@ -171,7 +171,10 @@ export default function KitchenDisplaySystem() {
     fetchSettings();
     fetchMenuItems();
 
-    const interval = setInterval(fetchKitchenOrders, 2000);
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      fetchKitchenOrders();
+    }, 5000);
     return () => clearInterval(interval);
   }, [isVerifyingAuth, fetchKitchenOrders, fetchSettings, fetchMenuItems]);
 

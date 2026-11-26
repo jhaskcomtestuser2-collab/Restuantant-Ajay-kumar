@@ -330,7 +330,10 @@ export default function AdminPortal() {
   useEffect(() => {
     if (isVerifyingAuth) return;
     loadAllData();
-    const interval = setInterval(loadAllData, 8000);
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      loadAllData();
+    }, 15000);
     return () => clearInterval(interval);
   }, [isVerifyingAuth, loadAllData]);
 
