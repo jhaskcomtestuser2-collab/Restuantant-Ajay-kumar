@@ -12,7 +12,7 @@ export default function PrivacyPolicyPage() {
   const businessName = "Z CAFE & RESTRO";
   const address =
     "First Floor, Harnichak More Beure, Jail Road, Anisabad, Patna, Bihar 800002";
-  const phone = "+91 70332 30579";
+  const phone = "0612-4615932";
   const whatsapp = "+91 88093 61802";
   const email = "contact@zcaferestro.in";
 

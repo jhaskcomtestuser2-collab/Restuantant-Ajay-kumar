@@ -47,7 +47,7 @@ const defaultSettings: RestaurantSettings = {
   city: "Patna",
   state: "Bihar",
   pincode: "800002",
-  phone: "+91 70332 30579",
+  phone: "+91 88093 61802",
   email: "contact@zcaferestro.in",
   gst_number: "10KZPPK2402C1ZU",
   tax_percentage: 5,
@@ -112,7 +112,7 @@ async function ensureStoreInitialized(db: Db): Promise<void> {
           existingSettings.gst_number === "29AABCT3518Q1Z4" ||
           !existingSettings.gst_number ||
         existingSettings.name === "ZCafe & Restro" ||
-          existingSettings.phone !== "+91 70332 30579";
+          existingSettings.phone !== "+91 88093 61802";
 
         if (shouldUpdateOfficialDetails) {
           await settings.updateOne(
@@ -121,7 +121,7 @@ async function ensureStoreInitialized(db: Db): Promise<void> {
               $set: {
                 name: "Z CAFE & RESTRO",
                 hotel_name: "Z CAFE & RESTRO",
-                phone: "+91 70332 30579",
+                phone: "+91 88093 61802",
                 address: "First Floor, Z CAFE & RESTRO, Beur Jail Road, Anisabad, Patna, Bihar 800002",
                 city: "Patna",
                 state: "Bihar",

@@ -220,7 +220,7 @@ export default function HomePage() {
   const brand = settings?.name || "Z CAFE & RESTRO";
   const openingHours = settings?.opening_hours || "11:00 AM - 11:00 PM";
   const address = settings?.address || "First Floor, Z CAFE & RESTRO, Beur Jail Road, Anisabad, Patna, Bihar 800002";
-  const phone = settings?.phone && !settings.phone.includes("98765") ? settings.phone : "+91 70332 30579";
+  const phone = settings?.phone && !settings.phone.includes("98765") ? settings.phone : "+91 88093 61802";
   const phoneHref = phone ? `tel:${phone.replace(/[^\d+]/g, "")}` : "";
   const whatsappNumber = phone.replace(/\D/g, "");
   const whatsappHref = whatsappNumber ? `https://wa.me/${whatsappNumber}` : "";
