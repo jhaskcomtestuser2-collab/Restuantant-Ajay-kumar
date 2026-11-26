@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { MenuItem, MenuCategory, RestaurantTable, Order, MenuItemVariant, MenuItemAddon, ServiceRequest } from "@/lib/types";
 import BrandLogo from "@/components/BrandLogo";
 import QRCodeSVG from "@/components/QRCodeSVG";
@@ -52,13 +53,11 @@ function DishPhoto({
   }
 
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
+    <Image
       src={getDishImageUrl(src, width, height)}
       alt={alt}
       className={className}
       loading={loading}
-      decoding="async"
       width={width}
       height={height}
       onError={() => setHasFailed(true)}

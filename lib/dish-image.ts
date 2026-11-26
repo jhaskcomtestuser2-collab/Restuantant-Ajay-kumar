@@ -10,6 +10,6 @@ export function getDishImageUrl(source: string, width: number, height: number): 
     return trimmedSource;
   }
 
-  const transformation = `f_auto,q_auto,c_fill,g_auto,w_${width},h_${height}`;
+  const transformation = `f_webp,q_auto,c_fill,g_auto,w_${width},h_${height}`;
   return trimmedSource.replace(CLOUDINARY_UPLOAD_MARKER, `${CLOUDINARY_UPLOAD_MARKER}${transformation}/`);
 }

@@ -13,12 +13,16 @@ export async function uploadToCloudinary(file: File, resourceType: "image" | "ra
   const configuredRoot = process.env.CLOUDINARY_FOLDER?.trim().replace(/^\/+|\/+$/g, "");
   const uploadFolder = [configuredRoot, folder].filter(Boolean).join("/");
   const timestamp = Math.floor(Date.now() / 1000).toString();
-  const signature = createHash("sha1").update(`folder=${uploadFolder}&timestamp=${timestamp}${apiSecret}`).digest("hex");
+  const paramsToSign = resourceType === "image"
+    ? `folder=${uploadFolder}&format=webp&timestamp=${timestamp}${apiSecret}`
+    : `folder=${uploadFolder}&timestamp=${timestamp}${apiSecret}`;
+  const signature = createHash("sha1").update(paramsToSign).digest("hex");
   const body = new FormData();
   body.append("file", new Blob([await file.arrayBuffer()], { type: file.type || "application/octet-stream" }));
   body.append("api_key", apiKey);
   body.append("timestamp", timestamp);
   body.append("folder", uploadFolder);
+  if (resourceType === "image") body.append("format", "webp");
   body.append("signature", signature);
   const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/upload`, { method: "POST", body });
   const data = await response.json() as { secure_url?: string; public_id?: string; error?: { message?: string } };

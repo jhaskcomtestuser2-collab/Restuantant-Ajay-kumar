@@ -422,6 +422,75 @@ export default function AdminPortal() {
     });
   }, [tables, tableFilter, tableCapacityFilter, tableSearchQuery]);
 
+  const [billingFilter, setBillingFilter] = useState<"all" | "unsettled" | "bill_generated" | "active" | "paid">("all");
+  const [billingSearchQuery, setBillingSearchQuery] = useState("");
+  const [billingDateFilter, setBillingDateFilter] = useState("");
+  const [billingPage, setBillingPage] = useState(1);
+  const BILLING_PAGE_SIZE = 20;
+
+  const billingStats = useMemo(() => {
+    let unsettledCount = 0;
+    let unsettledAmount = 0;
+    let billGeneratedCount = 0;
+    let activeCount = 0;
+    let paidCount = 0;
+
+    for (const s of sessions) {
+      const isPaid = s.status === "paid" || s.status === "closed";
+      if (isPaid) {
+        paidCount += 1;
+      } else {
+        unsettledCount += 1;
+        unsettledAmount += s.running_total || 0;
+        if (s.status === "bill_generated") billGeneratedCount += 1;
+        else activeCount += 1;
+      }
+    }
+
+    return {
+      total: sessions.length,
+      unsettledCount,
+      unsettledAmount,
+      billGeneratedCount,
+      activeCount,
+      paidCount,
+    };
+  }, [sessions]);
+
+  const filteredBillingSessions = useMemo(() => {
+    return sessions.filter((s) => {
+      const isPaid = s.status === "paid" || s.status === "closed";
+      if (billingFilter === "unsettled" && isPaid) return false;
+      if (billingFilter === "bill_generated" && s.status !== "bill_generated") return false;
+      if (billingFilter === "active" && (isPaid || s.status === "bill_generated")) return false;
+      if (billingFilter === "paid" && !isPaid) return false;
+
+      if (billingDateFilter) {
+        const d = new Date(s.opened_at);
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, "0");
+        const dd = String(d.getDate()).padStart(2, "0");
+        if (`${yyyy}-${mm}-${dd}` !== billingDateFilter) return false;
+      }
+
+      if (billingSearchQuery.trim()) {
+        const q = billingSearchQuery.toLowerCase().trim();
+        const tableMatch = (s.table_number || "").toLowerCase().includes(q);
+        const sessionMatch = `ts-${s.session_number}`.toLowerCase().includes(q) || `${s.session_number}`.includes(q);
+        if (!tableMatch && !sessionMatch) return false;
+      }
+
+      return true;
+    });
+  }, [sessions, billingFilter, billingDateFilter, billingSearchQuery]);
+
+  const billingTotalPages = Math.max(1, Math.ceil(filteredBillingSessions.length / BILLING_PAGE_SIZE));
+  const safeBillingPage = Math.min(billingPage, billingTotalPages);
+  const paginatedBillingSessions = useMemo(() => {
+    const start = (safeBillingPage - 1) * BILLING_PAGE_SIZE;
+    return filteredBillingSessions.slice(start, start + BILLING_PAGE_SIZE);
+  }, [filteredBillingSessions, safeBillingPage]);
+
   const handleCreateTable = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTableNumber.trim()) return;
@@ -3815,6 +3884,7 @@ export default function AdminPortal() {
                                   <img
                                     src={item.image_url}
                                     alt={item.name}
+                                    loading="lazy"
                                     className="w-12 h-12 rounded-2xl object-cover bg-stone-100 border border-stone-200"
                                   />
                                   <div>
@@ -4207,73 +4277,220 @@ export default function AdminPortal() {
         {/* ============================================================= */}
         {activeTab === "billing" && (
           <div className="space-y-6 pt-6 w-full">
-            <div>
-              <h2 className="text-xl font-display font-black text-stone-900">
-                Table Billing &amp; Payment Settlement
-              </h2>
-              <p className="text-xs text-stone-500 mt-0.5">
-                Generate final GST tax bills, record payments (Cash, UPI, Card), and free tables automatically.
-              </p>
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div>
+                <h2 className="text-xl font-display font-black text-stone-900">
+                  Table Billing &amp; Payment Settlement
+                </h2>
+                <p className="text-xs text-stone-500 mt-0.5">
+                  Generate final GST tax bills, record payments (Cash, UPI, Card), and free tables automatically.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="px-3.5 py-2 rounded-2xl bg-amber-50 border border-amber-200 text-xs">
+                  <span className="text-amber-700 font-semibold">Unsettled: </span>
+                  <span className="font-black text-amber-900">{billingStats.unsettledCount}</span>
+                  <span className="text-amber-700 font-mono font-bold ml-1.5">
+                    (₹{billingStats.unsettledAmount.toLocaleString("en-IN")})
+                  </span>
+                </div>
+                <div className="px-3.5 py-2 rounded-2xl bg-stone-100 border border-stone-200 text-xs">
+                  <span className="text-stone-600 font-semibold">Settled: </span>
+                  <span className="font-black text-stone-900">{billingStats.paidCount}</span>
+                </div>
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-5 w-full">
-              {sessions.map((session) => {
-                const isPaid = session.status === "paid" || session.status === "closed";
-                return (
-                  <div
-                    key={session.id}
-                    className="bg-white rounded-3xl border border-[#e8e8e8] p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
+            {/* Filters & Search Toolbar */}
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white p-3.5 sm:p-4 rounded-3xl border border-[#e8e8e8] shadow-sm">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="relative min-w-[200px] sm:min-w-[240px]">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-stone-400">
+                    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <circle cx="11" cy="11" r="8" />
+                      <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                    </svg>
+                  </div>
+                  <input
+                    type="text"
+                    placeholder="Search table or TS-session..."
+                    value={billingSearchQuery}
+                    onChange={(e) => {
+                      setBillingSearchQuery(e.target.value);
+                      setBillingPage(1);
+                    }}
+                    className="w-full pl-9 pr-8 py-2 text-xs rounded-2xl border border-stone-200 bg-stone-50/70 focus:bg-white focus:border-[#ff7a00] outline-none transition"
+                  />
+                  {billingSearchQuery && (
+                    <button
+                      onClick={() => {
+                        setBillingSearchQuery("");
+                        setBillingPage(1);
+                      }}
+                      className="absolute inset-y-0 right-0 pr-3 flex items-center text-stone-400 hover:text-stone-600 text-xs"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="date"
+                    value={billingDateFilter}
+                    onChange={(e) => {
+                      setBillingDateFilter(e.target.value);
+                      setBillingPage(1);
+                    }}
+                    className="px-3 py-2 text-xs rounded-2xl border border-stone-200 bg-stone-50/70 focus:bg-white focus:border-[#ff7a00] outline-none transition text-stone-700 font-medium"
+                  />
+                  {billingDateFilter && (
+                    <button
+                      onClick={() => {
+                        setBillingDateFilter("");
+                        setBillingPage(1);
+                      }}
+                      className="px-2.5 py-2 rounded-2xl text-xs font-bold bg-stone-100 hover:bg-stone-200 text-stone-600 transition"
+                      title="Clear date filter"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1 bg-stone-100/90 p-1 rounded-2xl border border-stone-200/80 text-xs font-bold">
+                  <button
+                    onClick={() => { setBillingFilter("all"); setBillingPage(1); }}
+                    className={`px-3 py-1.5 rounded-xl transition ${billingFilter === "all" ? "bg-white text-stone-900 shadow-sm" : "text-stone-600 hover:text-stone-900"}`}
                   >
-                    <div>
-                      <div className="flex justify-between items-center mb-2.5">
-                        <span className="font-display font-black text-stone-900 text-xl">
-                          {session.table_number}
-                        </span>
-                        <span
-                          className={`text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase ${isPaid
-                              ? "bg-stone-100 text-stone-600"
-                              : session.status === "bill_generated"
-                                ? "bg-purple-100 text-purple-900 border border-purple-200"
-                                : "bg-emerald-100 text-emerald-900 border border-emerald-200"
-                            }`}
-                        >
-                          {session.status.replace("_", " ")}
-                        </span>
-                      </div>
+                    All ({billingStats.total})
+                  </button>
+                  <button
+                    onClick={() => { setBillingFilter("unsettled"); setBillingPage(1); }}
+                    className={`px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 ${billingFilter === "unsettled" ? "bg-white text-amber-900 shadow-sm font-black" : "text-stone-600 hover:text-stone-900"}`}
+                  >
+                    <span className="w-2 h-2 rounded-full bg-amber-500" />
+                    <span>Unsettled ({billingStats.unsettledCount})</span>
+                  </button>
+                  <button
+                    onClick={() => { setBillingFilter("bill_generated"); setBillingPage(1); }}
+                    className={`px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 ${billingFilter === "bill_generated" ? "bg-white text-purple-900 shadow-sm font-black" : "text-stone-600 hover:text-stone-900"}`}
+                  >
+                    <span className="w-2 h-2 rounded-full bg-purple-500" />
+                    <span>Bill Generated ({billingStats.billGeneratedCount})</span>
+                  </button>
+                  <button
+                    onClick={() => { setBillingFilter("active"); setBillingPage(1); }}
+                    className={`px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 ${billingFilter === "active" ? "bg-white text-emerald-900 shadow-sm font-black" : "text-stone-600 hover:text-stone-900"}`}
+                  >
+                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                    <span>Active ({billingStats.activeCount})</span>
+                  </button>
+                  <button
+                    onClick={() => { setBillingFilter("paid"); setBillingPage(1); }}
+                    className={`px-3 py-1.5 rounded-xl transition ${billingFilter === "paid" ? "bg-white text-stone-900 shadow-sm font-black" : "text-stone-600 hover:text-stone-900"}`}
+                  >
+                    Paid ({billingStats.paidCount})
+                  </button>
+                </div>
+              </div>
 
-                      <div className="text-xs font-mono text-stone-500 mb-3">
-                        Session TS-{session.session_number} • Opened {new Date(session.opened_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                      </div>
+              <div className="text-xs text-stone-500 font-medium">
+                Showing {filteredBillingSessions.length === 0 ? 0 : (safeBillingPage - 1) * BILLING_PAGE_SIZE + 1}–{Math.min(safeBillingPage * BILLING_PAGE_SIZE, filteredBillingSessions.length)} of {filteredBillingSessions.length}
+              </div>
+            </div>
 
-                      <div className="p-3.5 bg-[#f7f7f7] rounded-2xl space-y-1.5 text-xs">
-                        <div className="flex justify-between text-stone-600">
-                          <span>Billable Orders:</span>
-                          <span className="font-bold text-stone-800">{session.orders_count ?? 0}</span>
-                        </div>
-                        <div className="flex justify-between text-stone-900 font-extrabold pt-1.5 border-t border-stone-200">
-                          <span>Running Total:</span>
-                          <span className="text-[#ff7a00] font-black text-sm">
-                            ₹{(session.running_total || 0).toFixed(0)}
+            {paginatedBillingSessions.length === 0 ? (
+              <div className="bg-white rounded-3xl border border-[#e8e8e8] p-12 text-center">
+                <p className="text-sm font-bold text-stone-700">No billing sessions match your filter</p>
+                <p className="text-xs text-stone-500 mt-1">Try clearing the search query or switching the status filter.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-5 w-full">
+                {paginatedBillingSessions.map((session) => {
+                  const isPaid = session.status === "paid" || session.status === "closed";
+                  return (
+                    <div
+                      key={session.id}
+                      className="bg-white rounded-3xl border border-[#e8e8e8] p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
+                    >
+                      <div>
+                        <div className="flex justify-between items-center mb-2.5">
+                          <span className="font-display font-black text-stone-900 text-xl">
+                            {session.table_number}
+                          </span>
+                          <span
+                            className={`text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase ${isPaid
+                                ? "bg-stone-100 text-stone-600"
+                                : session.status === "bill_generated"
+                                  ? "bg-purple-100 text-purple-900 border border-purple-200"
+                                  : "bg-emerald-100 text-emerald-900 border border-emerald-200"
+                              }`}
+                          >
+                            {session.status.replace("_", " ")}
                           </span>
                         </div>
+
+                        <div className="text-xs font-mono text-stone-500 mb-3">
+                          Session TS-{session.session_number} • Opened {new Date(session.opened_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                        </div>
+
+                        <div className="p-3.5 bg-[#f7f7f7] rounded-2xl space-y-1.5 text-xs">
+                          <div className="flex justify-between text-stone-600">
+                            <span>Billable Orders:</span>
+                            <span className="font-bold text-stone-800">{session.orders_count ?? 0}</span>
+                          </div>
+                          <div className="flex justify-between text-stone-900 font-extrabold pt-1.5 border-t border-stone-200">
+                            <span>Running Total:</span>
+                            <span className="text-[#ff7a00] font-black text-sm">
+                              ₹{(session.running_total || 0).toFixed(0)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="pt-4 mt-3 border-t border-stone-100">
+                        <button
+                          onClick={() => openBillingModal(session)}
+                          className={`w-full py-3 rounded-2xl font-bold text-xs transition shadow flex items-center justify-center gap-1.5 ${isPaid
+                              ? "bg-[#f1f1f1] text-[#555555] hover:bg-[#e9e9e9]"
+                              : "bg-[#1c1c1c] hover:bg-[#ff7a00] text-white"
+                            }`}
+                        >
+                          <span>{isPaid ? "View Closed Invoice" : "Generate Bill & Settle"}</span>
+                        </button>
                       </div>
                     </div>
+                  );
+                })}
+              </div>
+            )}
 
-                    <div className="pt-4 mt-3 border-t border-stone-100">
-                      <button
-                        onClick={() => openBillingModal(session)}
-                        className={`w-full py-3 rounded-2xl font-bold text-xs transition shadow flex items-center justify-center gap-1.5 ${isPaid
-                            ? "bg-[#f1f1f1] text-[#555555] hover:bg-[#e9e9e9]"
-                            : "bg-[#1c1c1c] hover:bg-[#ff7a00] text-white"
-                          }`}
-                      >
-                        <span>{isPaid ? "View Closed Invoice" : "Generate Bill & Settle"}</span>
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            {/* Pagination Controls */}
+            {billingTotalPages > 1 && (
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-white px-4 py-3 rounded-2xl border border-[#e8e8e8] shadow-sm">
+                <span className="text-xs text-stone-500 font-medium">
+                  Page {safeBillingPage} of {billingTotalPages}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={() => setBillingPage((p) => Math.max(1, p - 1))}
+                    disabled={safeBillingPage <= 1}
+                    className="px-3 py-1.5 rounded-xl text-xs font-bold border border-stone-200 text-stone-700 hover:bg-stone-50 disabled:opacity-40 disabled:pointer-events-none transition"
+                  >
+                    Previous
+                  </button>
+                  <button
+                    onClick={() => setBillingPage((p) => Math.min(billingTotalPages, p + 1))}
+                    disabled={safeBillingPage >= billingTotalPages}
+                    className="px-3 py-1.5 rounded-xl text-xs font-bold border border-stone-200 text-stone-700 hover:bg-stone-50 disabled:opacity-40 disabled:pointer-events-none transition"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
