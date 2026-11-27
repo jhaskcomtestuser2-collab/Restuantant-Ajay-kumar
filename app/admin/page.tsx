@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useMemo, useCallback } from "react";
+import React, { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import Link from "next/link";
 import {
   RestaurantTable,
@@ -68,6 +68,8 @@ type AdminTab =
 
 export default function AdminPortal() {
   const [activeTab, setActiveTab] = useState<AdminTab>("dashboard");
+  const activeTabRef = useRef<AdminTab>(activeTab);
+  activeTabRef.current = activeTab;
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -243,6 +245,42 @@ export default function AdminPortal() {
     }
   }, []);
 
+  const loadLiveData = useCallback(async () => {
+    try {
+      const requests: Promise<Response>[] = [
+        fetch("/api/tables"),
+        fetch("/api/orders"),
+        fetch("/api/service-requests?status=all"),
+      ];
+      const includeSessions = activeTabRef.current === "billing";
+      if (includeSessions) {
+        requests.push(fetch("/api/sessions"));
+      }
+
+      const responses = await Promise.all(requests);
+      const [tRes, oRes, srRes, sRes] = responses;
+
+      if (tRes?.ok) {
+        const d = await tRes.json();
+        setTables(d.tables || []);
+      }
+      if (oRes?.ok) {
+        const d = await oRes.json();
+        setOrders(d.orders || []);
+      }
+      if (srRes?.ok) {
+        const d = await srRes.json();
+        setServiceRequests(d.requests || []);
+      }
+      if (sRes?.ok) {
+        const d = await sRes.json();
+        setSessions(d.sessions || []);
+      }
+    } catch (e) {
+      console.error("Error refreshing live admin data", e);
+    }
+  }, []);
+
   // Service Request Status Handler (Feature 1)
   const handleUpdateServiceStatus = async (id: string, status: "acknowledged" | "completed" | "cancelled") => {
     try {
@@ -365,10 +403,20 @@ export default function AdminPortal() {
     loadAllData();
     const interval = setInterval(() => {
       if (typeof document !== "undefined" && document.hidden) return;
-      loadAllData();
-    }, 15000);
+      loadLiveData();
+    }, 30000);
     return () => clearInterval(interval);
-  }, [isVerifyingAuth, loadAllData]);
+  }, [isVerifyingAuth, loadAllData, loadLiveData]);
+
+  useEffect(() => {
+    if (isVerifyingAuth || activeTab !== "billing") return;
+    fetch("/api/sessions")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((d) => {
+        if (d?.sessions) setSessions(d.sessions);
+      })
+      .catch(() => {});
+  }, [isVerifyingAuth, activeTab]);
 
   // Derived counts for dashboard & floor telemetry
   const activeTablesCount = tables.filter((t) => t.status !== "available").length;

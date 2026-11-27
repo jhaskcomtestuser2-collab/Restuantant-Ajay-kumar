@@ -379,7 +379,7 @@ export default function CustomerTableMenu({
       } catch {
         // quiet polling error
       }
-    }, 12000); // 12 seconds instead of aggressive 6 seconds
+    }, 30000); // 30 seconds to minimize serverless CPU usage
     return () => clearInterval(interval);
   }, [token]);
 
