@@ -140,7 +140,7 @@ export default function EventGallery({ onBook }: { onBook: () => void }) {
         <div className="flex flex-col gap-4 rounded-2xl border border-[#e8ded3] bg-white p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div>
             <p className="font-black text-[#1f1b17]">
-              Let&apos;s plan your next celebration.
+              Let&apos;s plan your next celebration Here.
             </p>
             <p className="mt-1 max-w-2xl text-xs leading-5 text-[#776b61]">
               Concept images illustrate possible styles. Décor, arrangements and

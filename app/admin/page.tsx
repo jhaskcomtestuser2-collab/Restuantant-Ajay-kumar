@@ -21,12 +21,36 @@ import {
   ReviewStats,
   MenuItemVariant,
   MenuItemAddon,
-  DietBreakdown,
 } from "@/lib/types";
 import QRCodeSVG from "@/components/QRCodeSVG";
 import BrandLogo from "@/components/BrandLogo";
 import PrebookingsPanel from "@/components/admin/PrebookingsPanel";
 import { isBillableOrderStatus } from "@/lib/billing-session";
+import ReportsPanel from "@/components/admin/ReportsPanel";
+import BillingHealthAlerts from "@/components/admin/BillingHealthAlerts";
+import ExpensesPanel from "@/components/admin/ExpensesPanel";
+import {
+  ChipGroup,
+  DateRangeFilter,
+  EmptyState,
+  ExportButton,
+  FilterBar,
+  ORDER_STATUS_META,
+  Pagination,
+  SearchInput,
+  SectionHeader,
+  SelectFilter,
+  StatCard,
+  StatusBadge,
+  downloadCsv,
+  inr,
+  rangeBounds,
+  rangeLabel,
+  rangeQuery,
+  usePaged,
+  type DateRangeValue,
+} from "@/components/admin/AdminUI";
+import { formatIstDateTime, formatIstTime, isInRange, istDateKey } from "@/lib/report-range";
 
 type AdminTab =
   | "dashboard"
@@ -35,13 +59,12 @@ type AdminTab =
   | "menu"
   | "prebookings"
   | "billing"
+  | "expenses"
   | "reports"
   | "customers"
   | "coupons"
   | "reviews"
   | "settings";
-
-type ReportRange = "today" | "week" | "all" | "custom";
 
 export default function AdminPortal() {
   const [activeTab, setActiveTab] = useState<AdminTab>("dashboard");
@@ -71,7 +94,7 @@ export default function AdminPortal() {
     if (typeof window !== "undefined") {
       const tabParam = new URLSearchParams(window.location.search).get("tab") as AdminTab | null;
       if (tabParam && [
-        "dashboard", "orders", "tables", "menu", "prebookings", "billing", "reports", "customers", "coupons", "reviews", "settings"
+        "dashboard", "orders", "tables", "menu", "prebookings", "billing", "expenses", "reports", "customers", "coupons", "reviews", "settings"
       ].includes(tabParam)) {
         setActiveTab(tabParam);
       }
@@ -93,19 +116,20 @@ export default function AdminPortal() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [sessions, setSessions] = useState<TableSession[]>([]);
   const [settings, setSettings] = useState<RestaurantSettings | null>(null);
+  // Today's summary for the dashboard (always "today", independent of the Reports tab filter)
   const [reports, setReports] = useState<ReportsSummary | null>(null);
-  const [reportRange, setReportRange] = useState<ReportRange>("today");
-  const [customStartDate, setCustomStartDate] = useState("");
-  const [customEndDate, setCustomEndDate] = useState("");
-  const [appliedCustomStartDate, setAppliedCustomStartDate] = useState("");
-  const [appliedCustomEndDate, setAppliedCustomEndDate] = useState("");
-  const [isCustomRangeFormOpen, setIsCustomRangeFormOpen] = useState(false);
-  const [isRefreshingReports, setIsRefreshingReports] = useState(false);
   const [customers, setCustomers] = useState<CustomerProfile[]>([]);
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [serviceRequests, setServiceRequests] = useState<ServiceRequest[]>([]);
   const [reviews, setReviews] = useState<CustomerReview[]>([]);
   const [reviewStats, setReviewStats] = useState<ReviewStats | null>(null);
+  const [reviewRating, setReviewRating] = useState<"all" | "5" | "4" | "3" | "2" | "1" | "low">("all");
+  const [reviewTable, setReviewTable] = useState("all");
+  const [reviewOnlyComments, setReviewOnlyComments] = useState(false);
+  const [reviewSearch, setReviewSearch] = useState("");
+  const [reviewSort, setReviewSort] = useState<"newest" | "lowest" | "highest">("newest");
+  const [reviewRange, setReviewRange] = useState<DateRangeValue>({ preset: "all", startDate: "", endDate: "" });
+  const [reviewPage, setReviewPage] = useState(1);
   const [isPrintingAllStandees, setIsPrintingAllStandees] = useState(false);
   const [splitWays, setSplitWays] = useState<number>(2);
   const [customerSearch, setCustomerSearch] = useState("");
@@ -121,7 +145,32 @@ export default function AdminPortal() {
     expires_at: "",
   });
   const [couponSearch, setCouponSearch] = useState("");
-  const [couponStatusFilter, setCouponStatusFilter] = useState<"all" | "active" | "disabled">("all");
+  const [couponStatusFilter, setCouponStatusFilter] = useState<"all" | "active" | "disabled" | "expired" | "used">("all");
+  const [couponTypeFilter, setCouponTypeFilter] = useState<"all" | "percentage" | "fixed" | "personal" | "public">("all");
+  // Effective status: an "active" coupon past its expiry date or out of uses is not really live.
+  const couponEffectiveStatus = useCallback((coupon: Coupon): "active" | "disabled" | "expired" | "used" => {
+    if (coupon.status === "disabled") return "disabled";
+    if (coupon.status === "expired" || (coupon.expires_at && new Date(coupon.expires_at).getTime() < Date.now())) return "expired";
+    if (coupon.status === "used" || (coupon.max_uses && coupon.used_count >= coupon.max_uses)) return "used";
+    return "active";
+  }, []);
+  const couponStatusCounts = useMemo(() => {
+    const counts = { active: 0, disabled: 0, expired: 0, used: 0 };
+    coupons.forEach((c) => { counts[couponEffectiveStatus(c)] += 1; });
+    return counts;
+  }, [coupons, couponEffectiveStatus]);
+  const couponFiltered = useMemo(() => {
+    const q = couponSearch.trim().toLowerCase();
+    const digits = couponSearch.replace(/\D/g, "");
+    return coupons.filter((coupon) => {
+      const matchesSearch = !q || coupon.code.toLowerCase().includes(q) || coupon.title.toLowerCase().includes(q) || Boolean(digits && coupon.customer_phone?.includes(digits));
+      const matchesStatus = couponStatusFilter === "all" || couponEffectiveStatus(coupon) === couponStatusFilter;
+      const matchesType =
+        couponTypeFilter === "all" ||
+        (couponTypeFilter === "personal" ? Boolean(coupon.customer_phone) : couponTypeFilter === "public" ? !coupon.customer_phone : coupon.discount_type === couponTypeFilter);
+      return matchesSearch && matchesStatus && matchesType;
+    });
+  }, [coupons, couponSearch, couponStatusFilter, couponTypeFilter, couponEffectiveStatus]);
   const [copiedCouponCode, setCopiedCouponCode] = useState<string | null>(null);
 
   // Notification Toast
@@ -129,47 +178,6 @@ export default function AdminPortal() {
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
-  };
-
-  const getReportsUrl = useCallback((range: ReportRange, startDate = appliedCustomStartDate, endDate = appliedCustomEndDate) => {
-    const params = new URLSearchParams({ range });
-    if (range === "custom") {
-      params.set("start_date", startDate);
-      params.set("end_date", endDate);
-    }
-    return `/api/reports?${params.toString()}`;
-  }, [appliedCustomStartDate, appliedCustomEndDate]);
-
-  const handleReportRangeChange = async (newRange: ReportRange, startDate = customStartDate, endDate = customEndDate) => {
-    if (newRange === "custom" && (!startDate || !endDate)) {
-      showToast("Choose both a start and end date for the custom report.");
-      return;
-    }
-    if (newRange === "custom" && startDate > endDate) {
-      showToast("The custom report start date must be on or before its end date.");
-      return;
-    }
-    if (newRange === "custom") {
-      setAppliedCustomStartDate(startDate);
-      setAppliedCustomEndDate(endDate);
-      setIsCustomRangeFormOpen(true);
-    }
-    setReportRange(newRange);
-    setIsRefreshingReports(true);
-    try {
-      const res = await fetch(getReportsUrl(newRange, startDate, endDate));
-      if (res.ok) {
-        const d = await res.json();
-        setReports(d.reports || null);
-      } else {
-        const d = await res.json().catch(() => null);
-        showToast(d?.error || "Unable to refresh the report.");
-      }
-    } catch (e) {
-      console.error("Failed to load reports for range", e);
-    } finally {
-      setIsRefreshingReports(false);
-    }
   };
 
   // -------------------------------------------------------------
@@ -184,11 +192,11 @@ export default function AdminPortal() {
         fetch("/api/orders"),
         fetch("/api/sessions"),
         fetch("/api/settings"),
-        fetch(getReportsUrl(reportRange)),
+        fetch("/api/reports?range=today", { cache: "no-store" }),
         fetch("/api/customers"),
         fetch("/api/coupons"),
         fetch("/api/service-requests?status=all"),
-        fetch("/api/reviews"),
+        fetch("/api/reviews?limit=200"),
       ]);
 
       if (tRes.ok) {
@@ -233,7 +241,7 @@ export default function AdminPortal() {
     } finally {
       setLoading(false);
     }
-  }, [reportRange, getReportsUrl]);
+  }, []);
 
   // Service Request Status Handler (Feature 1)
   const handleUpdateServiceStatus = async (id: string, status: "acknowledged" | "completed" | "cancelled") => {
@@ -253,7 +261,32 @@ export default function AdminPortal() {
 
   const pendingServiceRequests = serviceRequests.filter((r) => r.status === "pending" || r.status === "acknowledged");
 
-  const filteredCustomers = useMemo(() => customers.filter((customer) => !customerSearch.trim() || customer.phone.includes(customerSearch.replace(/\D/g, "")) || customer.name?.toLowerCase().includes(customerSearch.toLowerCase())), [customers, customerSearch]);
+  const [customerSegment, setCustomerSegment] = useState<"all" | "new" | "repeat" | "loyal" | "none">("all");
+  const [customerSort, setCustomerSort] = useState<"recent" | "spent" | "visits" | "name">("recent");
+  const [customerRange, setCustomerRange] = useState<DateRangeValue>({ preset: "all", startDate: "", endDate: "" });
+  const filteredCustomers = useMemo(() => {
+    const q = customerSearch.trim().toLowerCase();
+    const digits = customerSearch.replace(/\D/g, "");
+    const bounds = rangeBounds(customerRange);
+    return customers
+      .filter((customer) => {
+        if (q && !(customer.name?.toLowerCase().includes(q) || (digits && customer.phone.includes(digits)))) return false;
+        const v = customer.total_visits || 0;
+        if (customerSegment === "new" && v !== 1) return false;
+        if (customerSegment === "repeat" && (v < 2 || v > 4)) return false;
+        if (customerSegment === "loyal" && v < 5) return false;
+        if (customerSegment === "none" && v !== 0) return false;
+        if (bounds.start && !isInRange(customer.last_visit_at, bounds)) return false;
+        return true;
+      })
+      .sort((a, b) => {
+        if (customerSort === "spent") return b.total_spent - a.total_spent;
+        if (customerSort === "visits") return b.total_visits - a.total_visits;
+        if (customerSort === "name") return (a.name || "~").localeCompare(b.name || "~");
+        return (b.last_visit_at || "").localeCompare(a.last_visit_at || "");
+      });
+  }, [customers, customerSearch, customerSegment, customerSort, customerRange]);
+  const customersPaged = usePaged(filteredCustomers, 25, `${customerSearch}|${customerSegment}|${customerSort}|${rangeQuery(customerRange)}`);
 
   const handleCreateCoupon = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -348,7 +381,7 @@ export default function AdminPortal() {
   const floorRunningRevenue = useMemo(() => tables.reduce((acc, t) => acc + (t.running_total || 0), 0), [tables]);
 
   const pendingOrders = orders.filter((o) => o.status === "placed");
-  const kitchenOrders = orders.filter((o) => o.status === "preparing" || o.status === "accepted");
+  const kitchenOrders = orders.filter((o) => o.status === "preparing" || o.status === "accepted" || o.status === "sent_to_kitchen");
   const readyOrders = orders.filter((o) => o.status === "ready");
 
   // Order status transition handler
@@ -425,24 +458,44 @@ export default function AdminPortal() {
     });
   }, [tables, tableFilter, tableCapacityFilter, tableSearchQuery]);
 
-  const [billingFilter, setBillingFilter] = useState<"all" | "unsettled" | "bill_generated" | "active" | "paid">("all");
+  const [billingFilter, setBillingFilter] = useState<"all" | "unsettled" | "bill_generated" | "active" | "paid" | "closed">("all");
   const [billingSearchQuery, setBillingSearchQuery] = useState("");
-  const [billingDateFilter, setBillingDateFilter] = useState("");
+  const [billingRange, setBillingRange] = useState<DateRangeValue>({ preset: "all", startDate: "", endDate: "" });
+  const [rangeSessions, setRangeSessions] = useState<TableSession[] | null>(null);
   const [billingPage, setBillingPage] = useState(1);
   const BILLING_PAGE_SIZE = 20;
 
+  useEffect(() => {
+    if (activeTab !== "billing" || isVerifyingAuth || billingRange.preset === "all") {
+      setRangeSessions(null);
+      return;
+    }
+    let cancelled = false;
+    fetch(`/api/sessions?${rangeQuery(billingRange)}&limit=2000`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data) setRangeSessions(data.sessions || []);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, billingRange, sessions, isVerifyingAuth]);
+
+  // "paid" = settled with money; "closed" = closed WITHOUT a bill (empty / rejected-only session).
+  const billingSource = billingRange.preset === "all" ? sessions : (rangeSessions ?? []);
   const billingStats = useMemo(() => {
     let unsettledCount = 0;
     let unsettledAmount = 0;
     let billGeneratedCount = 0;
     let activeCount = 0;
     let paidCount = 0;
+    let closedCount = 0;
 
-    for (const s of sessions) {
-      const isPaid = s.status === "paid" || s.status === "closed";
-      if (isPaid) {
-        paidCount += 1;
-      } else {
+    for (const s of billingSource) {
+      if (s.status === "paid") paidCount += 1;
+      else if (s.status === "closed" || s.status === "cancelled") closedCount += 1;
+      else {
         unsettledCount += 1;
         unsettledAmount += s.running_total || 0;
         if (s.status === "bill_generated") billGeneratedCount += 1;
@@ -451,41 +504,34 @@ export default function AdminPortal() {
     }
 
     return {
-      total: sessions.length,
+      total: billingSource.length,
       unsettledCount,
       unsettledAmount,
       billGeneratedCount,
       activeCount,
       paidCount,
+      closedCount,
     };
-  }, [sessions]);
+  }, [billingSource]);
 
   const filteredBillingSessions = useMemo(() => {
-    return sessions.filter((s) => {
-      const isPaid = s.status === "paid" || s.status === "closed";
-      if (billingFilter === "unsettled" && isPaid) return false;
+    const q = billingSearchQuery.toLowerCase().trim();
+    return billingSource.filter((s) => {
+      const isOpen = s.status === "active" || s.status === "bill_generated";
+      if (billingFilter === "unsettled" && !isOpen) return false;
       if (billingFilter === "bill_generated" && s.status !== "bill_generated") return false;
-      if (billingFilter === "active" && (isPaid || s.status === "bill_generated")) return false;
-      if (billingFilter === "paid" && !isPaid) return false;
-
-      if (billingDateFilter) {
-        const d = new Date(s.opened_at);
-        const yyyy = d.getFullYear();
-        const mm = String(d.getMonth() + 1).padStart(2, "0");
-        const dd = String(d.getDate()).padStart(2, "0");
-        if (`${yyyy}-${mm}-${dd}` !== billingDateFilter) return false;
-      }
-
-      if (billingSearchQuery.trim()) {
-        const q = billingSearchQuery.toLowerCase().trim();
+      if (billingFilter === "active" && s.status !== "active") return false;
+      if (billingFilter === "paid" && s.status !== "paid") return false;
+      if (billingFilter === "closed" && s.status !== "closed" && s.status !== "cancelled") return false;
+      if (q) {
         const tableMatch = (s.table_number || "").toLowerCase().includes(q);
         const sessionMatch = `ts-${s.session_number}`.toLowerCase().includes(q) || `${s.session_number}`.includes(q);
-        if (!tableMatch && !sessionMatch) return false;
+        const customerMatch = (s.customer_name || "").toLowerCase().includes(q) || (s.customer_phone || "").includes(q.replace(/\D/g, "") || "~");
+        if (!tableMatch && !sessionMatch && !customerMatch) return false;
       }
-
       return true;
     });
-  }, [sessions, billingFilter, billingDateFilter, billingSearchQuery]);
+  }, [billingSource, billingFilter, billingSearchQuery]);
 
   const billingTotalPages = Math.max(1, Math.ceil(filteredBillingSessions.length / BILLING_PAGE_SIZE));
   const safeBillingPage = Math.min(billingPage, billingTotalPages);
@@ -852,21 +898,77 @@ export default function AdminPortal() {
   // -------------------------------------------------------------
   // ORDERS QUEUE FILTER & SEARCH
   // -------------------------------------------------------------
+  // Orders tab: its own date-filtered list from the server (IST days)
+  const [ordersRange, setOrdersRange] = useState<DateRangeValue>({ preset: "today", startDate: "", endDate: "" });
+  const [rangeOrders, setRangeOrders] = useState<Order[]>([]);
+  const [isLoadingRangeOrders, setIsLoadingRangeOrders] = useState(false);
   const [orderStatusFilter, setOrderStatusFilter] = useState<string>("all");
   const [orderSearchQuery, setOrderSearchQuery] = useState("");
+  const [orderTableFilter, setOrderTableFilter] = useState<string>("all");
+  const [orderSort, setOrderSort] = useState<"newest" | "oldest" | "amount_desc" | "amount_asc">("newest");
+
+  useEffect(() => {
+    if (activeTab !== "orders" || isVerifyingAuth) return;
+    let cancelled = false;
+    setIsLoadingRangeOrders(true);
+    fetch(`/api/orders?${rangeQuery(ordersRange)}&limit=5000`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data) setRangeOrders(data.orders || []);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setIsLoadingRangeOrders(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // `orders` changes on every background refresh / status update, which re-syncs this list too.
+  }, [activeTab, ordersRange, orders, isVerifyingAuth]);
+
+  const orderStatusCounts = useMemo(() => {
+    const counts: Record<string, number> = { all: rangeOrders.length, active: 0 };
+    for (const o of rangeOrders) {
+      counts[o.status] = (counts[o.status] || 0) + 1;
+      if (["accepted", "sent_to_kitchen", "preparing"].includes(o.status)) counts.active += 1;
+    }
+    return counts;
+  }, [rangeOrders]);
 
   const filteredOrders = useMemo(() => {
-    return orders.filter((o) => {
-      if (orderStatusFilter !== "all" && o.status !== orderStatusFilter) return false;
-      if (orderSearchQuery.trim()) {
-        const q = orderSearchQuery.toLowerCase();
-        const numMatch = String(o.order_number).includes(q);
-        const tableMatch = o.table_number?.toLowerCase().includes(q);
-        if (!numMatch && !tableMatch) return false;
+    const q = orderSearchQuery.toLowerCase().trim();
+    const rows = rangeOrders.filter((o) => {
+      if (orderStatusFilter === "active") {
+        if (!["accepted", "sent_to_kitchen", "preparing"].includes(o.status)) return false;
+      } else if (orderStatusFilter !== "all" && o.status !== orderStatusFilter) return false;
+      if (orderTableFilter !== "all" && (o.table_number || "") !== orderTableFilter) return false;
+      if (q) {
+        const haystack = [
+          `ord-${o.order_number}`,
+          String(o.order_number),
+          o.table_number,
+          o.customer_name,
+          o.customer_phone,
+          o.notes,
+          ...(o.items || []).map((it) => it.item_name),
+        ].filter(Boolean).join(" ").toLowerCase();
+        if (!haystack.includes(q)) return false;
       }
       return true;
     });
-  }, [orders, orderStatusFilter, orderSearchQuery]);
+    return rows.sort((a, b) => {
+      if (orderSort === "oldest") return a.created_at.localeCompare(b.created_at);
+      if (orderSort === "amount_desc") return (b.subtotal || 0) - (a.subtotal || 0);
+      if (orderSort === "amount_asc") return (a.subtotal || 0) - (b.subtotal || 0);
+      return b.created_at.localeCompare(a.created_at);
+    });
+  }, [rangeOrders, orderStatusFilter, orderSearchQuery, orderTableFilter, orderSort]);
+
+  const filteredOrdersValue = useMemo(() => filteredOrders.filter((o) => o.status !== "rejected").reduce((sum, o) => sum + (o.subtotal || 0), 0), [filteredOrders]);
+  const filteredValidCount = useMemo(() => filteredOrders.filter((o) => o.status !== "rejected").length, [filteredOrders]);
+  const orderTableOptions = useMemo(() => [...new Set(rangeOrders.map((o) => o.table_number || "").filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), [rangeOrders]);
+  const ordersPaged = usePaged(filteredOrders, 25, `${orderStatusFilter}|${orderSearchQuery}|${orderTableFilter}|${orderSort}|${rangeQuery(ordersRange)}`);
+  const ordersFiltersActive = orderStatusFilter !== "all" || orderSearchQuery.trim() !== "" || orderTableFilter !== "all" || orderSort !== "newest";
 
   // -------------------------------------------------------------
   // BILLING & INVOICE MANAGEMENT
@@ -956,7 +1058,9 @@ export default function AdminPortal() {
       const res = await fetch(`/api/sessions/${session.id}`);
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || "Could not load the dining session.");
-      setSessionDetail(d.session);
+      // The API returns one flat object (session fields + orders + invoice); keep the modal's {session, orders, invoice} shape.
+      const detail = d.session ?? {};
+      setSessionDetail({ session: detail, orders: Array.isArray(detail.orders) ? detail.orders : [], invoice: detail.invoice ?? undefined });
       if (d.session.invoice) {
         setGeneratedInvoice(d.session.invoice);
         if (d.session.status === "paid") {
@@ -970,9 +1074,9 @@ export default function AdminPortal() {
     }
   };
 
-  const hasBillableOrders = Boolean(sessionDetail?.orders.some((order) => isBillableOrderStatus(order.status)));
+  const hasBillableOrders = Boolean(sessionDetail?.orders?.some((order) => isBillableOrderStatus(order.status)));
   const canCloseUnbillableSession = Boolean(
-    sessionDetail &&
+    sessionDetail?.session &&
     !hasBillableOrders &&
     (sessionDetail.session.status === "active" || sessionDetail.session.status === "bill_generated"),
   );
@@ -1537,6 +1641,22 @@ export default function AdminPortal() {
               </button>
 
               <button
+                onClick={() => { setActiveTab("expenses"); setMobileSidebarOpen(false); }}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold transition ${activeTab === "expenses"
+                    ? "bg-[#ff7a00] text-white shadow-md shadow-[#ff7a00]/20"
+                    : "hover:bg-[#292929] text-stone-300 hover:text-white"
+                  }`}
+              >
+                <div className="flex items-center gap-3">
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="2" y="5" width="20" height="14" rx="2" />
+                    <path d="M2 10h20M6 15h4" />
+                  </svg>
+                  <span>Expense Desk</span>
+                </div>
+              </button>
+
+              <button
                 onClick={() => { setActiveTab("reports"); setMobileSidebarOpen(false); }}
                 className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold transition ${activeTab === "reports"
                     ? "bg-[#ff7a00] text-white shadow-md shadow-[#ff7a00]/20"
@@ -1806,6 +1926,22 @@ export default function AdminPortal() {
             </button>
 
             <button
+              onClick={() => setActiveTab("expenses")}
+              className={`w-full flex items-center justify-between px-4 py-3 rounded-2xl font-bold transition ${activeTab === "expenses"
+                  ? "bg-[#ff7a00] text-white shadow-md shadow-[#ff7a00]/20"
+                  : "hover:bg-[#292929] text-stone-300 hover:text-white"
+                }`}
+            >
+              <div className="flex items-center gap-3">
+                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="2" y="5" width="20" height="14" rx="2" />
+                  <path d="M2 10h20M6 15h4" />
+                </svg>
+                <span>Expense Desk</span>
+              </div>
+            </button>
+
+            <button
               onClick={() => setActiveTab("reports")}
               className={`w-full flex items-center justify-between px-4 py-3 rounded-2xl font-bold transition ${activeTab === "reports"
                   ? "bg-[#ff7a00] text-white shadow-md shadow-[#ff7a00]/20"
@@ -1957,6 +2093,8 @@ export default function AdminPortal() {
                   ? "Live Orders Queue"
                   : activeTab === "billing"
                   ? "Billing & Settlement"
+                  : activeTab === "expenses"
+                  ? "Expense Desk"
                   : activeTab === "reports"
                   ? "Analytics & Performance"
                   : activeTab === "prebookings"
@@ -2062,7 +2200,7 @@ export default function AdminPortal() {
                       Z CAFE &amp; RESTRO • LIVE SHIFT
                     </span>
                     <span className="text-[11px] font-mono text-stone-400">
-                      Floor Ops ID #{new Date().toISOString().slice(0, 10).replace(/-/g, "")}
+                      Floor Ops ID #{istDateKey(new Date()).replace(/-/g, "")}
                     </span>
                   </div>
                   <h2 className="mt-2 text-xl sm:text-2xl lg:text-3xl font-display font-black tracking-tight text-white">
@@ -2186,9 +2324,11 @@ export default function AdminPortal() {
                   <span className="h-2 w-2 rounded-full bg-stone-400" />
                 </div>
                 <div className="text-3xl font-black font-mono text-stone-900 mt-1">
-                  {reports?.today_orders ?? orders.length}
+                  {reports?.today_orders ?? 0}
                 </div>
-                <span className="text-[11px] text-stone-500 font-medium">Recorded tickets</span>
+                <span className="text-[11px] text-stone-500 font-medium">
+                  {inr(reports?.order_value)} value · excl. {reports?.cancelled_orders ?? 0} rejected
+                </span>
               </div>
 
               {/* 7. Today Sales */}
@@ -2200,11 +2340,15 @@ export default function AdminPortal() {
                   <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
                 </div>
                 <div className="text-2xl sm:text-3xl font-black font-mono text-amber-300 mt-1">
-                  ₹{(reports?.today_sales ?? 0).toLocaleString("en-IN")}
+                  {inr(reports?.collected_amount ?? reports?.today_sales ?? 0)}
                 </div>
-                <span className="text-[11px] text-stone-400 font-medium">Settled revenue</span>
+                <span className="text-[11px] text-stone-400 font-medium">
+                  Collected today · {reports?.paid_bills_count ?? 0} paid bills
+                </span>
               </div>
             </div>
+
+            <BillingHealthAlerts compact onOpenSession={(id) => { const sess = sessions.find((x) => x.id === id); if (sess) openBillingModal(sess); else setActiveTab("billing"); }} />
 
             {/* Real-time Table Service Concierge Requests (Feature 1) */}
             {pendingServiceRequests.length > 0 && (
@@ -2488,158 +2632,139 @@ export default function AdminPortal() {
         {/* TAB 2: ORDERS MANAGEMENT QUEUE - Full Width */}
         {/* ============================================================= */}
         {activeTab === "orders" && (
-          <div className="space-y-6 pt-6 w-full">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <h2 className="text-xl font-display font-black text-stone-900">
-                  Customer Orders Queue &amp; History
-                </h2>
-                <p className="text-xs text-stone-500 mt-0.5">
-                  Track full order lifecycle from customer QR scan to kitchen and service.
-                </p>
-              </div>
-
-              {/* Status Filters */}
-              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
-                <input
-                  type="text"
-                  placeholder="Search order # or table..."
-                  value={orderSearchQuery}
-                  onChange={(e) => setOrderSearchQuery(e.target.value)}
-                  className="px-3.5 py-2 text-xs rounded-xl border border-stone-300 bg-white outline-none focus:border-[#ff7a00]"
+          <div className="w-full space-y-5 pt-6">
+            <SectionHeader
+              eyebrow="Order history"
+              title="Orders"
+              description={`Every QR order with its status. Showing ${rangeLabel(ordersRange)} (India time).`}
+              actions={
+                <ExportButton
+                  disabled={!filteredOrders.length}
+                  onClick={() =>
+                    downloadCsv(
+                      `zcafe-orders-${istDateKey(new Date())}.csv`,
+                      ["Order #", "Date & time (IST)", "Table", "Customer", "Phone", "Status", "Items", "Amount", "Discount", "Notes"],
+                      filteredOrders.map((o) => [
+                        `ORD-${o.order_number}`,
+                        formatIstDateTime(o.created_at),
+                        o.table_number || "",
+                        o.customer_name || "",
+                        o.customer_phone || "",
+                        ORDER_STATUS_META[o.status]?.label ?? o.status,
+                        (o.items || []).map((it) => `${it.quantity}x ${it.item_name}`).join("; "),
+                        o.subtotal,
+                        o.discount ?? 0,
+                        o.notes || "",
+                      ]),
+                    )
+                  }
                 />
-                <select
-                  value={orderStatusFilter}
-                  onChange={(e) => setOrderStatusFilter(e.target.value)}
-                  className="px-3 py-2 text-xs rounded-xl border border-stone-300 bg-white font-bold outline-none"
-                >
-                  <option value="all">All Statuses ({orders.length})</option>
-                  <option value="placed">Awaiting Approval ({pendingOrders.length})</option>
-                  <option value="accepted">Accepted</option>
-                  <option value="preparing">Cooking</option>
-                  <option value="ready">Ready to Serve</option>
-                  <option value="completed">Completed</option>
-                  <option value="rejected">Rejected</option>
-                </select>
-              </div>
+              }
+            />
+
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <StatCard label="Orders (valid)" value={filteredValidCount.toLocaleString("en-IN")} hint={`${filteredOrders.length} shown incl. rejected`} />
+              <StatCard label="Order value" value={inr(filteredOrdersValue)} hint="excl. rejected, before tax" />
+              <StatCard label="Avg order" value={inr(filteredValidCount ? filteredOrdersValue / filteredValidCount : 0)} hint="value ÷ valid orders" />
+              <StatCard tone={(orderStatusCounts.placed ?? 0) > 0 ? "warn" : "default"} label="Need approval" value={(orderStatusCounts.placed ?? 0).toLocaleString("en-IN")} hint={`${orderStatusCounts.active ?? 0} in kitchen`} />
             </div>
 
-            <div className="bg-white rounded-3xl border border-[#e8e8e8] shadow-sm overflow-hidden w-full">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-[#f7f7f7] border-b border-[#e8e8e8] text-stone-600 text-xs font-bold uppercase tracking-wider">
-                    <tr>
-                      <th className="py-4 px-5">Order #</th>
-                      <th className="py-4 px-5">Table</th>
-                      <th className="py-4 px-5">Items Ordered</th>
-                      <th className="py-4 px-5">Customer Notes</th>
-                      <th className="py-4 px-5">Amount</th>
-                      <th className="py-4 px-5">Status</th>
-                      <th className="py-4 px-5 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-stone-100 text-stone-800">
-                    {filteredOrders.length === 0 ? (
+            <FilterBar
+              resultText={isLoadingRangeOrders && rangeOrders.length === 0 ? "Loading orders…" : `${filteredOrders.length.toLocaleString("en-IN")} of ${rangeOrders.length.toLocaleString("en-IN")} orders in ${rangeLabel(ordersRange)}`}
+              canClear={ordersFiltersActive}
+              onClear={() => { setOrderStatusFilter("all"); setOrderSearchQuery(""); setOrderTableFilter("all"); setOrderSort("newest"); }}
+            >
+              <DateRangeFilter value={ordersRange} onChange={setOrdersRange} />
+              <div className="flex w-full flex-wrap items-center gap-2.5">
+                <SearchInput value={orderSearchQuery} onChange={setOrderSearchQuery} placeholder="Order #, table, dish, customer…" />
+                <SelectFilter label="Table" value={orderTableFilter} onChange={setOrderTableFilter} options={[{ value: "all", label: "All tables" }, ...orderTableOptions.map((t) => ({ value: t, label: t }))]} />
+                <SelectFilter label="Sort" value={orderSort} onChange={setOrderSort} options={[{ value: "newest", label: "Newest first" }, { value: "oldest", label: "Oldest first" }, { value: "amount_desc", label: "Highest amount" }, { value: "amount_asc", label: "Lowest amount" }]} />
+              </div>
+              <ChipGroup
+                ariaLabel="Order status"
+                value={orderStatusFilter}
+                onChange={setOrderStatusFilter}
+                options={[
+                  { value: "all", label: "All", count: orderStatusCounts.all ?? 0 },
+                  { value: "placed", label: "Awaiting approval", count: orderStatusCounts.placed ?? 0, dot: "bg-amber-500" },
+                  { value: "active", label: "In kitchen", count: orderStatusCounts.active ?? 0, dot: "bg-violet-500" },
+                  { value: "ready", label: "Ready", count: orderStatusCounts.ready ?? 0, dot: "bg-emerald-500" },
+                  { value: "completed", label: "Completed", count: orderStatusCounts.completed ?? 0, dot: "bg-stone-400" },
+                  { value: "rejected", label: "Rejected", count: orderStatusCounts.rejected ?? 0, dot: "bg-rose-500" },
+                ]}
+              />
+            </FilterBar>
+
+            <div className="adm-card w-full overflow-hidden">
+              {filteredOrders.length === 0 ? (
+                <EmptyState title={isLoadingRangeOrders ? "Loading orders…" : "No orders match these filters"} text="Try another date range or clear the filters." />
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="adm-table">
+                    <thead>
                       <tr>
-                        <td colSpan={7} className="py-12 text-center text-xs text-stone-500">
-                          No orders matching current filter.
-                        </td>
+                        <th>Order</th>
+                        <th>Time (IST)</th>
+                        <th>Table</th>
+                        <th>Items</th>
+                        <th className="num">Amount</th>
+                        <th>Status</th>
+                        <th className="text-right">Actions</th>
                       </tr>
-                    ) : (
-                      filteredOrders.map((ord) => (
-                        <tr key={ord.id} className="hover:bg-stone-50/70 transition">
-                          <td className="py-4 px-5 font-mono font-bold text-xs">
-                            #ORD-{ord.order_number}
+                    </thead>
+                    <tbody>
+                      {ordersPaged.rows.map((ord) => (
+                        <tr key={ord.id} className={ord.status === "rejected" ? "opacity-60" : undefined}>
+                          <td className="whitespace-nowrap font-mono text-xs font-bold text-stone-900">#ORD-{ord.order_number}</td>
+                          <td className="whitespace-nowrap text-xs text-stone-600">
+                            <div className="font-bold text-stone-800">{formatIstTime(ord.created_at)}</div>
+                            <div>{new Date(ord.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}</div>
                           </td>
-                          <td className="py-4 px-5 font-display font-bold text-stone-900">
-                            {ord.table_number || "Table"}
+                          <td className="whitespace-nowrap">
+                            <div className="font-display font-bold text-stone-900">{ord.table_number || "Table"}</div>
+                            {ord.customer_name && <div className="text-[11px] text-stone-500">{ord.customer_name}</div>}
                           </td>
-                          <td className="py-4 px-5">
-                            <div className="space-y-1 text-xs">
+                          <td className="min-w-[220px]">
+                            <div className="space-y-0.5 text-xs">
                               {ord.items?.map((it) => (
                                 <div key={it.id}>
-                                  <span className="font-black text-[#ff7a00]">
-                                    {it.quantity}×
-                                  </span>{" "}
-                                  <span className="font-semibold text-stone-800">{it.item_name}</span>
-                                  <span className="text-stone-400 ml-1">(₹{it.line_total})</span>
+                                  <span className="font-black text-[#ff7a00]">{it.quantity}×</span> <span className="font-semibold text-stone-800">{it.item_name}</span>
+                                  <span className="ml-1 text-stone-400">₹{it.line_total}</span>
                                 </div>
                               ))}
+                              {ord.notes && <div className="mt-1 rounded-lg bg-amber-50 px-2 py-1 text-[11px] text-amber-900">Note: {ord.notes}</div>}
                             </div>
                           </td>
-                          <td className="py-4 px-5 text-xs text-stone-500 max-w-xs truncate">
-                            {ord.notes || "—"}
+                          <td className={`num whitespace-nowrap font-black ${ord.status === "rejected" ? "text-stone-400 line-through" : "text-stone-900"}`}>
+                            {inr(ord.subtotal)}
+                            {(ord.discount ?? 0) > 0 && <div className="text-[10.5px] font-semibold text-emerald-700">−{inr(ord.discount)} coupon</div>}
                           </td>
-                          <td className="py-4 px-5 font-black text-stone-900">
-                            ₹{ord.subtotal}
-                          </td>
-                          <td className="py-4 px-5">
-                            <span
-                              className={`px-3 py-1 rounded-full text-[11px] font-black uppercase ${ord.status === "placed"
-                                  ? "bg-amber-100 text-amber-900 border border-amber-300"
-                                  : ord.status === "accepted" || ord.status === "sent_to_kitchen"
-                                    ? "bg-blue-100 text-blue-900 border border-blue-300"
-                                    : ord.status === "preparing"
-                                      ? "bg-purple-100 text-purple-900 border border-purple-300 animate-pulse"
-                                      : ord.status === "ready"
-                                        ? "bg-emerald-100 text-emerald-900 border border-emerald-300"
-                                        : ord.status === "completed"
-                                          ? "bg-stone-100 text-stone-600"
-                                          : "bg-rose-100 text-rose-800"
-                                }`}
-                            >
-                              {ord.status === "placed" ? "Awaiting Approval" : ord.status}
-                            </span>
-                          </td>
-                          <td className="py-4 px-5 text-right space-x-2 whitespace-nowrap">
+                          <td><StatusBadge status={ord.status} /></td>
+                          <td className="space-x-1.5 whitespace-nowrap text-right">
                             {ord.status === "placed" && (
                               <>
-                                <button
-                                  onClick={() => handleUpdateOrderStatus(ord.id, "accepted")}
-                                  className="px-3 py-1.5 bg-emerald-600 text-white rounded-xl text-xs font-bold hover:bg-emerald-700 transition"
-                                >
-                                  Accept
-                                </button>
-                                <button
-                                  onClick={() => handleUpdateOrderStatus(ord.id, "rejected")}
-                                  className="px-3 py-1.5 bg-rose-100 text-rose-800 rounded-xl text-xs font-bold hover:bg-rose-200 transition"
-                                >
-                                  Reject
-                                </button>
+                                <button onClick={() => handleUpdateOrderStatus(ord.id, "accepted")} className="rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-emerald-700">Accept</button>
+                                <button onClick={() => handleUpdateOrderStatus(ord.id, "rejected")} className="rounded-xl bg-rose-100 px-3 py-1.5 text-xs font-bold text-rose-800 transition hover:bg-rose-200">Reject</button>
                               </>
                             )}
-                            {ord.status === "accepted" && (
-                              <button
-                                onClick={() => handleUpdateOrderStatus(ord.id, "preparing")}
-                                className="px-3 py-1.5 bg-purple-600 text-white rounded-xl text-xs font-bold hover:bg-purple-700 transition"
-                              >
-                                Start Prep
-                              </button>
+                            {(ord.status === "accepted" || ord.status === "sent_to_kitchen") && (
+                              <button onClick={() => handleUpdateOrderStatus(ord.id, "preparing")} className="rounded-xl bg-violet-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-violet-700">Start prep</button>
                             )}
                             {ord.status === "preparing" && (
-                              <button
-                                onClick={() => handleUpdateOrderStatus(ord.id, "ready")}
-                                className="px-3 py-1.5 bg-blue-600 text-white rounded-xl text-xs font-bold hover:bg-blue-700 transition"
-                              >
-                                Mark Ready
-                              </button>
+                              <button onClick={() => handleUpdateOrderStatus(ord.id, "ready")} className="rounded-xl bg-sky-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-sky-700">Mark ready</button>
                             )}
                             {ord.status === "ready" && (
-                              <button
-                                onClick={() => handleUpdateOrderStatus(ord.id, "completed")}
-                                className="px-3 py-1.5 bg-[#1c1c1c] text-white rounded-xl text-xs font-bold hover:bg-stone-800 transition"
-                              >
-                                Served
-                              </button>
+                              <button onClick={() => handleUpdateOrderStatus(ord.id, "completed")} className="rounded-xl bg-stone-900 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-stone-700">Served</button>
                             )}
                           </td>
                         </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
+            <Pagination page={ordersPaged.page} pageCount={ordersPaged.pageCount} onPage={ordersPaged.setPage} total={filteredOrders.length} pageSize={25} />
           </div>
         )}
 
@@ -4276,133 +4401,63 @@ export default function AdminPortal() {
         )}
 
         {/* ============================================================= */}
+        {/* EXPENSE DESK */}
+        {/* ============================================================= */}
+        {activeTab === "expenses" && <ExpensesPanel onToast={showToast} />}
+
+        {/* ============================================================= */}
         {/* TAB 5: BILLING & PAYMENT SETTLEMENT - Full Width */}
         {/* ============================================================= */}
         {activeTab === "billing" && (
-          <div className="space-y-6 pt-6 w-full">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-              <div>
-                <h2 className="text-xl font-display font-black text-stone-900">
-                  Table Billing &amp; Payment Settlement
-                </h2>
-                <p className="text-xs text-stone-500 mt-0.5">
-                  Generate final GST tax bills, record payments (Cash, UPI, Card), and free tables automatically.
-                </p>
-              </div>
+          <div className="w-full space-y-5 pt-6">
+            <SectionHeader
+              eyebrow="Bills & payments"
+              title="Billing"
+              description="Generate GST bills, record payment (cash, UPI, card) and free the table. A paid bill is locked and the table closes automatically."
+              actions={
+                <ExportButton
+                  disabled={!filteredBillingSessions.length}
+                  onClick={() =>
+                    downloadCsv(
+                      `zcafe-billing-${istDateKey(new Date())}.csv`,
+                      ["Session", "Table", "Opened (IST)", "Closed (IST)", "Status", "Orders", "Running total", "Customer", "Phone"],
+                      filteredBillingSessions.map((x) => [`TS-${x.session_number}`, x.table_number || "", formatIstDateTime(x.opened_at), x.closed_at ? formatIstDateTime(x.closed_at) : "", x.status, x.orders_count ?? 0, x.running_total ?? 0, x.customer_name || "", x.customer_phone || ""]),
+                    )
+                  }
+                />
+              }
+            />
 
-              <div className="flex flex-wrap items-center gap-2.5">
-                <div className="px-3.5 py-2 rounded-2xl bg-amber-50 border border-amber-200 text-xs">
-                  <span className="text-amber-700 font-semibold">Unsettled: </span>
-                  <span className="font-black text-amber-900">{billingStats.unsettledCount}</span>
-                  <span className="text-amber-700 font-mono font-bold ml-1.5">
-                    (₹{billingStats.unsettledAmount.toLocaleString("en-IN")})
-                  </span>
-                </div>
-                <div className="px-3.5 py-2 rounded-2xl bg-stone-100 border border-stone-200 text-xs">
-                  <span className="text-stone-600 font-semibold">Settled: </span>
-                  <span className="font-black text-stone-900">{billingStats.paidCount}</span>
-                </div>
-              </div>
+            <BillingHealthAlerts onOpenSession={(id) => { const sess = billingSource.find((x) => x.id === id) ?? sessions.find((x) => x.id === id); if (sess) openBillingModal(sess); }} />
+
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <StatCard tone={billingStats.unsettledCount > 0 ? "warn" : "default"} label="Open bills" value={billingStats.unsettledCount} hint={`${inr(billingStats.unsettledAmount)} not yet paid`} />
+              <StatCard label="Bill generated" value={billingStats.billGeneratedCount} hint="waiting for payment" />
+              <StatCard tone="good" label="Paid" value={billingStats.paidCount} hint="settled & locked" />
+              <StatCard label="Closed, no bill" value={billingStats.closedCount} hint="empty / rejected-only" />
             </div>
 
-            {/* Filters & Search Toolbar */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white p-3.5 sm:p-4 rounded-3xl border border-[#e8e8e8] shadow-sm">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <div className="relative min-w-[200px] sm:min-w-[240px]">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-stone-400">
-                    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <circle cx="11" cy="11" r="8" />
-                      <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                    </svg>
-                  </div>
-                  <input
-                    type="text"
-                    placeholder="Search table or TS-session..."
-                    value={billingSearchQuery}
-                    onChange={(e) => {
-                      setBillingSearchQuery(e.target.value);
-                      setBillingPage(1);
-                    }}
-                    className="w-full pl-9 pr-8 py-2 text-xs rounded-2xl border border-stone-200 bg-stone-50/70 focus:bg-white focus:border-[#ff7a00] outline-none transition"
-                  />
-                  {billingSearchQuery && (
-                    <button
-                      onClick={() => {
-                        setBillingSearchQuery("");
-                        setBillingPage(1);
-                      }}
-                      className="absolute inset-y-0 right-0 pr-3 flex items-center text-stone-400 hover:text-stone-600 text-xs"
-                    >
-                      ✕
-                    </button>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  <input
-                    type="date"
-                    value={billingDateFilter}
-                    onChange={(e) => {
-                      setBillingDateFilter(e.target.value);
-                      setBillingPage(1);
-                    }}
-                    className="px-3 py-2 text-xs rounded-2xl border border-stone-200 bg-stone-50/70 focus:bg-white focus:border-[#ff7a00] outline-none transition text-stone-700 font-medium"
-                  />
-                  {billingDateFilter && (
-                    <button
-                      onClick={() => {
-                        setBillingDateFilter("");
-                        setBillingPage(1);
-                      }}
-                      className="px-2.5 py-2 rounded-2xl text-xs font-bold bg-stone-100 hover:bg-stone-200 text-stone-600 transition"
-                      title="Clear date filter"
-                    >
-                      ✕
-                    </button>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1 bg-stone-100/90 p-1 rounded-2xl border border-stone-200/80 text-xs font-bold">
-                  <button
-                    onClick={() => { setBillingFilter("all"); setBillingPage(1); }}
-                    className={`px-3 py-1.5 rounded-xl transition ${billingFilter === "all" ? "bg-white text-stone-900 shadow-sm" : "text-stone-600 hover:text-stone-900"}`}
-                  >
-                    All ({billingStats.total})
-                  </button>
-                  <button
-                    onClick={() => { setBillingFilter("unsettled"); setBillingPage(1); }}
-                    className={`px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 ${billingFilter === "unsettled" ? "bg-white text-amber-900 shadow-sm font-black" : "text-stone-600 hover:text-stone-900"}`}
-                  >
-                    <span className="w-2 h-2 rounded-full bg-amber-500" />
-                    <span>Unsettled ({billingStats.unsettledCount})</span>
-                  </button>
-                  <button
-                    onClick={() => { setBillingFilter("bill_generated"); setBillingPage(1); }}
-                    className={`px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 ${billingFilter === "bill_generated" ? "bg-white text-purple-900 shadow-sm font-black" : "text-stone-600 hover:text-stone-900"}`}
-                  >
-                    <span className="w-2 h-2 rounded-full bg-purple-500" />
-                    <span>Bill Generated ({billingStats.billGeneratedCount})</span>
-                  </button>
-                  <button
-                    onClick={() => { setBillingFilter("active"); setBillingPage(1); }}
-                    className={`px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 ${billingFilter === "active" ? "bg-white text-emerald-900 shadow-sm font-black" : "text-stone-600 hover:text-stone-900"}`}
-                  >
-                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                    <span>Active ({billingStats.activeCount})</span>
-                  </button>
-                  <button
-                    onClick={() => { setBillingFilter("paid"); setBillingPage(1); }}
-                    className={`px-3 py-1.5 rounded-xl transition ${billingFilter === "paid" ? "bg-white text-stone-900 shadow-sm font-black" : "text-stone-600 hover:text-stone-900"}`}
-                  >
-                    Paid ({billingStats.paidCount})
-                  </button>
-                </div>
-              </div>
-
-              <div className="text-xs text-stone-500 font-medium">
-                Showing {filteredBillingSessions.length === 0 ? 0 : (safeBillingPage - 1) * BILLING_PAGE_SIZE + 1}–{Math.min(safeBillingPage * BILLING_PAGE_SIZE, filteredBillingSessions.length)} of {filteredBillingSessions.length}
-              </div>
-            </div>
+            <FilterBar
+              resultText={`${filteredBillingSessions.length} of ${billingStats.total} table sessions · ${billingRange.preset === "all" ? "latest 200 sessions" : rangeLabel(billingRange)}`}
+              canClear={billingFilter !== "all" || billingSearchQuery.trim() !== "" || billingRange.preset !== "all"}
+              onClear={() => { setBillingFilter("all"); setBillingSearchQuery(""); setBillingRange({ preset: "all", startDate: "", endDate: "" }); setBillingPage(1); }}
+            >
+              <DateRangeFilter value={billingRange} onChange={(v) => { setBillingRange(v); setBillingPage(1); }} presets={["all", "today", "yesterday", "week", "30days", "month", "custom"]} />
+              <SearchInput value={billingSearchQuery} onChange={(v) => { setBillingSearchQuery(v); setBillingPage(1); }} placeholder="Table, TS-number, customer…" />
+              <ChipGroup
+                ariaLabel="Bill status"
+                value={billingFilter}
+                onChange={(v) => { setBillingFilter(v); setBillingPage(1); }}
+                options={[
+                  { value: "all", label: "All", count: billingStats.total },
+                  { value: "unsettled", label: "Open", count: billingStats.unsettledCount, dot: "bg-amber-500" },
+                  { value: "active", label: "Dining", count: billingStats.activeCount, dot: "bg-emerald-500" },
+                  { value: "bill_generated", label: "Bill generated", count: billingStats.billGeneratedCount, dot: "bg-violet-500" },
+                  { value: "paid", label: "Paid", count: billingStats.paidCount, dot: "bg-stone-500" },
+                  { value: "closed", label: "Closed, no bill", count: billingStats.closedCount, dot: "bg-stone-300" },
+                ]}
+              />
+            </FilterBar>
 
             {paginatedBillingSessions.length === 0 ? (
               <div className="bg-white rounded-3xl border border-[#e8e8e8] p-12 text-center">
@@ -4412,7 +4467,8 @@ export default function AdminPortal() {
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-5 w-full">
                 {paginatedBillingSessions.map((session) => {
-                  const isPaid = session.status === "paid" || session.status === "closed";
+                  const isPaid = session.status === "paid" || session.status === "closed" || session.status === "cancelled";
+                  const statusText = session.status === "paid" ? "paid" : session.status === "closed" || session.status === "cancelled" ? "closed · no bill" : session.status.replace("_", " ");
                   return (
                     <div
                       key={session.id}
@@ -4431,12 +4487,13 @@ export default function AdminPortal() {
                                   : "bg-emerald-100 text-emerald-900 border border-emerald-200"
                               }`}
                           >
-                            {session.status.replace("_", " ")}
+                            {statusText}
                           </span>
                         </div>
 
                         <div className="text-xs font-mono text-stone-500 mb-3">
-                          Session TS-{session.session_number} • Opened {new Date(session.opened_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                          TS-{session.session_number} • {formatIstDateTime(session.opened_at)}
+                          {session.customer_name && <div className="font-sans font-semibold text-stone-700">{session.customer_name}</div>}
                         </div>
 
                         <div className="p-3.5 bg-[#f7f7f7] rounded-2xl space-y-1.5 text-xs">
@@ -4461,7 +4518,7 @@ export default function AdminPortal() {
                               : "bg-[#1c1c1c] hover:bg-[#ff7a00] text-white"
                             }`}
                         >
-                          <span>{isPaid ? "View Closed Invoice" : "Generate Bill & Settle"}</span>
+                          <span>{session.status === "paid" ? "View paid bill (locked)" : isPaid ? "View session" : "Generate Bill & Settle"}</span>
                         </button>
                       </div>
                     </div>
@@ -4500,941 +4557,75 @@ export default function AdminPortal() {
         {/* ============================================================= */}
         {/* TAB 6: REPORTS & ANALYTICS - Full Width */}
         {/* ============================================================= */}
-        {activeTab === "reports" && (() => {
-          const totalPayments = (reports?.payment_methods?.cash ?? 0) + (reports?.payment_methods?.upi ?? 0) + (reports?.payment_methods?.card ?? 0);
-          const cashAmount = reports?.payment_methods?.cash ?? 0;
-          const upiAmount = reports?.payment_methods?.upi ?? 0;
-          const cardAmount = reports?.payment_methods?.card ?? 0;
-
-          const cashPct = totalPayments > 0 ? (cashAmount / totalPayments) * 100 : 0;
-          const upiPct = totalPayments > 0 ? (upiAmount / totalPayments) * 100 : 0;
-          const cardPct = totalPayments > 0 ? (cardAmount / totalPayments) * 100 : 0;
-
-          const topItems = reports?.top_items ?? [];
-          const maxItemQty = topItems.length > 0 ? Math.max(...topItems.map((i) => i.quantity), 1) : 1;
-
-          const hourlySales = reports?.hourly_sales ?? [];
-          const maxHourlyOrders = hourlySales.length > 0 ? Math.max(...hourlySales.map((h) => h.orders_count), 1) : 1;
-          const peakHour = hourlySales.length > 0
-            ? hourlySales.reduce((max, h) => h.orders_count > (max?.orders_count || 0) ? h : max, hourlySales[0])
-            : null;
-
-          const categorySales = reports?.category_sales ?? [];
-          const defaultDietBreakdown: DietBreakdown = {
-            veg_quantity: 0,
-            non_veg_quantity: 0,
-            veg_revenue: 0,
-            non_veg_revenue: 0,
-            veg_percentage: 50,
-            non_veg_percentage: 50,
-            catalog_veg_count: 0,
-            catalog_non_veg_count: 0,
-            catalog_veg_percentage: 50,
-            catalog_non_veg_percentage: 50,
-            has_order_data: false,
-          };
-          const dietBreakdown: DietBreakdown = reports?.diet_breakdown ?? defaultDietBreakdown;
-          const tableSales = reports?.table_sales ?? [];
-          const maxTableRev = tableSales.length > 0 ? Math.max(...tableSales.map((t) => t.revenue), 1) : 1;
-          const taxDiscounts = reports?.tax_and_discounts ?? { total_tax_collected: 0, total_discount_given: 0, gross_subtotal: 0 };
-          const operationalMetrics = reports?.operational_metrics ?? {
-            completed_orders: 0,
-            open_kitchen_tickets: 0,
-            rejection_rate: 0,
-            settlement_rate: 0,
-            revenue_per_served_table: 0,
-          };
-          const recentCancelled = reports?.recent_cancelled ?? [];
-
-          const rangeLabels = {
-            today: "Today (Live Shift)",
-            week: "Last 7 Days (Weekly)",
-            all: "All Time (Historic)",
-            custom: customStartDate && customEndDate ? `${customStartDate} to ${customEndDate}` : "Custom Date Range",
-          };
-
-          return (
-            <div className="space-y-7 pt-6 w-full">
-              {/* Top Header with Status, Date Range Pills & Refresh Button */}
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-stone-200/70">
-                <div>
-                  <div className="flex items-center gap-2.5">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                      Live Analytics
-                    </span>
-                    <span className="text-xs text-stone-400 font-medium">
-                      Showing: <strong className="text-stone-700 font-bold">{rangeLabels[reportRange]}</strong>
-                    </span>
-                  </div>
-                  <h2 className="text-2xl font-display font-black text-stone-900 mt-1">
-                    Restaurant Performance &amp; Sales Reports
-                  </h2>
-                  <p className="text-xs text-stone-500 mt-0.5">
-                    Real-time overview of revenue, kitchen tickets, hourly rush, culinary mix, table turnover, and settlement breakdown.
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2.5 self-start lg:self-auto">
-                  {/* Range Switcher Pills */}
-                  <div className="inline-flex rounded-2xl p-1 bg-stone-100 border border-stone-200/80">
-                    <button
-                      onClick={() => handleReportRangeChange("today")}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${reportRange === "today"
-                          ? "bg-white text-stone-900 shadow-xs"
-                          : "text-stone-600 hover:text-stone-900"
-                        }`}
-                    >
-                      Today
-                    </button>
-                    <button
-                      onClick={() => handleReportRangeChange("week")}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${reportRange === "week"
-                          ? "bg-white text-stone-900 shadow-xs"
-                          : "text-stone-600 hover:text-stone-900"
-                        }`}
-                    >
-                      Last 7 Days
-                    </button>
-                    <button
-                      onClick={() => handleReportRangeChange("all")}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${reportRange === "all"
-                          ? "bg-white text-stone-900 shadow-xs"
-                          : "text-stone-600 hover:text-stone-900"
-                        }`}
-                    >
-                      All Time
-                    </button>
-                    <button
-                      onClick={() => {
-                        setIsCustomRangeFormOpen(true);
-                        if (!customStartDate || !customEndDate) {
-                          const today = new Date().toISOString().slice(0, 10);
-                          setCustomStartDate(today);
-                          setCustomEndDate(today);
-                        }
-                      }}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${reportRange === "custom"
-                          ? "bg-white text-stone-900 shadow-xs"
-                          : "text-stone-600 hover:text-stone-900"
-                        }`}
-                    >
-                      Custom
-                    </button>
-                  </div>
-
-                  {isCustomRangeFormOpen && (
-                    <div className="flex flex-wrap items-end gap-2 rounded-2xl border border-stone-200 bg-stone-50 p-2">
-                      <label className="grid gap-1 text-[10px] font-bold uppercase tracking-wide text-stone-500">
-                        From
-                        <input aria-label="Report start date" type="date" value={customStartDate} max={customEndDate || undefined} onChange={(event) => setCustomStartDate(event.target.value)} className="rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs font-medium normal-case text-stone-800 outline-none focus:border-[#ff7a00]" />
-                      </label>
-                      <label className="grid gap-1 text-[10px] font-bold uppercase tracking-wide text-stone-500">
-                        To
-                        <input aria-label="Report end date" type="date" value={customEndDate} min={customStartDate || undefined} onChange={(event) => setCustomEndDate(event.target.value)} className="rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs font-medium normal-case text-stone-800 outline-none focus:border-[#ff7a00]" />
-                      </label>
-                      <button onClick={() => handleReportRangeChange("custom")} disabled={!customStartDate || !customEndDate || isRefreshingReports} className="rounded-xl bg-stone-900 px-3 py-2 text-xs font-bold text-white transition hover:bg-stone-700 disabled:cursor-not-allowed disabled:opacity-50">
-                        Apply
-                      </button>
-                    </div>
-                  )}
-
-                  <button
-                    onClick={() => handleReportRangeChange(reportRange)}
-                    disabled={isRefreshingReports}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white border border-stone-200 hover:border-stone-300 text-stone-700 text-xs font-bold shadow-xs hover:shadow transition disabled:opacity-50"
-                  >
-                    <svg
-                      className={`w-3.5 h-3.5 text-stone-500 ${isRefreshingReports ? "animate-spin text-[#ff7a00]" : ""}`}
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      strokeWidth={2}
-                    >
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                    </svg>
-                    <span>{isRefreshingReports ? "Updating..." : "Refresh"}</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* 6 Executive KPI Metric Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 w-full">
-                {/* 1. Today's Revenue */}
-                <div className="bg-white p-5 rounded-3xl border border-stone-200/80 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-stone-500">
-                      Gross Revenue
-                    </span>
-                    <div className="w-8 h-8 rounded-xl bg-orange-50 border border-orange-100 flex items-center justify-center text-[#ff7a00]">
-                      <span className="font-bold text-xs">₹</span>
-                    </div>
-                  </div>
-                  <div className="mt-3">
-                    <div className="text-2xl font-black font-display text-stone-900 truncate">
-                      ₹{(reports?.today_sales ?? 0).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
-                    </div>
-                    <div className="flex items-center gap-1.5 mt-1 text-[10px] text-stone-500">
-                      <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                      <span className="truncate">Settled receipts</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 2. Total Orders */}
-                <div className="bg-white p-5 rounded-3xl border border-stone-200/80 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-stone-500">
-                      Kitchen Tickets
-                    </span>
-                    <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
-                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-                      </svg>
-                    </div>
-                  </div>
-                  <div className="mt-3">
-                    <div className="text-2xl font-black font-display text-stone-900">
-                      {(reports?.today_orders ?? 0).toLocaleString("en-IN")}
-                    </div>
-                    <div className="flex items-center gap-1.5 mt-1 text-[10px] text-stone-500">
-                      <span className="inline-block w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0" />
-                      <span className="truncate">Dine-in orders</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 3. Average Order Value */}
-                <div className="bg-white p-5 rounded-3xl border border-stone-200/80 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-stone-500">
-                      Avg Order Value
-                    </span>
-                    <div className="w-8 h-8 rounded-xl bg-purple-50 border border-purple-100 flex items-center justify-center text-purple-600">
-                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-                      </svg>
-                    </div>
-                  </div>
-                  <div className="mt-3">
-                    <div className="text-2xl font-black font-display text-stone-900 truncate">
-                      ₹{(reports?.average_order_value ?? 0).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
-                    </div>
-                    <div className="flex items-center gap-1.5 mt-1 text-[10px] text-stone-500">
-                      <span className="inline-block w-1.5 h-1.5 rounded-full bg-purple-500 shrink-0" />
-                      <span className="truncate">Mean spend/order</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 4. Dishes Prepared / Sold */}
-                <div className="bg-white p-5 rounded-3xl border border-stone-200/80 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-stone-500">
-                      Dishes Cooked
-                    </span>
-                    <div className="w-8 h-8 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600">
-                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-                      </svg>
-                    </div>
-                  </div>
-                  <div className="mt-3">
-                    <div className="text-2xl font-black font-display text-stone-900">
-                      {(reports?.total_items_sold ?? 0).toLocaleString("en-IN")}
-                    </div>
-                    <div className="flex items-center gap-1.5 mt-1 text-[10px] text-stone-500">
-                      <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
-                      <span className="truncate">Items served</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 5. Floor Occupancy */}
-                <div className="bg-white p-5 rounded-3xl border border-stone-200/80 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-stone-500">
-                      Floor Occupancy
-                    </span>
-                    <div className="w-8 h-8 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600">
-                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-                      </svg>
-                    </div>
-                  </div>
-                  <div className="mt-3">
-                    <div className="text-2xl font-black font-display text-stone-900">
-                      {reports?.active_tables_count ?? 0}
-                      <span className="text-sm font-semibold text-stone-400">/{reports?.total_tables_count ?? tables.length}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 mt-1 text-[10px] text-stone-500">
-                      <span className="inline-block w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" />
-                      <span className="truncate">
-                        {reports?.total_tables_count ? Math.round(((reports.active_tables_count || 0) / reports.total_tables_count) * 100) : 0}% utilization
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 6. Cancelled Tickets */}
-                <div className="bg-white p-5 rounded-3xl border border-stone-200/80 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-rose-600">
-                      Voided Tickets
-                    </span>
-                    <div className="w-8 h-8 rounded-xl bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-600">
-                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-                      </svg>
-                    </div>
-                  </div>
-                  <div className="mt-3">
-                    <div className="text-2xl font-black font-display text-rose-600">
-                      {(reports?.cancelled_orders ?? 0).toLocaleString("en-IN")}
-                    </div>
-                    <div className="flex items-center gap-1.5 mt-1 text-[10px] text-rose-500">
-                      <span className="inline-block w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
-                      <span className="truncate">Kitchen rejections</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Operational funnel and settlement health */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-                {[
-                  ["Completed tickets", operationalMetrics.completed_orders.toLocaleString("en-IN"), "Handed over to diners", "text-emerald-700", "bg-emerald-50"],
-                  ["Open kitchen queue", operationalMetrics.open_kitchen_tickets.toLocaleString("en-IN"), "Accepted through ready", "text-amber-700", "bg-amber-50"],
-                  ["Settlement rate", `${operationalMetrics.settlement_rate.toFixed(0)}%`, "Paid invoices in period", "text-blue-700", "bg-blue-50"],
-                  ["Rejection rate", `${operationalMetrics.rejection_rate.toFixed(0)}%`, "Voided kitchen tickets", "text-rose-700", "bg-rose-50"],
-                  ["Revenue / served table", `₹${operationalMetrics.revenue_per_served_table.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`, "Settled revenue efficiency", "text-purple-700", "bg-purple-50"],
-                ].map(([label, value, detail, textClass, backgroundClass]) => (
-                  <div key={label} className={`rounded-2xl border border-stone-200/80 p-4 ${backgroundClass}`}>
-                    <p className="text-[10px] font-black uppercase tracking-wider text-stone-500">{label}</p>
-                    <p className={`mt-2 text-2xl font-black ${textClass}`}>{value}</p>
-                    <p className="mt-1 text-[11px] font-medium text-stone-500">{detail}</p>
-                  </div>
-                ))}
-              </div>
-
-              {/* Hourly Dining Rush & Kitchen Demand Heatmap */}
-              <div className="bg-white rounded-3xl p-6 sm:p-7 border border-stone-200/80 shadow-xs space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <h3 className="font-display font-extrabold text-lg text-stone-900">
-                      Hourly Dining Rush &amp; Kitchen Demand
-                    </h3>
-                    <p className="text-xs text-stone-500 mt-0.5">
-                      Order volume distribution throughout operating hours (10:00 AM – 11:00 PM)
-                    </p>
-                  </div>
-                  {peakHour && peakHour.orders_count > 0 ? (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200/80 self-start sm:self-auto">
-                      <span className="w-2 h-2 rounded-full bg-[#ff7a00]" />
-                      Peak Rush: {peakHour.label} ({peakHour.orders_count} orders • ₹{peakHour.revenue.toLocaleString("en-IN")})
-                    </span>
-                  ) : (
-                    <span className="text-xs font-medium text-stone-400 self-start sm:self-auto">
-                      No peak rush recorded for this period
-                    </span>
-                  )}
-                </div>
-
-                {/* Bar Graph */}
-                <div className="pt-4 pb-2 overflow-x-auto">
-                  <div className="min-w-[620px] flex items-end justify-between gap-2 h-44 px-2 border-b border-stone-100">
-                    {hourlySales.map((h, idx) => {
-                      const heightPct = maxHourlyOrders > 0 && h.orders_count > 0
-                        ? Math.max(14, Math.round((h.orders_count / maxHourlyOrders) * 100))
-                        : 0;
-                      const hasOrders = h.orders_count > 0;
-
-                      return (
-                        <div key={idx} className="flex-1 flex flex-col items-center justify-end h-full group relative">
-                          {/* Hover Tooltip */}
-                          <div className="absolute -top-10 opacity-0 group-hover:opacity-100 transition pointer-events-none z-10 bg-stone-900 text-white text-[10px] font-bold px-2 py-1 rounded-lg shadow-md whitespace-nowrap">
-                            {h.label}: {h.orders_count} orders (₹{h.revenue.toLocaleString("en-IN")})
-                          </div>
-
-                          {/* Order Count Label Above Bar */}
-                          <span
-                            className={`text-[10px] font-bold mb-1.5 transition ${hasOrders ? "text-[#ff7a00] font-black" : "text-stone-300"
-                              }`}
-                          >
-                            {hasOrders ? h.orders_count : "·"}
-                          </span>
-
-                          {/* Bar */}
-                          <div className="w-full max-w-[28px] h-28 flex items-end justify-center">
-                            <div
-                              className={`w-full rounded-t-xl transition-all duration-500 ease-out ${hasOrders
-                                  ? "bg-gradient-to-t from-[#ff7a00] to-amber-400 shadow-xs group-hover:brightness-110"
-                                  : "bg-stone-100 h-1 rounded-full"
-                                }`}
-                              style={{ height: hasOrders ? `${heightPct}%` : "4px" }}
-                            />
-                          </div>
-
-                          {/* Hour Label */}
-                          <span className="text-[10px] text-stone-500 mt-2 font-mono whitespace-nowrap">
-                            {h.label}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="p-3.5 bg-stone-50 rounded-2xl border border-stone-200/60 flex items-center justify-between text-xs text-stone-600">
-                  <div className="flex items-center gap-2">
-                    <svg className="w-4 h-4 text-[#ff7a00] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    <span>Kitchen pacing guideline: Peak rush usually concentrates around 8:00 PM – 10:00 PM. Keep primary stations prepped ahead.</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Culinary Category Revenue & Dietary Demand Grid */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full">
-                {/* 1. Category-wise Revenue Contribution */}
-                <div className="bg-white rounded-3xl p-6 sm:p-7 border border-stone-200/80 shadow-xs flex flex-col justify-between space-y-5">
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h3 className="font-display font-extrabold text-lg text-stone-900">
-                          Culinary Category Revenue Share
-                        </h3>
-                        <p className="text-xs text-stone-500 mt-0.5">
-                          Sales contribution by menu category
-                        </p>
-                      </div>
-                      <span className="px-3 py-1 rounded-full text-xs font-bold bg-stone-100 text-stone-700">
-                        {categorySales.length} Categories
-                      </span>
-                    </div>
-
-                    {categorySales.length === 0 ? (
-                      <div className="py-10 text-center rounded-2xl bg-stone-50 border border-dashed border-stone-200 mt-4 text-xs text-stone-500">
-                        No category sales recorded yet for this period.
-                      </div>
-                    ) : (
-                      <div className="space-y-4 pt-4">
-                        {categorySales.map((cat, idx) => {
-                          const colors = [
-                            "bg-[#ff7a00]",
-                            "bg-emerald-500",
-                            "bg-blue-500",
-                            "bg-purple-500",
-                            "bg-amber-500",
-                            "bg-rose-500",
-                          ];
-                          const color = colors[idx % colors.length];
-
-                          return (
-                            <div key={idx} className="space-y-1.5">
-                              <div className="flex justify-between items-center text-xs">
-                                <div className="flex items-center gap-2">
-                                  <span className={`w-2.5 h-2.5 rounded-full ${color}`} />
-                                  <span className="font-bold text-stone-800">{cat.category_name}</span>
-                                  <span className="text-[11px] text-stone-400">({cat.items_count} items)</span>
-                                </div>
-                                <div className="flex items-center gap-2 font-mono">
-                                  <span className="text-stone-400 font-bold">{cat.percentage}%</span>
-                                  <span className="font-black text-stone-900">₹{cat.revenue.toLocaleString("en-IN")}</span>
-                                </div>
-                              </div>
-                              <div className="w-full h-2 bg-stone-100 rounded-full overflow-hidden">
-                                <div
-                                  className={`h-full ${color} rounded-full transition-all duration-500 ease-out`}
-                                  style={{ width: `${cat.percentage}%` }}
-                                />
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* 2. Dietary Preference Split (Veg vs Non-Veg Demand) */}
-                <div className="bg-white rounded-3xl p-6 sm:p-7 border border-stone-200/80 shadow-xs flex flex-col justify-between space-y-5">
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h3 className="font-display font-extrabold text-lg text-stone-900">
-                          Dietary Preference Demand
-                        </h3>
-                        <p className="text-xs text-stone-500 mt-0.5">
-                          Vegetarian vs. Non-Vegetarian culinary split
-                        </p>
-                      </div>
-                      <span className="px-3 py-1 rounded-full text-xs font-bold bg-stone-100 text-stone-700">
-                        {dietBreakdown.has_order_data
-                          ? `${dietBreakdown.veg_quantity + dietBreakdown.non_veg_quantity} Items Ordered`
-                          : "0 Items Sold (Live Menu Baseline)"}
-                      </span>
-                    </div>
-
-                    {/* Dual Segment Progress Bar */}
-                    <div className="pt-4 space-y-3">
-                      <div className="w-full h-4 bg-stone-100 rounded-full overflow-hidden flex">
-                        <div
-                          className="h-full bg-emerald-500 transition-all duration-500"
-                          style={{
-                            width: `${
-                              dietBreakdown.has_order_data
-                                ? dietBreakdown.veg_percentage
-                                : dietBreakdown.catalog_veg_percentage ?? 50
-                            }%`,
-                          }}
-                        />
-                        <div
-                          className="h-full bg-rose-500 transition-all duration-500"
-                          style={{
-                            width: `${
-                              dietBreakdown.has_order_data
-                                ? (dietBreakdown.non_veg_percentage ?? (100 - dietBreakdown.veg_percentage))
-                                : dietBreakdown.catalog_non_veg_percentage ?? 50
-                            }%`,
-                          }}
-                        />
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-3 pt-2">
-                        {/* Veg Stats */}
-                        <div className="p-3.5 bg-emerald-50/70 border border-emerald-200/70 rounded-2xl">
-                          <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-800">
-                            <span className="w-2 h-2 rounded-full bg-emerald-600" />
-                            <span>Vegetarian (VEG)</span>
-                          </div>
-                          <div className="mt-2 text-xl font-black text-emerald-900">
-                            {dietBreakdown.has_order_data
-                              ? `${dietBreakdown.veg_percentage}%`
-                              : `${dietBreakdown.catalog_veg_percentage ?? 0}% (Catalog)`}
-                          </div>
-                          <div className="text-[11px] text-emerald-700 mt-0.5 font-medium">
-                            {dietBreakdown.has_order_data
-                              ? `${dietBreakdown.veg_quantity} items • ₹${dietBreakdown.veg_revenue.toLocaleString("en-IN")}`
-                              : `${dietBreakdown.catalog_veg_count ?? 0} active menu dishes`}
-                          </div>
-                        </div>
-
-                        {/* Non-Veg Stats */}
-                        <div className="p-3.5 bg-rose-50/70 border border-rose-200/70 rounded-2xl">
-                          <div className="flex items-center gap-1.5 text-xs font-bold text-rose-800">
-                            <span className="w-2 h-2 rounded-full bg-rose-600" />
-                            <span>Non-Vegetarian</span>
-                          </div>
-                          <div className="mt-2 text-xl font-black text-rose-900">
-                            {dietBreakdown.has_order_data
-                              ? `${dietBreakdown.non_veg_percentage ?? (100 - dietBreakdown.veg_percentage)}%`
-                              : `${dietBreakdown.catalog_non_veg_percentage ?? 0}% (Catalog)`}
-                          </div>
-                          <div className="text-[11px] text-rose-700 mt-0.5 font-medium">
-                            {dietBreakdown.has_order_data
-                              ? `${dietBreakdown.non_veg_quantity} items • ₹${dietBreakdown.non_veg_revenue.toLocaleString("en-IN")}`
-                              : `${dietBreakdown.catalog_non_veg_count ?? 0} active menu dishes`}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="p-3.5 bg-stone-50 rounded-2xl border border-stone-200/60 text-xs text-stone-600">
-                    {dietBreakdown.has_order_data ? (
-                      <span>Chef Prep Ratio: Order demand is roughly <strong>{dietBreakdown.veg_percentage}% vegetarian</strong> and <strong>{dietBreakdown.non_veg_percentage ?? (100 - dietBreakdown.veg_percentage)}% non-veg</strong>.</span>
-                    ) : (
-                      <span>Menu Catalog Split: Your menu features <strong>{dietBreakdown.catalog_veg_count ?? 0} Vegetarian</strong> ({dietBreakdown.catalog_veg_percentage ?? 0}%) and <strong>{dietBreakdown.catalog_non_veg_count ?? 0} Non-Veg</strong> ({dietBreakdown.catalog_non_veg_percentage ?? 0}%) offerings. Prep based on catalog distribution until guest orders arrive.</span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Financial Settlements & Tax / Discounts Grid */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full">
-                {/* 1. Payment Method Distribution */}
-                <div className="bg-white rounded-3xl p-6 sm:p-7 border border-stone-200/80 shadow-xs flex flex-col justify-between space-y-6">
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h3 className="font-display font-extrabold text-lg text-stone-900">
-                          Payment Method Distribution
-                        </h3>
-                        <p className="text-xs text-stone-500 mt-0.5">
-                          Settled billing channels for selected period
-                        </p>
-                      </div>
-                      <span className="px-3 py-1 rounded-full text-xs font-bold bg-stone-100 text-stone-700 font-mono">
-                        Total: ₹{totalPayments.toLocaleString("en-IN")}
-                      </span>
-                    </div>
-
-                    <div className="space-y-5 pt-5">
-                      {/* Cash */}
-                      <div>
-                        <div className="flex justify-between items-center text-xs font-bold mb-2">
-                          <div className="flex items-center gap-2 text-stone-800">
-                            <span className="w-6 h-6 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
-                              ₹
-                            </span>
-                            <span>Cash</span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-stone-400 font-mono text-[11px]">{cashPct.toFixed(0)}%</span>
-                            <span className="font-black text-stone-900">₹{cashAmount.toLocaleString("en-IN")}</span>
-                          </div>
-                        </div>
-                        <div className="w-full h-2.5 bg-stone-100 rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-emerald-500 rounded-full transition-all duration-500 ease-out"
-                            style={{ width: `${cashPct}%` }}
-                          />
-                        </div>
-                      </div>
-
-                      {/* UPI */}
-                      <div>
-                        <div className="flex justify-between items-center text-xs font-bold mb-2">
-                          <div className="flex items-center gap-2 text-stone-800">
-                            <span className="w-6 h-6 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
-                              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                              </svg>
-                            </span>
-                            <span>UPI (Google Pay / PhonePe / QR)</span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-stone-400 font-mono text-[11px]">{upiPct.toFixed(0)}%</span>
-                            <span className="font-black text-stone-900">₹{upiAmount.toLocaleString("en-IN")}</span>
-                          </div>
-                        </div>
-                        <div className="w-full h-2.5 bg-stone-100 rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-blue-500 rounded-full transition-all duration-500 ease-out"
-                            style={{ width: `${upiPct}%` }}
-                          />
-                        </div>
-                      </div>
-
-                      {/* Card POS */}
-                      <div>
-                        <div className="flex justify-between items-center text-xs font-bold mb-2">
-                          <div className="flex items-center gap-2 text-stone-800">
-                            <span className="w-6 h-6 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center font-bold">
-                              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-                              </svg>
-                            </span>
-                            <span>Card POS Machine</span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-stone-400 font-mono text-[11px]">{cardPct.toFixed(0)}%</span>
-                            <span className="font-black text-stone-900">₹{cardAmount.toLocaleString("en-IN")}</span>
-                          </div>
-                        </div>
-                        <div className="w-full h-2.5 bg-stone-100 rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-amber-500 rounded-full transition-all duration-500 ease-out"
-                            style={{ width: `${cardPct}%` }}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {totalPayments === 0 && (
-                    <div className="p-3.5 bg-stone-50 rounded-2xl border border-stone-200/60 flex items-center gap-2.5 text-xs text-stone-500">
-                      <svg className="w-4 h-4 text-stone-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
-                      <span>No payment transactions settled yet. Percentages calculate automatically upon bill settlement.</span>
-                    </div>
-                  )}
-                </div>
-
-                {/* 2. Billing, GST & Discounts Accounting */}
-                <div className="bg-white rounded-3xl p-6 sm:p-7 border border-stone-200/80 shadow-xs flex flex-col justify-between space-y-6">
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h3 className="font-display font-extrabold text-lg text-stone-900">
-                          Taxes, Discounts &amp; Net Sales
-                        </h3>
-                        <p className="text-xs text-stone-500 mt-0.5">
-                          Financial audit from generated invoices
-                        </p>
-                      </div>
-                      <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                        Audited
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3 pt-5">
-                      <div className="p-4 rounded-2xl bg-stone-50 border border-stone-200/70">
-                        <span className="text-[10px] font-black uppercase tracking-wider text-stone-500">
-                          Gross F&amp;B Subtotal
-                        </span>
-                        <div className="text-lg font-black text-stone-900 mt-1 font-mono">
-                          ₹{taxDiscounts.gross_subtotal.toLocaleString("en-IN", { minimumFractionDigits: 0 })}
-                        </div>
-                        <span className="text-[10px] text-stone-400 mt-0.5 block">Pre-tax sales</span>
-                      </div>
-
-                      <div className="p-4 rounded-2xl bg-blue-50/60 border border-blue-200/70">
-                        <span className="text-[10px] font-black uppercase tracking-wider text-blue-700">
-                          GST Tax Collected
-                        </span>
-                        <div className="text-lg font-black text-blue-900 mt-1 font-mono">
-                          ₹{taxDiscounts.total_tax_collected.toLocaleString("en-IN", { minimumFractionDigits: 0 })}
-                        </div>
-                        <span className="text-[10px] text-blue-600 mt-0.5 block">Government tax (5%)</span>
-                      </div>
-
-                      <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-200/70">
-                        <span className="text-[10px] font-black uppercase tracking-wider text-amber-700">
-                          Discounts Granted
-                        </span>
-                        <div className="text-lg font-black text-amber-900 mt-1 font-mono">
-                          ₹{taxDiscounts.total_discount_given.toLocaleString("en-IN", { minimumFractionDigits: 0 })}
-                        </div>
-                        <span className="text-[10px] text-amber-600 mt-0.5 block">Via coupons &amp; loyalty</span>
-                      </div>
-
-                      <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200/70">
-                        <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700">
-                          Net Settled Revenue
-                        </span>
-                        <div className="text-lg font-black text-emerald-900 mt-1 font-mono">
-                          ₹{(reports?.today_sales ?? 0).toLocaleString("en-IN", { minimumFractionDigits: 0 })}
-                        </div>
-                        <span className="text-[10px] text-emerald-600 mt-0.5 block">Total collections</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="p-3.5 bg-stone-50 rounded-2xl border border-stone-200/60 flex items-center gap-2 text-xs text-stone-500">
-                    <svg className="w-4 h-4 text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    <span>All order invoices align with GSTIN and tax compliance regulations.</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Leaderboards Grid: Top Dishes & Table Performance */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full">
-                {/* 1. Top Selling Dishes */}
-                <div className="bg-white rounded-3xl p-6 sm:p-7 border border-stone-200/80 shadow-xs flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center justify-between mb-4">
-                      <div>
-                        <h3 className="font-display font-extrabold text-lg text-stone-900">
-                          Top Selling Food Items
-                        </h3>
-                        <p className="text-xs text-stone-500 mt-0.5">
-                          Most popular dishes ranked by orders &amp; revenue
-                        </p>
-                      </div>
-                      {topItems.length > 0 && (
-                        <span className="text-xs font-bold text-stone-500">
-                          {topItems.length} dish{topItems.length > 1 ? "es" : ""} ranked
-                        </span>
-                      )}
-                    </div>
-
-                    {topItems.length === 0 ? (
-                      <div className="py-12 px-4 text-center rounded-2xl bg-stone-50 border border-dashed border-stone-200">
-                        <div className="w-12 h-12 rounded-2xl bg-white border border-stone-200/80 flex items-center justify-center mx-auto mb-3 shadow-xs text-stone-400">
-                          <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-                          </svg>
-                        </div>
-                        <h4 className="font-display font-bold text-stone-800 text-sm">No dishes sold yet</h4>
-                        <p className="text-xs text-stone-500 max-w-xs mx-auto mt-1">
-                          As diners scan QR codes, place orders, and bills are settled, your best-performing culinary dishes will appear here in real-time.
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="divide-y divide-stone-100 text-xs">
-                        {topItems.map((item, idx) => {
-                          const isFirst = idx === 0;
-                          const isSecond = idx === 1;
-                          const isThird = idx === 2;
-                          const relativePercent = Math.min(100, Math.round((item.quantity / maxItemQty) * 100));
-
-                          return (
-                            <div key={idx} className="py-3 flex items-center justify-between gap-4">
-                              <div className="flex items-center gap-3 flex-1 min-w-0">
-                                <span
-                                  className={`w-6 h-6 rounded-xl font-mono text-xs flex items-center justify-center font-black shrink-0 ${isFirst
-                                      ? "bg-amber-100 text-amber-800 border border-amber-200"
-                                      : isSecond
-                                        ? "bg-stone-200 text-stone-800"
-                                        : isThird
-                                          ? "bg-orange-50 text-orange-700"
-                                          : "bg-stone-100 text-stone-600"
-                                    }`}
-                                >
-                                  {idx + 1}
-                                </span>
-                                <div className="flex-1 min-w-0">
-                                  <span className="font-bold text-stone-800 text-sm block truncate">
-                                    {item.name}
-                                  </span>
-                                  <div className="w-full h-1.5 bg-stone-100 rounded-full mt-1 overflow-hidden max-w-[140px]">
-                                    <div
-                                      className="h-full bg-[#ff7a00] rounded-full"
-                                      style={{ width: `${relativePercent}%` }}
-                                    />
-                                  </div>
-                                </div>
-                              </div>
-                              <div className="text-right shrink-0">
-                                <span className="font-black text-stone-900 block">{item.quantity} orders</span>
-                                <span className="text-stone-400 block text-[11px] font-mono">
-                                  ₹{item.revenue.toLocaleString("en-IN")}
-                                </span>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* 2. Dining Table Performance & Turnover */}
-                <div className="bg-white rounded-3xl p-6 sm:p-7 border border-stone-200/80 shadow-xs flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center justify-between mb-4">
-                      <div>
-                        <h3 className="font-display font-extrabold text-lg text-stone-900">
-                          Dining Table Performance
-                        </h3>
-                        <p className="text-xs text-stone-500 mt-0.5">
-                          Turnover and revenue generated by table
-                        </p>
-                      </div>
-                      {tableSales.length > 0 && (
-                        <span className="text-xs font-bold text-stone-500">
-                          {tableSales.length} table{tableSales.length > 1 ? "s" : ""} served
-                        </span>
-                      )}
-                    </div>
-
-                    {tableSales.length === 0 ? (
-                      <div className="py-12 px-4 text-center rounded-2xl bg-stone-50 border border-dashed border-stone-200">
-                        <div className="w-12 h-12 rounded-2xl bg-white border border-stone-200/80 flex items-center justify-center mx-auto mb-3 shadow-xs text-stone-400">
-                          <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-                          </svg>
-                        </div>
-                        <h4 className="font-display font-bold text-stone-800 text-sm">No table orders yet</h4>
-                        <p className="text-xs text-stone-500 max-w-xs mx-auto mt-1">
-                          As diners occupy tables and order food, table turnover and revenue distribution will rank here.
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="divide-y divide-stone-100 text-xs">
-                        {tableSales.map((t, idx) => {
-                          const relativePercent = maxTableRev > 0 ? Math.min(100, Math.round((t.revenue / maxTableRev) * 100)) : 0;
-
-                          return (
-                            <div key={idx} className="py-3 flex items-center justify-between gap-4">
-                              <div className="flex items-center gap-3 flex-1 min-w-0">
-                                <span className="w-6 h-6 rounded-xl bg-stone-100 text-stone-700 font-mono text-xs flex items-center justify-center font-bold shrink-0">
-                                  {idx + 1}
-                                </span>
-                                <div className="flex-1 min-w-0">
-                                  <span className="font-bold text-stone-800 text-sm block truncate">
-                                    {t.table_number}
-                                  </span>
-                                  <div className="w-full h-1.5 bg-stone-100 rounded-full mt-1 overflow-hidden max-w-[140px]">
-                                    <div
-                                      className="h-full bg-blue-500 rounded-full"
-                                      style={{ width: `${relativePercent}%` }}
-                                    />
-                                  </div>
-                                </div>
-                              </div>
-                              <div className="text-right shrink-0">
-                                <span className="font-black text-stone-900 block">{t.orders_count} orders</span>
-                                <span className="text-stone-400 block text-[11px] font-mono">
-                                  ₹{t.revenue.toLocaleString("en-IN")}
-                                </span>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Cancelled / Voided Orders Audit Stream */}
-              {recentCancelled.length > 0 && (
-                <div className="bg-white rounded-3xl p-6 sm:p-7 border border-rose-200/80 shadow-xs space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600">
-                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                        </svg>
-                      </div>
-                      <div>
-                        <h3 className="font-display font-extrabold text-base text-rose-900">
-                          Cancelled / Voided Order Audit Log
-                        </h3>
-                        <p className="text-xs text-rose-600">
-                          {recentCancelled.length} tickets were voided or refused before kitchen completion
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="divide-y divide-rose-100 text-xs overflow-x-auto">
-                    {recentCancelled.map((order) => (
-                      <div key={order.id} className="py-3 flex items-center justify-between gap-4">
-                        <div>
-                          <div className="font-bold text-stone-900 flex items-center gap-2">
-                            <span>#{order.order_number}</span>
-                            <span className="text-stone-400">•</span>
-                            <span>{order.table_number || "Table"}</span>
-                          </div>
-                          <div className="text-[11px] text-stone-500 mt-0.5">
-                            {(order.items || []).map((it) => `${it.item_name} ×${it.quantity}`).join(", ")}
-                          </div>
-                        </div>
-                        <div className="text-right shrink-0">
-                          <span className="font-bold text-rose-700 block">₹{order.subtotal}</span>
-                          <span className="text-[10px] text-stone-400 font-mono">
-                            {new Date(order.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          );
-        })()}
+        {activeTab === "reports" && <ReportsPanel tablesCount={tables.length} />}
 
         {activeTab === "prebookings" && <PrebookingsPanel />}
 
         {/* ============================================================= */}
         {/* TAB 7: CUSTOMER LOYALTY */}
         {activeTab === "customers" && (
-          <div className="space-y-6 pt-6">
-            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-              <div><p className="text-[11px] font-black uppercase tracking-[.2em] text-[#ff7a00]">Phone-only loyalty</p><h2 className="mt-1 text-2xl font-display font-black text-stone-900">Customer directory</h2><p className="mt-1 text-sm text-stone-500">Visits are counted once after a bill is successfully paid.</p></div>
-              <input value={customerSearch} onChange={(event) => setCustomerSearch(event.target.value)} placeholder="Search phone or name" className="w-full rounded-2xl border border-stone-300 bg-white px-4 py-3 text-sm outline-none focus:border-[#ff7a00] sm:w-64" />
+          <div className="space-y-5 pt-6">
+            <SectionHeader
+              eyebrow="Phone-only loyalty"
+              title="Customers"
+              description="A visit is counted once, after a bill with the customer's phone number is paid."
+              actions={
+                <ExportButton
+                  disabled={!filteredCustomers.length}
+                  onClick={() => downloadCsv(`zcafe-customers-${istDateKey(new Date())}.csv`, ["Name", "Phone", "Visits", "Total spent", "Avg per visit", "Last visit (IST)", "First seen (IST)"], filteredCustomers.map((c) => [c.name || "", c.phone, c.total_visits, c.total_spent, c.total_visits ? Math.round(c.total_spent / c.total_visits) : 0, c.last_visit_at ? formatIstDateTime(c.last_visit_at) : "", formatIstDateTime(c.created_at)]))}
+                />
+              }
+            />
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <StatCard label="Customers" value={filteredCustomers.length.toLocaleString("en-IN")} hint={`of ${customers.length} known`} />
+              <StatCard label="Visits" value={filteredCustomers.reduce((sum, c) => sum + c.total_visits, 0).toLocaleString("en-IN")} hint="paid visits" />
+              <StatCard tone="dark" label="Spent" value={inr(filteredCustomers.reduce((sum, c) => sum + c.total_spent, 0))} hint="by these customers" />
+              <StatCard label="Repeat customers" value={`${filteredCustomers.length ? Math.round((filteredCustomers.filter((c) => c.total_visits >= 2).length / filteredCustomers.length) * 100) : 0}%`} hint="2 or more visits" />
             </div>
-            <div className="grid gap-4 sm:grid-cols-3"><div className="workspace-surface rounded-3xl p-5"><p className="text-xs font-bold text-stone-500">Known customers</p><strong className="mt-2 block text-3xl font-black text-stone-900">{customers.length}</strong></div><div className="workspace-surface rounded-3xl p-5"><p className="text-xs font-bold text-stone-500">Total visits</p><strong className="mt-2 block text-3xl font-black text-[#ff7a00]">{customers.reduce((sum, customer) => sum + customer.total_visits, 0)}</strong></div><div className="workspace-surface rounded-3xl p-5"><p className="text-xs font-bold text-stone-500">Loyalty revenue</p><strong className="mt-2 block text-3xl font-black text-amber-700">₹{customers.reduce((sum, customer) => sum + customer.total_spent, 0).toFixed(0)}</strong></div></div>
-            <div className="overflow-hidden rounded-3xl border border-[#e8e8e8] bg-white shadow-sm"><div className="hidden grid-cols-[1.5fr_.8fr_.8fr_1fr_auto] gap-4 border-b border-stone-100 bg-stone-50 px-5 py-3 text-[10px] font-black uppercase tracking-wider text-stone-500 md:grid"><span>Customer</span><span>Visits</span><span>Spent</span><span>Last visit</span><span /></div>{filteredCustomers.length === 0 ? <div className="p-12 text-center text-sm text-stone-500">No customers yet. Phone numbers will appear here after paid orders.</div> : filteredCustomers.map((customer) => <div key={customer.id} className="grid gap-3 border-b border-stone-100 px-5 py-4 last:border-0 md:grid-cols-[1.5fr_.8fr_.8fr_1fr_auto] md:items-center"><div><p className="font-black text-stone-900">{customer.name || "Guest customer"}</p><p className="mt-1 text-xs font-mono text-stone-500">{customer.phone}</p></div><span className="text-sm font-black text-[#ff7a00]">{customer.total_visits} visits</span><span className="text-sm font-bold text-stone-700">₹{customer.total_spent.toFixed(0)}</span><span className="text-xs text-stone-500">{customer.last_visit_at ? new Date(customer.last_visit_at).toLocaleDateString() : "No visit yet"}</span><button onClick={() => handleCustomerName(customer)} className="rounded-xl border border-stone-200 px-3 py-2 text-xs font-bold text-stone-700 hover:border-[#ff7a00] hover:text-[#ff7a00]">Edit name</button></div>)}</div>
+            <FilterBar
+              resultText={`${filteredCustomers.length} of ${customers.length} customers${customerRange.preset !== "all" ? ` · last visit in ${rangeLabel(customerRange)}` : ""}`}
+              canClear={customerSearch.trim() !== "" || customerSegment !== "all" || customerRange.preset !== "all" || customerSort !== "recent"}
+              onClear={() => { setCustomerSearch(""); setCustomerSegment("all"); setCustomerRange({ preset: "all", startDate: "", endDate: "" }); setCustomerSort("recent"); }}
+            >
+              <DateRangeFilter value={customerRange} onChange={setCustomerRange} presets={["all", "today", "week", "30days", "month", "last_month", "custom"]} />
+              <div className="flex w-full flex-wrap items-center gap-2.5">
+                <SearchInput value={customerSearch} onChange={setCustomerSearch} placeholder="Name or phone…" />
+                <SelectFilter label="Sort" value={customerSort} onChange={setCustomerSort} options={[{ value: "recent", label: "Last visit (newest)" }, { value: "spent", label: "Highest spend" }, { value: "visits", label: "Most visits" }, { value: "name", label: "Name A–Z" }]} />
+                <ChipGroup ariaLabel="Customer type" value={customerSegment} onChange={setCustomerSegment} options={[{ value: "all", label: "All" }, { value: "new", label: "1 visit" }, { value: "repeat", label: "2–4 visits" }, { value: "loyal", label: "5+ visits (loyal)" }, { value: "none", label: "No paid visit yet" }]} />
+              </div>
+            </FilterBar>
+            <div className="adm-card overflow-hidden">
+              {filteredCustomers.length === 0 ? (
+                <EmptyState title="No customers match" text="Phone numbers appear here after a paid bill. Try clearing the filters." />
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="adm-table">
+                    <thead>
+                      <tr><th>Customer</th><th className="num">Visits</th><th className="num">Spent</th><th className="num">Avg / visit</th><th>Last visit</th><th /></tr>
+                    </thead>
+                    <tbody>
+                      {customersPaged.rows.map((customer) => (
+                        <tr key={customer.id}>
+                          <td>
+                            <div className="font-black text-stone-900">{customer.name || "Guest customer"}</div>
+                            <div className="font-mono text-xs text-stone-500">{customer.phone}</div>
+                          </td>
+                          <td className="num">
+                            <span className="font-black text-[#ff7a00]">{customer.total_visits}</span>
+                            {customer.total_visits >= 5 && <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-black text-amber-900">LOYAL</span>}
+                          </td>
+                          <td className="num font-bold">{inr(customer.total_spent)}</td>
+                          <td className="num text-stone-600">{inr(customer.total_visits ? customer.total_spent / customer.total_visits : 0)}</td>
+                          <td className="text-xs text-stone-600">{customer.last_visit_at ? formatIstDateTime(customer.last_visit_at) : "No visit yet"}</td>
+                          <td className="text-right"><button onClick={() => handleCustomerName(customer)} className="adm-btn-light">Edit name</button></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+            <Pagination page={customersPaged.page} pageCount={customersPaged.pageCount} onPage={customersPaged.setPage} total={filteredCustomers.length} pageSize={25} />
           </div>
         )}
 
@@ -5524,7 +4715,7 @@ export default function AdminPortal() {
               <div className="rounded-3xl border border-stone-200 bg-white p-5 shadow-xs">
                 <span className="text-xs font-bold text-stone-500 uppercase tracking-wider block">Active &amp; Live</span>
                 <strong className="mt-1 block text-3xl font-black text-emerald-600">
-                  {coupons.filter((c) => c.status === "active").length}
+                  {couponStatusCounts.active}
                 </strong>
                 <span className="text-[11px] text-emerald-700 mt-0.5 block">Currently redeemable by guests</span>
               </div>
@@ -5752,55 +4943,30 @@ export default function AdminPortal() {
             </div>
 
             {/* Search & Filter Bar */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="relative w-full sm:w-80">
-                <input
-                  value={couponSearch}
-                  onChange={(e) => setCouponSearch(e.target.value)}
-                  placeholder="Search by code, title, or phone..."
-                  className="w-full rounded-2xl border border-stone-300 bg-white pl-9 pr-4 py-2.5 text-xs font-medium text-stone-900 outline-none focus:border-[#ff7a00]"
-                />
-                <svg className="w-4 h-4 text-stone-400 absolute left-3 top-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-              </div>
-
-              {/* Status Segmented Buttons */}
-              <div className="flex items-center gap-1 bg-stone-100 p-1 rounded-2xl self-start sm:self-auto border border-stone-200 text-xs font-bold">
-                <button
-                  type="button"
-                  onClick={() => setCouponStatusFilter("all")}
-                  className={`px-3 py-1.5 rounded-xl transition cursor-pointer ${couponStatusFilter === "all" ? "bg-white text-stone-900 shadow-xs" : "text-stone-500 hover:text-stone-900"}`}
-                >
-                  All ({coupons.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCouponStatusFilter("active")}
-                  className={`px-3 py-1.5 rounded-xl transition cursor-pointer ${couponStatusFilter === "active" ? "bg-emerald-600 text-white shadow-xs" : "text-emerald-700 hover:text-emerald-900"}`}
-                >
-                  Active ({coupons.filter((c) => c.status === "active").length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCouponStatusFilter("disabled")}
-                  className={`px-3 py-1.5 rounded-xl transition cursor-pointer ${couponStatusFilter === "disabled" ? "bg-stone-800 text-white shadow-xs" : "text-stone-500 hover:text-stone-900"}`}
-                >
-                  Paused ({coupons.filter((c) => c.status === "disabled").length})
-                </button>
-              </div>
-            </div>
+            <FilterBar
+              resultText={`${couponFiltered.length} of ${coupons.length} coupons`}
+              canClear={couponSearch.trim() !== "" || couponStatusFilter !== "all" || couponTypeFilter !== "all"}
+              onClear={() => { setCouponSearch(""); setCouponStatusFilter("all"); setCouponTypeFilter("all"); }}
+            >
+              <SearchInput value={couponSearch} onChange={setCouponSearch} placeholder="Code, title or phone…" />
+              <SelectFilter label="Type" value={couponTypeFilter} onChange={setCouponTypeFilter} options={[{ value: "all", label: "All types" }, { value: "percentage", label: "% off" }, { value: "fixed", label: "₹ flat off" }, { value: "personal", label: "Personal (one customer)" }, { value: "public", label: "Public" }]} />
+              <ChipGroup
+                ariaLabel="Coupon status"
+                value={couponStatusFilter}
+                onChange={setCouponStatusFilter}
+                options={[
+                  { value: "all", label: "All", count: coupons.length },
+                  { value: "active", label: "Live", count: couponStatusCounts.active, dot: "bg-emerald-500" },
+                  { value: "disabled", label: "Paused", count: couponStatusCounts.disabled, dot: "bg-stone-500" },
+                  { value: "expired", label: "Expired", count: couponStatusCounts.expired, dot: "bg-rose-500" },
+                  { value: "used", label: "Used up", count: couponStatusCounts.used, dot: "bg-amber-500" },
+                ]}
+              />
+            </FilterBar>
 
             {/* Vouchers & Coupons Perforated Card Grid */}
             {(() => {
-              const filteredCoupons = coupons.filter((coupon) => {
-                const matchesSearch = !couponSearch.trim() ||
-                  coupon.code.toLowerCase().includes(couponSearch.toLowerCase()) ||
-                  coupon.title.toLowerCase().includes(couponSearch.toLowerCase()) ||
-                  (coupon.customer_phone && coupon.customer_phone.includes(couponSearch.replace(/\D/g, "")));
-                const matchesStatus = couponStatusFilter === "all" || coupon.status === couponStatusFilter;
-                return matchesSearch && matchesStatus;
-              });
+              const filteredCoupons = couponFiltered;
 
               if (filteredCoupons.length === 0) {
                 return (
@@ -6000,170 +5166,99 @@ export default function AdminPortal() {
         {/* ============================================================= */}
         {/* TAB 8.5: REVIEWS & FEEDBACK (Feature 2) */}
         {/* ============================================================= */}
-        {activeTab === "reviews" && (
-          <div className="space-y-6 pt-6 w-full">
-            <div>
-              <p className="text-[11px] font-black uppercase tracking-[.2em] text-[#ff7a00]">
-                Customer Sentiment &amp; Quality Control
-              </p>
-              <h2 className="mt-1 text-2xl font-display font-black text-stone-900">
-                Dining Experience Reviews &amp; Star Ratings
-              </h2>
-              <p className="mt-1 text-sm text-stone-500">
-                Verified reviews submitted by diners directly from their table QR menus after meals.
-              </p>
-            </div>
-
-            {/* Review Summary Metrics */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm">
-                <span className="text-xs font-bold text-stone-500 uppercase tracking-wider block">
-                  Overall Experience
-                </span>
-                <div className="mt-2 flex items-baseline gap-2">
-                  <span className="text-4xl font-display font-black text-stone-900">
-                    {(reviewStats?.average_rating ?? 5.0).toFixed(1)}
-                  </span>
-                  <span className="text-amber-400 text-2xl">★★★★★</span>
-                </div>
-                <p className="mt-1 text-xs text-stone-500">
-                  Based on {reviewStats?.total_reviews ?? reviews.length} guest ratings
-                </p>
+        {activeTab === "reviews" && (() => {
+          const q = reviewSearch.trim().toLowerCase();
+          const bounds = rangeBounds(reviewRange);
+          const shown = reviews
+            .filter((r) => (reviewRating === "all" ? true : reviewRating === "low" ? r.rating <= 3 : r.rating === Number(reviewRating)))
+            .filter((r) => reviewTable === "all" || r.table_number === reviewTable)
+            .filter((r) => !reviewOnlyComments || Boolean(r.comment?.trim()))
+            .filter((r) => !bounds.start || isInRange(r.created_at, bounds))
+            .filter((r) => !q || [r.comment, r.customer_name, r.table_number, ...(r.tags || [])].filter(Boolean).join(" ").toLowerCase().includes(q))
+            .sort((a, b) => (reviewSort === "lowest" ? a.rating - b.rating || b.created_at.localeCompare(a.created_at) : reviewSort === "highest" ? b.rating - a.rating || b.created_at.localeCompare(a.created_at) : b.created_at.localeCompare(a.created_at)));
+          const avg = shown.length ? shown.reduce((sum, r) => sum + r.rating, 0) / shown.length : 0;
+          const dist = [5, 4, 3, 2, 1].map((star) => ({ star, count: shown.filter((r) => r.rating === star).length }));
+          const tagCounts = Object.entries(shown.reduce<Record<string, number>>((acc, r) => { (r.tags || []).forEach((t) => { acc[t] = (acc[t] || 0) + 1; }); return acc; }, {})).sort((x, y) => y[1] - x[1]);
+          const tableOptions = [...new Set(reviews.map((r) => r.table_number).filter(Boolean))].sort((x, y) => x.localeCompare(y, undefined, { numeric: true }));
+          const pageCount = Math.max(1, Math.ceil(shown.length / 20));
+          const page = Math.min(reviewPage, pageCount);
+          return (
+            <div className="w-full space-y-5 pt-6">
+              <SectionHeader
+                eyebrow="Guest feedback"
+                title="Reviews & ratings"
+                description="Ratings guests leave from their table QR menu after the meal."
+                actions={<ExportButton disabled={!shown.length} onClick={() => downloadCsv(`zcafe-reviews-${istDateKey(new Date())}.csv`, ["Date (IST)", "Table", "Guest", "Rating", "Tags", "Comment"], shown.map((r) => [formatIstDateTime(r.created_at), r.table_number, r.customer_name || "", r.rating, (r.tags || []).join("; "), r.comment || ""]))} />}
+              />
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <StatCard tone="dark" label="Average rating" value={shown.length ? `${avg.toFixed(1)} ★` : "–"} hint={`${shown.length} reviews in view`} />
+                <StatCard tone={dist.slice(2).reduce((s2, d) => s2 + d.count, 0) > 0 ? "danger" : "default"} label="Low ratings (1–3★)" value={dist.slice(2).reduce((s2, d) => s2 + d.count, 0)} hint="need follow-up" />
+                <StatCard label="With a comment" value={shown.filter((r) => r.comment?.trim()).length} hint="written feedback" />
+                <StatCard label="All-time average" value={reviewStats?.total_reviews ? `${reviewStats.average_rating.toFixed(1)} ★` : "–"} hint={`${reviewStats?.total_reviews ?? 0} reviews total`} />
               </div>
-
-              <div className="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm">
-                <span className="text-xs font-bold text-stone-500 uppercase tracking-wider block">
-                  Rating Distribution
-                </span>
-                <div className="mt-2 space-y-1 text-xs">
-                  {[5, 4, 3, 2, 1].map((star) => {
-                    const count = (
-                      star === 5 ? reviewStats?.distribution?.stars_5 :
-                        star === 4 ? reviewStats?.distribution?.stars_4 :
-                          star === 3 ? reviewStats?.distribution?.stars_3 :
-                            star === 2 ? reviewStats?.distribution?.stars_2 :
-                              reviewStats?.distribution?.stars_1
-                    ) ?? reviews.filter((r) => r.rating === star).length;
-                    const total = reviewStats?.total_reviews || reviews.length || 1;
-                    const pct = Math.round((count / total) * 100);
-                    return (
-                      <div key={star} className="flex items-center gap-2">
-                        <span className="w-6 font-bold text-stone-600">{star}★</span>
-                        <div className="flex-1 h-2 rounded-full bg-stone-100 overflow-hidden">
-                          <div className="h-full bg-amber-400 rounded-full" style={{ width: `${pct}%` }} />
-                        </div>
-                        <span className="w-8 font-mono text-[10px] text-stone-400 text-right">{count}</span>
+              <FilterBar
+                resultText={`${shown.length} of ${reviews.length} latest reviews`}
+                canClear={reviewRating !== "all" || reviewTable !== "all" || reviewOnlyComments || reviewSearch !== "" || reviewRange.preset !== "all" || reviewSort !== "newest"}
+                onClear={() => { setReviewRating("all"); setReviewTable("all"); setReviewOnlyComments(false); setReviewSearch(""); setReviewRange({ preset: "all", startDate: "", endDate: "" }); setReviewSort("newest"); setReviewPage(1); }}
+              >
+                <DateRangeFilter value={reviewRange} onChange={(v) => { setReviewRange(v); setReviewPage(1); }} presets={["all", "today", "week", "30days", "month", "custom"]} />
+                <div className="flex w-full flex-wrap items-center gap-2.5">
+                  <SearchInput value={reviewSearch} onChange={(v) => { setReviewSearch(v); setReviewPage(1); }} placeholder="Search comment, guest, tag…" />
+                  <SelectFilter label="Table" value={reviewTable} onChange={(v) => { setReviewTable(v); setReviewPage(1); }} options={[{ value: "all", label: "All tables" }, ...tableOptions.map((t) => ({ value: t, label: t }))]} />
+                  <SelectFilter label="Sort" value={reviewSort} onChange={setReviewSort} options={[{ value: "newest", label: "Newest" }, { value: "lowest", label: "Lowest rating" }, { value: "highest", label: "Highest rating" }]} />
+                  <label className="flex items-center gap-2 text-xs font-bold text-stone-600"><input type="checkbox" checked={reviewOnlyComments} onChange={(e) => { setReviewOnlyComments(e.target.checked); setReviewPage(1); }} className="h-4 w-4 accent-[#ff7a00]" />Only with comment</label>
+                </div>
+                <ChipGroup ariaLabel="Rating" value={reviewRating} onChange={(v) => { setReviewRating(v); setReviewPage(1); }} options={[{ value: "all", label: "All ratings" }, { value: "5", label: "5★" }, { value: "4", label: "4★" }, { value: "3", label: "3★" }, { value: "2", label: "2★" }, { value: "1", label: "1★" }, { value: "low", label: "Low (1–3★)", dot: "bg-rose-500" }]} />
+              </FilterBar>
+              <div className="grid gap-5 lg:grid-cols-3">
+                <section className="adm-card p-5">
+                  <h3 className="font-display text-base font-black text-stone-900">Rating split</h3>
+                  <div className="mt-3 space-y-2 text-xs">
+                    {dist.map((d) => (
+                      <div key={d.star} className="flex items-center gap-2">
+                        <span className="w-6 font-bold text-stone-600">{d.star}★</span>
+                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-stone-100"><div className="h-full rounded-full bg-amber-400" style={{ width: `${shown.length ? (d.count / shown.length) * 100 : 0}%` }} /></div>
+                        <span className="w-8 text-right font-mono text-[11px] text-stone-500">{d.count}</span>
                       </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm sm:col-span-2">
-                <span className="text-xs font-bold text-stone-500 uppercase tracking-wider block">
-                  Top Praised Compliments
-                </span>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {(() => {
-                    const tagCounts: Record<string, number> = {};
-                    reviews.forEach((r) => {
-                      (r.tags || []).forEach((t) => {
-                        tagCounts[t] = (tagCounts[t] || 0) + 1;
-                      });
-                    });
-                    const sortedTags = Object.entries(tagCounts).sort((a, b) => b[1] - a[1]);
-                    if (sortedTags.length === 0) {
-                      return (
-                        <p className="text-xs text-stone-400 py-3">
-                          Guest compliments will be aggregated here automatically.
-                        </p>
-                      );
-                    }
-                    return sortedTags.map(([tag, count]) => (
-                      <span
-                        key={tag}
-                        className="inline-flex items-center gap-1.5 rounded-2xl border border-amber-200 bg-[#fff8f0] px-3 py-1.5 text-xs font-bold text-amber-900 shadow-xs"
-                      >
-                        <span>{tag}</span>
-                        <span className="rounded-full bg-amber-200/80 px-2 py-0.5 text-[10px] font-black text-amber-950 font-mono">
-                          {count}
-                        </span>
-                      </span>
-                    ));
-                  })()}
-                </div>
-              </div>
-            </div>
-
-            {/* Individual Reviews List */}
-            <div className="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm">
-              <h3 className="font-display font-black text-base text-stone-900 pb-4 border-b border-stone-100">
-                Recent Guest Feedback ({reviews.length})
-              </h3>
-              {reviews.length === 0 ? (
-                <div className="py-16 text-center text-stone-400">
-                  <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-500 flex items-center justify-center mx-auto mb-3 text-xl">
-                    ★
+                    ))}
                   </div>
-                  <p className="text-sm font-bold text-stone-700">No reviews submitted yet</p>
-                  <p className="text-xs text-stone-400 mt-1 max-w-sm mx-auto">
-                    When guests complete their meal and rate their experience on their table QR menu, their ratings and notes will be streamed here.
-                  </p>
-                </div>
-              ) : (
-                <div className="divide-y divide-stone-100">
-                  {reviews.map((rev) => (
-                    <div key={rev.id} className="py-4.5 first:pt-3">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <div className="flex items-center gap-2.5">
-                          <span className="rounded-xl bg-stone-900 px-3 py-1 font-display text-xs font-black text-white">
-                            {rev.table_number || "Table"}
-                          </span>
-                          <span className="font-bold text-sm text-stone-900">
-                            {rev.customer_name || "Guest Diner"}
-                          </span>
-                          {rev.customer_phone && (
-                            <span className="text-xs text-stone-400 font-mono">
-                              ({rev.customer_phone})
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-amber-500 text-sm">
-                            {"★".repeat(rev.rating)}
-                            <span className="text-stone-300">{"★".repeat(5 - rev.rating)}</span>
-                          </span>
-                          <span className="text-[11px] text-stone-400 font-mono">
-                            {new Date(rev.created_at).toLocaleDateString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
-                          </span>
-                        </div>
-                      </div>
-
-                      {rev.tags && rev.tags.length > 0 && (
-                        <div className="mt-2.5 flex flex-wrap gap-1.5">
-                          {rev.tags.map((tag, tIdx) => (
-                            <span
-                              key={tIdx}
-                              className="rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-bold text-emerald-800"
-                            >
-                              ✓ {tag}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-
-                      {rev.comment && (
-                        <p className="mt-2.5 text-xs text-stone-700 bg-stone-50/80 p-3 rounded-2xl border border-stone-200/60 leading-relaxed italic">
-                          &ldquo;{rev.comment}&rdquo;
-                        </p>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
+                  <h3 className="mt-6 font-display text-base font-black text-stone-900">What guests mention</h3>
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {tagCounts.length === 0 ? <p className="text-xs text-stone-400">No tags in this view.</p> : tagCounts.map(([tag, count]) => (
+                      <span key={tag} className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-[#fff8f0] px-2.5 py-1 text-xs font-bold text-amber-900">{tag}<span className="rounded-full bg-amber-200/80 px-1.5 text-[10px] font-black">{count}</span></span>
+                    ))}
+                  </div>
+                </section>
+                <section className="adm-card p-5 lg:col-span-2">
+                  {shown.length === 0 ? (
+                    <EmptyState title="No reviews match these filters" />
+                  ) : (
+                    <ul className="divide-y divide-stone-100">
+                      {shown.slice((page - 1) * 20, page * 20).map((rev) => (
+                        <li key={rev.id} className="py-4 first:pt-0">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2.5">
+                              <span className="rounded-xl bg-stone-900 px-2.5 py-1 font-display text-xs font-black text-white">{rev.table_number || "Table"}</span>
+                              <span className="text-sm font-bold text-stone-900">{rev.customer_name || "Guest"}</span>
+                              {rev.customer_phone && <span className="font-mono text-xs text-stone-400">{rev.customer_phone}</span>}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className={`font-mono text-sm ${rev.rating <= 3 ? "text-rose-500" : "text-amber-500"}`}>{"★".repeat(rev.rating)}<span className="text-stone-300">{"★".repeat(Math.max(0, 5 - rev.rating))}</span></span>
+                              <span className="text-[11px] text-stone-400">{formatIstDateTime(rev.created_at)}</span>
+                            </div>
+                          </div>
+                          {rev.tags?.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{rev.tags.map((tag, i) => <span key={i} className="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-800">{tag}</span>)}</div>}
+                          {rev.comment && <p className="mt-2 rounded-2xl border border-stone-200/60 bg-stone-50 p-3 text-xs italic leading-relaxed text-stone-700">&ldquo;{rev.comment}&rdquo;</p>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="mt-3"><Pagination page={page} pageCount={pageCount} onPage={setReviewPage} total={shown.length} pageSize={20} /></div>
+                </section>
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* ============================================================= */}
         {/* TAB 9: RESTAURANT SETTINGS - Full Width Form */}

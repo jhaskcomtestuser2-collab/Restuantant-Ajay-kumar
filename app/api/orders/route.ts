@@ -3,6 +3,7 @@ import { authErrorStatus, requireStaff } from "@/lib/auth";
 import { createCustomerOrder, getOrders } from "@/lib/mongo-store";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import type { OrderStatus } from "@/lib/types";
+import { rangeFromSearchParams } from "@/lib/report-range";
 
 export async function GET(request: Request) {
   try {
@@ -12,6 +13,12 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const limit = searchParams.get("limit") ? Number(searchParams.get("limit")) : undefined;
     const skip = searchParams.get("skip") ? Number(searchParams.get("skip")) : undefined;
+    let range;
+    try {
+      range = rangeFromSearchParams(searchParams);
+    } catch (error) {
+      return NextResponse.json({ error: error instanceof Error ? error.message : "Invalid date range" }, { status: 400 });
+    }
 
     return NextResponse.json({
       orders: await getOrders({
@@ -20,6 +27,8 @@ export async function GET(request: Request) {
         session_id: searchParams.get("session_id") || undefined,
         limit,
         skip,
+        from: range?.start?.toISOString(),
+        to: range?.end?.toISOString(),
       }),
     });
   } catch (error) {

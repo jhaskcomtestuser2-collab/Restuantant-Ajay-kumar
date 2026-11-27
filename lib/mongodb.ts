@@ -40,6 +40,7 @@ export async function getMongoDb(): Promise<Db> {
           db.collection("orders").createIndex({ created_at: -1 }),
           db.collection("orders").createIndex({ session_id: 1, status: 1 }),
           db.collection("invoices").createIndex({ session_id: 1 }, { unique: true }),
+          db.collection("invoices").createIndex({ public_token: 1 }, { unique: true, sparse: true }),
           db.collection("invoices").createIndex({ generated_at: -1 }),
           db.collection("payments").createIndex({ invoice_id: 1 }, { unique: true }),
           db.collection("payments").createIndex({ paid_at: -1 }),

@@ -19,7 +19,8 @@ async function sendBill(sessionId: string) {
 
 export async function POST(request: Request) {
   try {
-    await requireStaff(request, ["manager"]);
+    const staff = await requireStaff(request, ["manager"]);
+    const actor = { id: staff.user.id, name: staff.profile.full_name || staff.user.email };
     const body = await request.json();
     const sessionId = String(body.session_id || "");
     if (body.action === "attach" && body.invoice_id && body.pdf_url) {
@@ -28,13 +29,13 @@ export async function POST(request: Request) {
     if (!sessionId) return NextResponse.json({ error: "session_id is required" }, { status: 400 });
     if (body.customer_phone) await updateSessionCustomerPhone(sessionId, body.customer_phone);
     const discount = Number(body.discount) || 0;
-    if (body.action === "generate") return NextResponse.json(await generateBill(sessionId, discount, body.pdf_url));
+    if (body.action === "generate") return NextResponse.json(await generateBill(sessionId, discount, body.pdf_url, actor));
     if (body.action === "send_whatsapp") return NextResponse.json({ whatsapp: await sendBill(sessionId) });
     if (body.action === "close_unbillable") return NextResponse.json({ success: true, message: "Empty or rejected-only session closed. Table is now available.", ...(await closeUnbillableSession(sessionId)) });
     if (body.action !== "pay" && body.action !== undefined) return NextResponse.json({ error: "Invalid billing action." }, { status: 400 });
     const method = body.method as PaymentMethod;
     if (!["cash", "upi", "card"].includes(method)) return NextResponse.json({ error: "Invalid payment method." }, { status: 400 });
-    const settlement = await settlePayment(sessionId, method, discount, body.pdf_url);
+    const settlement = await settlePayment(sessionId, method, discount, body.pdf_url, actor);
     let whatsapp: { success: boolean; message_id?: string; error?: string } | undefined;
     if (body.send_whatsapp_bill) {
       try {

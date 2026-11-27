@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type {
   Invoice, MenuCategory, MenuItem, Order, OrderItem, OrderStatus, Payment, PaymentMethod,
-  ReportsSummary, RestaurantSettings, RestaurantTable, SessionStatus, TableSession,
+  ReportsSummary, RestaurantSettings, Expense, ExpensePaymentMode, RestaurantTable, SessionStatus, TableSession,
   Coupon, CustomerProfile, CustomerVisit,
   ServiceRequest, ServiceRequestStatus, ServiceRequestType,
   CustomerReview, ReviewStats, MenuItemAddon, DietBreakdown,
@@ -11,11 +11,43 @@ import { getMongoDb } from "@/lib/mongodb";
 import { billableOrderStatuses } from "@/lib/billing-session";
 import type { Db } from "mongodb";
 import { PrebookingValidationError, type ValidatedPrebookingInput } from "@/lib/prebooking";
+import { computeReports } from "@/lib/reports";
+import { previousRange, resolveDateRange, type DateRangePreset } from "@/lib/report-range";
 
 type OrderDoc = Order & { items: OrderItem[] };
 const activeSessionStatuses: SessionStatus[] = ["active", "bill_generated"];
 const billableStatuses: OrderStatus[] = [...billableOrderStatuses];
 const MAX_ORDER_ITEM_QUANTITY = 99;
+/** Amounts within one paisa are treated as equal. */
+const MONEY_TOLERANCE = 0.01;
+
+export class BillingIntegrityError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "BillingIntegrityError";
+  }
+}
+
+/** The payment already recorded against a session's bill, if any. */
+async function findSessionPayment(db: Db, sessionId: string) {
+  const invoice = await db.collection<Invoice>("invoices").findOne({ session_id: sessionId }, { projection: { _id: 0 } });
+  if (!invoice) return { invoice: null, payment: null };
+  const payment = await db.collection<Payment>("payments").findOne({ invoice_id: invoice.id }, { projection: { _id: 0 } });
+  return { invoice, payment };
+}
+
+/**
+ * A session whose bill already has a payment must be closed. If an earlier
+ * request crashed half-way (payment saved, session still open), finish closing it.
+ */
+async function closeSessionAfterPayment(db: Db, session: TableSession, closedAt = new Date().toISOString()) {
+  await db.collection<TableSession>("sessions").updateOne(
+    { id: session.id, status: { $in: activeSessionStatuses } },
+    { $set: { status: "paid", closed_at: closedAt } },
+  );
+  const otherOpen = await db.collection<TableSession>("sessions").findOne({ table_id: session.table_id, id: { $ne: session.id }, status: { $in: activeSessionStatuses } });
+  if (!otherOpen) await db.collection("tables").updateOne({ id: session.table_id }, { $set: { status: "available" } });
+}
 
 export function escapeRegex(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -559,10 +591,15 @@ export async function bulkUpdateMenuItemsAvailability(is_available: boolean, cat
   return true;
 }
 
-export async function getSessions(limit = 200) {
+export async function getSessions(limit = 200, range?: { from?: string; to?: string }) {
   const db = await database();
+  const query: Record<string, unknown> = {};
+  if (range?.from || range?.to) {
+    query.opened_at = { ...(range.from ? { $gte: range.from } : {}), ...(range.to ? { $lt: range.to } : {}) };
+  }
+  const safeLimit = Math.max(1, Math.min(2000, Number(limit) || 200));
   const [sessions, tables] = await Promise.all([
-    db.collection<TableSession>("sessions").find({}).sort({ opened_at: -1 }).limit(limit).project({ _id: 0 }).toArray(),
+    db.collection<TableSession>("sessions").find(query).sort({ opened_at: -1 }).limit(safeLimit).project({ _id: 0 }).toArray(),
     db.collection<RestaurantTable>("tables").find({}).project({ _id: 0 }).toArray(),
   ]);
   const sessionIds = sessions.map((s) => s.id);
@@ -619,6 +656,14 @@ export async function createCustomerOrder(
   if (normalizedPhone && !normalizedName) throw new Error("Enter your name to earn loyalty rewards.");
   if (normalizedName && !normalizedPhone) throw new Error("Enter a phone number to save your name for loyalty rewards.");
   let session: TableSession | null = await db.collection<TableSession>("sessions").findOne({ table_id: table.id, status: { $in: activeSessionStatuses } }, { projection: { _id: 0 } });
+  if (session) {
+    // Billing safety: never add a new order to a bill that has already been paid.
+    const { payment } = await findSessionPayment(db, session.id);
+    if (payment) {
+      await closeSessionAfterPayment(db, session);
+      session = null;
+    }
+  }
   if (!session) {
     const counter = await db.collection("counters").findOneAndUpdate(
       { id: "numbers" },
@@ -752,16 +797,23 @@ export async function getOrders(filter?: {
   session_id?: string;
   limit?: number;
   skip?: number;
+  /** Inclusive UTC ISO lower bound on created_at */
+  from?: string;
+  /** Exclusive UTC ISO upper bound on created_at */
+  to?: string;
 }) {
   const db = await database();
   const query: Record<string, unknown> = {};
+  if (filter?.from || filter?.to) {
+    query.created_at = { ...(filter.from ? { $gte: filter.from } : {}), ...(filter.to ? { $lt: filter.to } : {}) };
+  }
   if (filter?.table_id) query.table_id = filter.table_id;
   if (filter?.session_id) query.session_id = filter.session_id;
   if (filter?.status === "active_kitchen") query.status = { $in: ["accepted", "sent_to_kitchen", "preparing", "ready"] };
   else if (filter?.status === "pending_approval") query.status = "placed";
   else if (filter?.status) query.status = filter.status;
 
-  const limit = Math.max(1, Math.min(1000, Number(filter?.limit) || 1000));
+  const limit = Math.max(1, Math.min(5000, Number(filter?.limit) || 1000));
   const skip = Math.max(0, Number(filter?.skip) || 0);
   return db.collection<OrderDoc>("orders").find(query).sort({ created_at: -1 }).skip(skip).limit(limit).project({ _id: 0 }).toArray();
 }
@@ -772,6 +824,10 @@ export async function updateOrderStatus(orderId: string, status: OrderStatus) {
   if (!currentOrder) throw new Error("Order not found");
   if (currentOrder.status === "rejected" && status !== "rejected") {
     throw new Error("Rejected orders cannot be reopened.");
+  }
+  if (status === "rejected" && currentOrder.status !== "rejected") {
+    const { payment } = await findSessionPayment(db, currentOrder.session_id);
+    if (payment) throw new BillingIntegrityError("This order is on a bill that is already paid, so it cannot be rejected.");
   }
 
   const now = new Date().toISOString();
@@ -813,6 +869,7 @@ export async function updateOrderItems(orderId: string, requestedItems: { menu_i
   if (order.status === "rejected" || order.status === "completed") throw new Error("This order can no longer be edited.");
   const session = await db.collection<TableSession>("sessions").findOne({ id: order.session_id }, { projection: { _id: 0 } });
   if (!session || session.status !== "active") throw new Error("Order items can only be edited before bill generation.");
+  if ((await findSessionPayment(db, session.id)).payment) throw new BillingIntegrityError("This bill is already paid and locked. Order items cannot be changed.");
 
   const existingById = new Map(order.items.map((item) => [item.id, item]));
   const requestedKeys = new Set<string>();
@@ -850,10 +907,16 @@ export async function updateOrderItems(orderId: string, requestedItems: { menu_i
   return updatedOrder;
 }
 
-export async function generateBill(sessionId: string, discount = 0, pdfUrl?: string) {
+export type BillActor = { id?: string; name?: string };
+
+export async function generateBill(sessionId: string, discount = 0, pdfUrl?: string, actor?: BillActor) {
   const db = await database();
   const session = await db.collection<TableSession>("sessions").findOne({ id: sessionId }, { projection: { _id: 0 } });
   if (!session) throw new Error("Session not found");
+  const alreadyPaid = await findSessionPayment(db, sessionId);
+  if (alreadyPaid.payment) {
+    throw new BillingIntegrityError(`Bill ${alreadyPaid.invoice?.invoice_number ?? ""} is already paid (₹${Number(alreadyPaid.payment.amount).toFixed(2)} by ${alreadyPaid.payment.method}) and is locked. It cannot be edited.`);
+  }
   const table = await getTableById(session.table_id);
   if (!table) throw new Error("Table not found for session");
   const orders = await db.collection<OrderDoc>("orders").find({ session_id: sessionId, status: { $in: billableStatuses } }).toArray();
@@ -915,6 +978,17 @@ export async function generateBill(sessionId: string, discount = 0, pdfUrl?: str
     public_token: existing?.public_token ?? randomUUID().replace(/-/g, ""),
     items: [...itemMap.values()],
     revisions_count: (existing?.revisions_count ?? 0) + (existing ? 1 : 0),
+    revision_log: [
+      ...(existing?.revision_log ?? []),
+      {
+        at: new Date().toISOString(),
+        by: actor?.name || actor?.id || "staff",
+        action: (existing ? "edited" : "created") as "created" | "edited",
+        previous_total: existing?.grand_total ?? null,
+        new_total: grand_total,
+        discount: totalDiscount,
+      },
+    ].slice(-50),
   };
   await db.collection<Invoice>("invoices").replaceOne({ session_id: sessionId }, invoice, { upsert: true });
   await db.collection("sessions").updateOne({ id: sessionId }, { $set: { status: "bill_generated" } });
@@ -922,32 +996,106 @@ export async function generateBill(sessionId: string, discount = 0, pdfUrl?: str
   return { invoice, session: { ...session, status: "bill_generated" as SessionStatus }, table: { ...table, status: "bill_generated" as const } };
 }
 
-export async function settlePayment(sessionId: string, method: PaymentMethod, discount = 0, pdfUrl?: string) {
+export async function settlePayment(sessionId: string, method: PaymentMethod, discount = 0, pdfUrl?: string, actor?: BillActor) {
   const db = await database();
   const existingSession = await db.collection<TableSession>("sessions").findOne({ id: sessionId }, { projection: { _id: 0 } });
   if (!existingSession) throw new Error("Session not found");
-  if (existingSession.status === "paid" || existingSession.status === "closed") {
-    const existingInvoice = await db.collection<Invoice>("invoices").findOne({ session_id: sessionId }, { projection: { _id: 0 } });
-    const existingPayment = existingInvoice ? await db.collection<Payment>("payments").findOne({ invoice_id: existingInvoice.id }, { projection: { _id: 0 } }) : null;
+
+  // A payment may already exist (double click, retry, or an earlier request that crashed half-way).
+  const prior = await findSessionPayment(db, sessionId);
+  if (prior.invoice && prior.payment) {
+    const balance = Math.round((Number(prior.invoice.grand_total) - Number(prior.payment.amount)) * 100) / 100;
+    if (Math.abs(balance) > MONEY_TOLERANCE) {
+      throw new BillingIntegrityError(
+        `Bill ${prior.invoice.invoice_number} total is ₹${Number(prior.invoice.grand_total).toFixed(2)} but only ₹${Number(prior.payment.amount).toFixed(2)} was received. Balance due ₹${balance.toFixed(2)}. The bill was NOT marked paid.`,
+      );
+    }
+    // Same amount already received: just make sure the table is closed.
+    await closeSessionAfterPayment(db, existingSession);
     const existingTable = await getTableById(existingSession.table_id);
-    if (existingInvoice && existingPayment && existingTable) return { invoice: existingInvoice, payment: existingPayment, session: { ...existingSession, status: "paid" as SessionStatus }, table: { ...existingTable, status: "available" as const } };
+    return {
+      invoice: prior.invoice,
+      payment: prior.payment,
+      session: { ...existingSession, status: "paid" as SessionStatus, closed_at: existingSession.closed_at ?? new Date().toISOString() },
+      table: existingTable ? { ...existingTable, status: "available" as const } : null,
+    };
   }
-  const result = await generateBill(sessionId, discount, pdfUrl);
-  const payment: Payment = { id: randomUUID(), invoice_id: result.invoice.id, method, amount: result.invoice.grand_total, paid_at: new Date().toISOString() };
+  if (existingSession.status === "paid" || existingSession.status === "closed" || existingSession.status === "cancelled") {
+    throw new BillingIntegrityError("This table session is already closed. Open the latest session for this table instead.");
+  }
+
+  const result = await generateBill(sessionId, discount, pdfUrl, actor);
+  const payment: Payment = { id: randomUUID(), invoice_id: result.invoice.id, method, amount: result.invoice.grand_total, paid_at: new Date().toISOString(), recorded_by: actor?.name || actor?.id };
   try {
     await db.collection<Payment>("payments").insertOne(payment);
   } catch (error) {
     if ((error as { code?: number }).code !== 11000) throw error;
     const alreadyPaid = await db.collection<Payment>("payments").findOne({ invoice_id: result.invoice.id }, { projection: { _id: 0 } });
     if (!alreadyPaid) throw error;
+    if (Math.abs(Number(alreadyPaid.amount) - Number(result.invoice.grand_total)) > MONEY_TOLERANCE) {
+      throw new BillingIntegrityError(`Another payment of ₹${Number(alreadyPaid.amount).toFixed(2)} was already recorded for this bill (total ₹${Number(result.invoice.grand_total).toFixed(2)}). The bill was NOT marked paid.`);
+    }
+    await closeSessionAfterPayment(db, result.session);
     return { invoice: result.invoice, payment: alreadyPaid, session: { ...result.session, status: "paid" as SessionStatus, closed_at: new Date().toISOString() }, table: { ...result.table, status: "available" as const } };
   }
-  await db.collection("sessions").updateOne({ id: sessionId }, { $set: { status: "paid", closed_at: new Date().toISOString() } });
-  await db.collection("tables").updateOne({ id: result.table.id }, { $set: { status: "available" } });
+  const closedAt = new Date().toISOString();
+  await closeSessionAfterPayment(db, result.session, closedAt);
   // BUG-013 Fix: Only mark accepted/billable kitchen orders as completed (never unapproved placed orders)
-  await db.collection("orders").updateMany({ session_id: sessionId, status: { $in: billableStatuses } }, { $set: { status: "completed", updated_at: new Date().toISOString() } });
+  await db.collection("orders").updateMany({ session_id: sessionId, status: { $in: billableStatuses } }, { $set: { status: "completed", updated_at: closedAt } });
   await recordCustomerVisit(sessionId, payment.id, payment.amount);
-  return { invoice: result.invoice, payment, session: { ...result.session, status: "paid" as SessionStatus, closed_at: new Date().toISOString() }, table: { ...result.table, status: "available" as const } };
+  return { invoice: result.invoice, payment, session: { ...result.session, status: "paid" as SessionStatus, closed_at: closedAt }, table: { ...result.table, status: "available" as const } };
+}
+
+/**
+ * Read-only health check for the admin page: bills whose payment does not match
+ * the bill total, tables left open for hours, and open sessions that are already paid.
+ */
+export async function getBillingHealth(openHoursThreshold = 4) {
+  const db = await database();
+  const [invoices, payments, openSessions, tables] = await Promise.all([
+    db.collection<Invoice>("invoices").find({}, { projection: { _id: 0, items: 0 } }).sort({ generated_at: -1 }).limit(5000).toArray(),
+    db.collection<Payment>("payments").find({}, { projection: { _id: 0 } }).sort({ paid_at: -1 }).limit(10000).toArray(),
+    db.collection<TableSession>("sessions").find({ status: { $in: activeSessionStatuses } }, { projection: { _id: 0 } }).toArray(),
+    db.collection<RestaurantTable>("tables").find({}, { projection: { _id: 0, id: 1, table_number: 1 } }).toArray(),
+  ]);
+  const paymentByInvoice = new Map(payments.map((p) => [p.invoice_id, p]));
+  const invoiceBySession = new Map(invoices.map((inv) => [inv.session_id, inv]));
+  const tableName = (id: string) => tables.find((t) => t.id === id)?.table_number ?? "Unknown table";
+
+  const mismatched = invoices
+    .filter((inv) => {
+      const p = paymentByInvoice.get(inv.id);
+      return p && Math.abs(Number(p.amount) - Number(inv.grand_total)) > MONEY_TOLERANCE;
+    })
+    .map((inv) => {
+      const p = paymentByInvoice.get(inv.id)!;
+      return {
+        invoice_id: inv.id,
+        invoice_number: inv.invoice_number,
+        session_id: inv.session_id,
+        table_number: inv.table_number,
+        grand_total: Number(inv.grand_total),
+        paid_amount: Number(p.amount),
+        balance: Math.round((Number(inv.grand_total) - Number(p.amount)) * 100) / 100,
+        method: p.method,
+        paid_at: p.paid_at,
+        revisions_count: inv.revisions_count ?? 0,
+      };
+    });
+
+  const now = Date.now();
+  const longOpen = openSessions
+    .filter((s) => now - new Date(s.opened_at).getTime() > openHoursThreshold * 3600_000)
+    .map((s) => ({ session_id: s.id, session_number: s.session_number, table_number: tableName(s.table_id), opened_at: s.opened_at, hours_open: Math.round(((now - new Date(s.opened_at).getTime()) / 3600_000) * 10) / 10, status: s.status }));
+
+  const paidButOpen = openSessions
+    .filter((s) => {
+      const inv = invoiceBySession.get(s.id);
+      return inv && paymentByInvoice.has(inv.id);
+    })
+    .map((s) => ({ session_id: s.id, session_number: s.session_number, table_number: tableName(s.table_id), opened_at: s.opened_at }));
+
+  return { mismatched, long_open: longOpen, paid_but_open: paidButOpen, open_hours_threshold: openHoursThreshold, checked_at: new Date().toISOString() };
 }
 
 export async function closeUnbillableSession(sessionId: string) {
@@ -1107,301 +1255,62 @@ export async function getInvoiceByPublicToken(token: string) {
   return { invoice, settings };
 }
 
-type ReportRange = "today" | "week" | "all" | "custom";
-
-function parseReportDate(value: string | undefined, label: string): Date {
-  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    throw new Error(`${label} must use YYYY-MM-DD format.`);
-  }
-  const date = new Date(`${value}T00:00:00.000Z`);
-  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
-    throw new Error(`${label} is not a valid calendar date.`);
-  }
-  return date;
-}
+const REPORT_ROW_LIMIT = 50000;
 
 export async function getReports(
-  range: ReportRange = "today",
+  preset: DateRangePreset = "today",
   customRange?: { startDate?: string; endDate?: string }
 ): Promise<ReportsSummary> {
   const db = await database();
+  const range = resolveDateRange(preset, customRange);
+  const prevRange = previousRange(range);
 
-  let startDate: Date | null = null;
-  let endDate: Date | null = null;
-  if (range === "today") {
-    startDate = new Date();
-    startDate.setHours(0, 0, 0, 0);
-  } else if (range === "week") {
-    startDate = new Date();
-    startDate.setDate(startDate.getDate() - 7);
-    startDate.setHours(0, 0, 0, 0);
-  } else if (range === "custom") {
-    startDate = parseReportDate(customRange?.startDate, "Start date");
-    const inclusiveEndDate = parseReportDate(customRange?.endDate, "End date");
-    if (startDate > inclusiveEndDate) throw new Error("Start date cannot be after end date.");
-    endDate = new Date(inclusiveEndDate);
-    endDate.setUTCDate(endDate.getUTCDate() + 1);
-  }
-
-  // BUG-044 Fix: Push startDate filter into MongoDB queries rather than loading 30,000 documents into Node.js memory
-  const dateFilter = (field: string) => startDate
-    ? { [field]: { $gte: startDate.toISOString(), ...(endDate ? { $lt: endDate.toISOString() } : {}) } }
+  // All timestamps are stored as UTC ISO strings, so string comparison on the
+  // IST-aligned UTC boundaries is exact.
+  const window = (field: string, r: { start: Date | null; end: Date | null }) => r.start && r.end
+    ? { [field]: { $gte: r.start.toISOString(), $lt: r.end.toISOString() } }
     : {};
-  const orderQuery = dateFilter("created_at");
-  const paymentQuery = dateFilter("paid_at");
-  const invoiceQuery = dateFilter("generated_at");
 
-  const [filteredOrders, filteredPayments, tables, filteredInvoices, categories, items] = await Promise.all([
-    db.collection<OrderDoc>("orders").find(orderQuery).sort({ created_at: -1 }).limit(5000).toArray(),
-    db.collection<Payment>("payments").find(paymentQuery).sort({ paid_at: -1 }).limit(5000).toArray(),
-    db.collection<RestaurantTable>("tables").find({}).toArray(),
-    db.collection<Invoice>("invoices").find(invoiceQuery).sort({ generated_at: -1 }).limit(5000).toArray(),
-    db.collection<MenuCategory>("categories").find({}).toArray(),
-    db.collection<MenuItem>("items").find({}).toArray(),
+  const [orders, payments, tables, generatedInvoices, categories, items, openSessions] = await Promise.all([
+    db.collection<OrderDoc>("orders").find(window("created_at", range), { projection: { _id: 0 } }).sort({ created_at: -1 }).limit(REPORT_ROW_LIMIT).toArray(),
+    db.collection<Payment>("payments").find(window("paid_at", range), { projection: { _id: 0 } }).sort({ paid_at: -1 }).limit(REPORT_ROW_LIMIT).toArray(),
+    db.collection<RestaurantTable>("tables").find({}, { projection: { _id: 0 } }).toArray(),
+    db.collection<Invoice>("invoices").find(window("generated_at", range), { projection: { _id: 0, id: 1, generated_at: 1 } }).limit(REPORT_ROW_LIMIT).toArray(),
+    db.collection<MenuCategory>("categories").find({}, { projection: { _id: 0 } }).toArray(),
+    db.collection<MenuItem>("items").find({}, { projection: { _id: 0 } }).toArray(),
+    db.collection<TableSession>("sessions").find({ status: { $in: activeSessionStatuses } }, { projection: { _id: 0, id: 1 } }).toArray(),
   ]);
 
-  // 1. Top Selling Dishes & Total Items Sold
-  const itemMap = new Map<string, { name: string; quantity: number; revenue: number }>();
-  let totalItemsSold = 0;
-  filteredOrders
-    .filter((order) => order.status !== "rejected")
-    .forEach((order) => {
-      (order.items || []).forEach((item) => {
-        if (!item?.item_name) return;
-        const qty = Number(item.quantity) || 1;
-        const rev = Number(item.line_total) || (Number(item.unit_price) * qty) || 0;
-        totalItemsSold += qty;
-        const current = itemMap.get(item.item_name) ?? { name: item.item_name, quantity: 0, revenue: 0 };
-        current.quantity += qty;
-        current.revenue += rev;
-        itemMap.set(item.item_name, current);
-      });
-    });
+  const paidInvoiceIds = [...new Set(payments.map((payment) => payment.invoice_id))];
+  const generatedIds = generatedInvoices.map((invoice) => invoice.id);
+  const openSessionIds = openSessions.map((session) => session.id);
 
-  // 2. Payment Method Totals
-  const cashAmount = filteredPayments.filter((p) => p.method === "cash").reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-  const upiAmount = filteredPayments.filter((p) => p.method === "upi").reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-  const cardAmount = filteredPayments.filter((p) => p.method === "card").reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+  const [paidInvoices, generatedPaid, openOrders, prevOrders, prevPayments] = await Promise.all([
+    paidInvoiceIds.length ? db.collection<Invoice>("invoices").find({ id: { $in: paidInvoiceIds } }, { projection: { _id: 0, items: 0 } }).toArray() : Promise.resolve([] as Invoice[]),
+    generatedIds.length ? db.collection<Payment>("payments").find({ invoice_id: { $in: generatedIds } }, { projection: { _id: 0, invoice_id: 1 } }).toArray() : Promise.resolve([] as Payment[]),
+    openSessionIds.length ? db.collection<OrderDoc>("orders").find({ session_id: { $in: openSessionIds }, status: { $in: billableStatuses } }, { projection: { _id: 0, subtotal: 1 } }).toArray() : Promise.resolve([] as OrderDoc[]),
+    prevRange ? db.collection<OrderDoc>("orders").find(window("created_at", prevRange), { projection: { _id: 0, status: 1, subtotal: 1 } }).limit(REPORT_ROW_LIMIT).toArray() : Promise.resolve(null),
+    prevRange ? db.collection<Payment>("payments").find(window("paid_at", prevRange), { projection: { _id: 0, amount: 1 } }).limit(REPORT_ROW_LIMIT).toArray() : Promise.resolve(null),
+  ]);
 
-  // 3. Table Performance Breakdown
-  const tableMap = new Map<string, { table_number: string; orders_count: number; revenue: number }>();
-  filteredOrders
-    .filter((order) => order.status !== "rejected")
-    .forEach((order) => {
-      const tNum = order.table_number || "Takeaway / Direct";
-      const current = tableMap.get(tNum) ?? { table_number: tNum, orders_count: 0, revenue: 0 };
-      current.orders_count += 1;
-      current.revenue += Number(order.subtotal) || 0;
-      tableMap.set(tNum, current);
-    });
+  const expenseQuery = range.startKey && range.endKey ? { date: { $gte: range.startKey, $lte: range.endKey } } : {};
+  const expenses = await db.collection<Expense>("expenses").find(expenseQuery, { projection: { _id: 0, amount: 1, category: 1 } }).limit(REPORT_ROW_LIMIT).toArray();
 
-  // 4. Hourly Sales & Rush Trend (10 AM to 11 PM)
-  const hourlyMap = new Map<number, { orders_count: number; revenue: number }>();
-  for (let h = 10; h <= 23; h++) {
-    hourlyMap.set(h, { orders_count: 0, revenue: 0 });
-  }
-  filteredOrders
-    .filter((order) => order.status !== "rejected")
-    .forEach((order) => {
-      const h = new Date(order.created_at).getHours();
-      const current = hourlyMap.get(h) ?? { orders_count: 0, revenue: 0 };
-      current.orders_count += 1;
-      current.revenue += Number(order.subtotal) || 0;
-      hourlyMap.set(h, current);
-    });
-
-  const hourly_sales = [...hourlyMap.entries()]
-    .sort((a, b) => a[0] - b[0])
-    .map(([hour, data]) => {
-      const meridiem = hour >= 12 ? "PM" : "AM";
-      const h12 = hour % 12 === 0 ? 12 : hour % 12;
-      return {
-        hour,
-        label: `${h12} ${meridiem}`,
-        orders_count: data.orders_count,
-        revenue: data.revenue,
-      };
-    });
-
-  // 5. Category-wise Culinary Revenue Share
-  const itemCategoryMap = new Map<string, string>();
-  items.forEach((it) => {
-    const cat = categories.find((c) => c.id === it.category_id);
-    itemCategoryMap.set(it.name.toLowerCase(), cat?.name || "Specialties");
-  });
-
-  const categoryMap = new Map<string, { items_count: number; revenue: number }>();
-  let totalCatRevenue = 0;
-  filteredOrders
-    .filter((order) => order.status !== "rejected")
-    .forEach((order) => {
-      (order.items || []).forEach((it) => {
-        const catName = itemCategoryMap.get(it.item_name.toLowerCase()) || "Specialties";
-        const current = categoryMap.get(catName) ?? { items_count: 0, revenue: 0 };
-        const qty = Number(it.quantity) || 1;
-        const rev = Number(it.line_total) || (Number(it.unit_price) * qty) || 0;
-        current.items_count += qty;
-        current.revenue += rev;
-        totalCatRevenue += rev;
-        categoryMap.set(catName, current);
-      });
-    });
-
-  const category_sales = [...categoryMap.entries()]
-    .map(([category_name, data]) => ({
-      category_name,
-      items_count: data.items_count,
-      revenue: data.revenue,
-      percentage: totalCatRevenue > 0 ? Math.round((data.revenue / totalCatRevenue) * 100) : 0,
-    }))
-    .sort((a, b) => b.revenue - a.revenue);
-
-  // 6. Dietary Demand (Vegetarian vs Non-Vegetarian)
-  const itemVegMap = new Map<string, boolean>();
-  let catalogVegCount = 0;
-  let catalogNonVegCount = 0;
-
-  items.forEach((it) => {
-    const isVeg = Boolean(it.is_vegetarian);
-    if (isVeg) catalogVegCount++;
-    else catalogNonVegCount++;
-
-    if (it.id) itemVegMap.set(it.id, isVeg);
-    if (it.name) {
-      itemVegMap.set(it.name.trim().toLowerCase(), isVeg);
-    }
-  });
-
-  const totalCatalogItems = catalogVegCount + catalogNonVegCount;
-  const catalogVegPct = totalCatalogItems > 0 ? Math.round((catalogVegCount / totalCatalogItems) * 100) : 50;
-  const catalogNonVegPct = totalCatalogItems > 0 ? 100 - catalogVegPct : 50;
-
-  let vegQty = 0;
-  let nonVegQty = 0;
-  let vegRev = 0;
-  let nonVegRev = 0;
-
-  filteredOrders
-    .filter((order) => order.status !== "rejected")
-    .forEach((order) => {
-      (order.items || []).forEach((it) => {
-        let isVeg: boolean | undefined = undefined;
-
-        // 1. Match by menu_item_id
-        if (it.menu_item_id && itemVegMap.has(it.menu_item_id)) {
-          isVeg = itemVegMap.get(it.menu_item_id);
-        }
-
-        // 2. Match by exact item_name
-        if (isVeg === undefined && it.item_name) {
-          const rawName = it.item_name.trim().toLowerCase();
-          if (itemVegMap.has(rawName)) {
-            isVeg = itemVegMap.get(rawName);
-          } else {
-            // 3. Strip variant suffix e.g. "Pizza (Medium)" -> "Pizza"
-            const strippedName = rawName.replace(/\s*\([^)]*\)\s*$/, "").trim();
-            if (itemVegMap.has(strippedName)) {
-              isVeg = itemVegMap.get(strippedName);
-            } else {
-              // 4. Substring match against catalog item names
-              for (const [key, val] of itemVegMap.entries()) {
-                if (key.length > 3 && (rawName.includes(key) || strippedName.includes(key))) {
-                  isVeg = val;
-                  break;
-                }
-              }
-            }
-          }
-        }
-
-        // 5. Fallback keyword inspection for non-veg culinary ingredients
-        if (isVeg === undefined) {
-          const lower = (it.item_name || "").toLowerCase();
-          const nonVegKeywords = ["chicken", "mutton", "fish", "egg", "prawn", "meat", "pork", "beef", "bacon", "wings", "tikka platter", "non-veg", "nonveg"];
-          const isNonVeg = nonVegKeywords.some((kw) => lower.includes(kw));
-          isVeg = !isNonVeg;
-        }
-
-        const qty = Number(it.quantity) || 1;
-        const rev = Number(it.line_total) || (Number(it.unit_price) * qty) || 0;
-        if (isVeg) {
-          vegQty += qty;
-          vegRev += rev;
-        } else {
-          nonVegQty += qty;
-          nonVegRev += rev;
-        }
-      });
-    });
-
-  const totalDietQty = vegQty + nonVegQty;
-  const hasOrderData = totalDietQty > 0;
-  const vegPct = hasOrderData ? Math.round((vegQty / totalDietQty) * 100) : 0;
-  const nonVegPct = hasOrderData ? 100 - vegPct : 0;
-
-  const diet_breakdown = {
-    veg_quantity: vegQty,
-    non_veg_quantity: nonVegQty,
-    veg_revenue: vegRev,
-    non_veg_revenue: nonVegRev,
-    veg_percentage: vegPct,
-    non_veg_percentage: nonVegPct,
-    catalog_veg_count: catalogVegCount,
-    catalog_non_veg_count: catalogNonVegCount,
-    catalog_veg_percentage: catalogVegPct,
-    catalog_non_veg_percentage: catalogNonVegPct,
-    has_order_data: hasOrderData,
-  };
-
-  // 7. Taxes & Discounts
-  const totalTax = filteredInvoices.reduce((sum, inv) => sum + (Number(inv.tax) || 0), 0);
-  const totalDiscount = filteredInvoices.reduce((sum, inv) => sum + (Number(inv.discount) || 0), 0);
-  const grossSubtotal = filteredInvoices.reduce((sum, inv) => sum + (Number(inv.subtotal) || 0), 0);
-
-  const activeTablesCount = tables.filter((t) => t.status !== "available").length;
-  const eligibleOrders = filteredOrders.filter((order) => order.status !== "rejected");
-  const completedOrders = eligibleOrders.filter((order) => order.status === "completed").length;
-  const openKitchenTickets = eligibleOrders.filter((order) => ["accepted", "sent_to_kitchen", "preparing", "ready"].includes(order.status)).length;
-  const settledInvoiceIds = new Set(filteredPayments.map((payment) => payment.invoice_id));
-  const settledInvoices = filteredInvoices.filter((invoice) => settledInvoiceIds.has(invoice.id)).length;
-  const servedTableCount = tableMap.size;
-  const settledRevenue = filteredPayments.reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0);
-
-  return {
+  return computeReports({
+    expenses: expenses as Expense[],
     range,
-    today_sales: settledRevenue,
-    today_orders: filteredOrders.length,
-    average_order_value: filteredOrders.length
-      ? filteredOrders.reduce((sum, order) => sum + (Number(order.subtotal) || 0), 0) / filteredOrders.length
-      : 0,
-    cancelled_orders: filteredOrders.filter((order) => order.status === "rejected").length,
-    total_items_sold: totalItemsSold,
-    active_tables_count: activeTablesCount,
-    total_tables_count: tables.length,
-    payment_methods: {
-      cash: cashAmount,
-      upi: upiAmount,
-      card: cardAmount,
-    },
-    top_items: [...itemMap.values()].sort((a, b) => b.revenue - a.revenue).slice(0, 10),
-    table_sales: [...tableMap.values()].sort((a, b) => b.revenue - a.revenue),
-    recent_cancelled: filteredOrders.filter((order) => order.status === "rejected") as Order[],
-    hourly_sales,
-    category_sales,
-    diet_breakdown,
-    tax_and_discounts: {
-      total_tax_collected: totalTax,
-      total_discount_given: totalDiscount,
-      gross_subtotal: grossSubtotal,
-    },
-    operational_metrics: {
-      completed_orders: completedOrders,
-      open_kitchen_tickets: openKitchenTickets,
-      rejection_rate: filteredOrders.length ? (filteredOrders.filter((order) => order.status === "rejected").length / filteredOrders.length) * 100 : 0,
-      settlement_rate: filteredInvoices.length ? (settledInvoices / filteredInvoices.length) * 100 : 0,
-      revenue_per_served_table: servedTableCount ? settledRevenue / servedTableCount : 0,
-    },
-  };
+    orders: orders as Order[],
+    payments,
+    paidInvoices: paidInvoices as Invoice[],
+    generatedInvoices: generatedInvoices as Invoice[],
+    generatedInvoicePaidIds: new Set(generatedPaid.map((payment) => payment.invoice_id)),
+    tables: tables as RestaurantTable[],
+    categories: categories as MenuCategory[],
+    items: items as MenuItem[],
+    previous: prevOrders && prevPayments ? { orders: prevOrders as Order[], payments: prevPayments as Payment[] } : null,
+    openSessions: { count: openSessions.length, amount: openOrders.reduce((sum, order) => sum + (Number(order.subtotal) || 0), 0) },
+    truncated: orders.length >= REPORT_ROW_LIMIT || payments.length >= REPORT_ROW_LIMIT,
+  });
 }
 
 export async function resetDemoDatabase() {
@@ -1526,13 +1435,14 @@ export async function getReviewStats(): Promise<ReviewStats> {
   const total_reviews = reviews.length;
   if (total_reviews === 0) {
     return {
-      average_rating: 5.0,
+      average_rating: 0,
       total_reviews: 0,
       distribution: { stars_5: 0, stars_4: 0, stars_3: 0, stars_2: 0, stars_1: 0 },
     };
   }
-  const sum = reviews.reduce((acc, r) => acc + (Number(r.rating) || 5), 0);
-  const average_rating = Math.round((sum / total_reviews) * 10) / 10;
+  const rated = reviews.filter((r) => Number(r.rating) >= 1 && Number(r.rating) <= 5);
+  const sum = rated.reduce((acc, r) => acc + Number(r.rating), 0);
+  const average_rating = rated.length ? Math.round((sum / rated.length) * 10) / 10 : 0;
   const distribution = {
     stars_5: reviews.filter((r) => r.rating === 5).length,
     stars_4: reviews.filter((r) => r.rating === 4).length,
@@ -1666,4 +1576,72 @@ export async function recordPrebookingPayment(id: string, input: { amount: unkno
   const payment: PrebookingPayment = { id: randomUUID(), amount, method: input.method, kind, paid_at: new Date().toISOString(), note: String(input.note || "").trim().slice(0, 200) || undefined };
   await db.collection<PrebookingDocument>("prebookings").updateOne({ id }, { $push: { payments: payment }, $set: { bill_generated_at: booking.bill_generated_at || payment.paid_at, updated_at: payment.paid_at } });
   return db.collection<PrebookingDocument>("prebookings").findOne({ id }, { projection: { _id: 0, deduplication_key: 0 } });
+}
+
+
+// ---------------------------------------------------------------------------
+// EXPENSE DESK
+// ---------------------------------------------------------------------------
+const EXPENSE_MODES: ExpensePaymentMode[] = ["cash", "upi", "card", "bank"];
+
+function cleanText(value: unknown, max: number) {
+  const text = typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "";
+  return text ? text.slice(0, max) : undefined;
+}
+
+function validateExpenseInput(input: Record<string, unknown>, partial = false) {
+  const out: Partial<Expense> = {};
+  if (!partial || input.date !== undefined) {
+    const date = String(input.date ?? "");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) throw new Error("Choose a valid expense date.");
+    out.date = date;
+  }
+  if (!partial || input.amount !== undefined) {
+    const amount = Math.round(Number(input.amount) * 100) / 100;
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 10_000_000) throw new Error("Enter an amount greater than ₹0.");
+    out.amount = amount;
+  }
+  if (!partial || input.category !== undefined) {
+    const category = cleanText(input.category, 60);
+    if (!category) throw new Error("Choose a category.");
+    out.category = category;
+  }
+  if (!partial || input.payment_mode !== undefined) {
+    const mode = String(input.payment_mode ?? "cash") as ExpensePaymentMode;
+    if (!EXPENSE_MODES.includes(mode)) throw new Error("Choose how the expense was paid.");
+    out.payment_mode = mode;
+  }
+  if (!partial || input.paid_to !== undefined) out.paid_to = cleanText(input.paid_to, 120);
+  if (!partial || input.note !== undefined) out.note = cleanText(input.note, 500);
+  if (!partial || input.bill_number !== undefined) out.bill_number = cleanText(input.bill_number, 60);
+  return out;
+}
+
+export async function getExpenses(range?: { startKey: string | null; endKey: string | null }) {
+  const db = await database();
+  const query = range?.startKey && range?.endKey ? { date: { $gte: range.startKey, $lte: range.endKey } } : {};
+  return db.collection<Expense>("expenses").find(query, { projection: { _id: 0 } }).sort({ date: -1, created_at: -1 }).limit(5000).toArray();
+}
+
+export async function createExpense(input: Record<string, unknown>, actor?: BillActor) {
+  const db = await database();
+  const now = new Date().toISOString();
+  const expense: Expense = { id: randomUUID(), ...(validateExpenseInput(input) as Omit<Expense, "id" | "created_at" | "updated_at">), created_at: now, updated_at: now, created_by: actor?.name || actor?.id };
+  await db.collection<Expense>("expenses").insertOne(expense);
+  return expense;
+}
+
+export async function updateExpense(id: string, input: Record<string, unknown>, actor?: BillActor) {
+  const db = await database();
+  const updates = validateExpenseInput(input, true);
+  const result = await db.collection<Expense>("expenses").updateOne({ id }, { $set: { ...updates, updated_at: new Date().toISOString(), updated_by: actor?.name || actor?.id } });
+  if (!result.matchedCount) throw new Error("Expense not found.");
+  return db.collection<Expense>("expenses").findOne({ id }, { projection: { _id: 0 } });
+}
+
+export async function deleteExpense(id: string) {
+  const db = await database();
+  const result = await db.collection<Expense>("expenses").deleteOne({ id });
+  if (!result.deletedCount) throw new Error("Expense not found.");
+  return { success: true };
 }

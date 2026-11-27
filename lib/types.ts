@@ -244,6 +244,8 @@ export interface Invoice {
   public_token?: string;
   generated_at: string;
   revisions_count?: number;
+  /** Who changed the bill and how (newest last). */
+  revision_log?: { at: string; by: string; action: "created" | "edited"; previous_total: number | null; new_total: number; discount: number }[];
   items?: {
     item_name: string;
     unit_price: number;
@@ -258,6 +260,7 @@ export interface Payment {
   method: PaymentMethod;
   amount: number;
   paid_at: string;
+  recorded_by?: string;
 }
 
 export interface CustomerCartItem {
@@ -383,6 +386,9 @@ export interface TaxAndDiscounts {
   total_tax_collected: number;
   total_discount_given: number;
   gross_subtotal: number;
+  total_service_charge?: number;
+  /** Sum of grand totals of the bills paid in the period (equals collected). */
+  total_billed?: number;
 }
 
 export interface OperationalMetrics {
@@ -391,14 +397,31 @@ export interface OperationalMetrics {
   rejection_rate: number;
   settlement_rate: number;
   revenue_per_served_table: number;
+  pending_approval?: number;
+  bills_generated?: number;
+  bills_paid?: number;
 }
 
 export interface ReportsSummary {
-  range?: "today" | "week" | "all" | "custom";
+  range?: string;
+  /** Inclusive IST dates the report covers (null = all time). */
+  period?: { start_date: string | null; end_date: string | null; label: string; days: number | null };
+  generated_at?: string;
+  /** Money actually received (sum of payments, incl. tax) in the period. */
   today_sales: number;
+  collected_amount?: number;
+  /** Number of valid (not rejected) orders created in the period. */
   today_orders: number;
+  /** All orders created in the period, including rejected ones. */
+  total_orders_placed?: number;
+  /** Value of valid orders (food value before tax / discount). */
+  order_value?: number;
   average_order_value: number;
+  /** Collected amount / number of paid bills. */
+  average_bill_value?: number;
+  paid_bills_count?: number;
   cancelled_orders: number;
+  cancelled_value?: number;
   total_items_sold?: number;
   active_tables_count?: number;
   total_tables_count?: number;
@@ -407,11 +430,14 @@ export interface ReportsSummary {
     upi: number;
     card: number;
   };
+  payment_counts?: { cash: number; upi: number; card: number };
   top_items: {
     name: string;
     quantity: number;
     revenue: number;
   }[];
+  /** Every dish sold in the period (for the searchable dish table). */
+  item_sales?: { name: string; category_name: string; is_vegetarian: boolean; quantity: number; revenue: number; orders_count: number }[];
   table_sales: {
     table_number: string;
     orders_count: number;
@@ -419,8 +445,66 @@ export interface ReportsSummary {
   }[];
   recent_cancelled: Order[];
   hourly_sales?: HourlySalesPoint[];
+  daily_sales?: DailySalesPoint[];
+  trend_granularity?: "day" | "month";
   category_sales?: CategorySalesPoint[];
   diet_breakdown?: DietBreakdown;
   tax_and_discounts?: TaxAndDiscounts;
   operational_metrics?: OperationalMetrics;
+  comparison?: ReportComparison | null;
+  outstanding?: { open_sessions: number; amount: number };
+  /** Expenses recorded in the expense desk for the same IST dates. */
+  expenses?: { total: number; count: number; by_category: { category: string; amount: number; count: number }[] };
+  /** Collected minus expenses. */
+  net_after_expenses?: number;
+  data_truncated?: boolean;
+}
+
+export interface DailySalesPoint {
+  /** YYYY-MM-DD (day) or YYYY-MM (month) in IST */
+  key: string;
+  label: string;
+  orders_count: number;
+  order_value: number;
+  collected: number;
+}
+
+export interface ReportComparison {
+  label: string;
+  collected: number;
+  orders: number;
+  order_value: number;
+  average_order_value: number;
+}
+
+export type ExpensePaymentMode = "cash" | "upi" | "card" | "bank";
+
+export const EXPENSE_CATEGORIES = [
+  "Groceries & Vegetables",
+  "Meat, Fish & Eggs",
+  "Dairy",
+  "Gas & Fuel",
+  "Staff Salary",
+  "Rent",
+  "Electricity & Water",
+  "Repairs & Maintenance",
+  "Cleaning & Disposables",
+  "Marketing",
+  "Other",
+] as const;
+
+export interface Expense {
+  id: string;
+  /** IST calendar date the expense belongs to (YYYY-MM-DD). */
+  date: string;
+  category: string;
+  amount: number;
+  payment_mode: ExpensePaymentMode;
+  paid_to?: string;
+  note?: string;
+  bill_number?: string;
+  created_at: string;
+  updated_at: string;
+  created_by?: string;
+  updated_by?: string;
 }
