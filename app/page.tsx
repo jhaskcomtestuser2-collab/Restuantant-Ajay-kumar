@@ -637,14 +637,23 @@ export default function HomePage() {
                 <PhoneIcon />
               </span>
               <dt className="mt-3.5 text-xs font-black uppercase tracking-wider text-[#d86400]">Contact & Support</dt>
-              <dd className="mt-1 text-sm sm:text-base font-black text-[#242424]">
-                {phoneHref ? <a href={phoneHref} className="hover:text-[#ff7a00]">{phone}</a> : phone}
+              <dd className="mt-1 space-y-0.5 text-sm sm:text-base font-black text-[#242424]">
+                <div>{phoneHref ? <a href={phoneHref} className="hover:text-[#ff7a00]">{phone}</a> : phone}</div>
+                <div><a href="tel:06124615932" className="hover:text-[#ff7a00]">0612-4615932</a></div>
               </dd>
-              <dd className="mt-1.5 text-xs sm:text-sm font-bold text-[#d86400]">
-                <a href={emailHref} className="hover:underline inline-flex items-center gap-1.5">
-                  <MailIcon className="h-3.5 w-3.5" />
-                  {email}
-                </a>
+              <dd className="mt-2 space-y-1 text-xs sm:text-sm font-bold text-[#d86400]">
+                <div>
+                  <a href={emailHref} className="hover:underline inline-flex items-center gap-1.5">
+                    <MailIcon className="h-3.5 w-3.5" />
+                    {email}
+                  </a>
+                </div>
+                <div>
+                  <a href="mailto:zcaferestro@gmail.com" className="hover:underline inline-flex items-center gap-1.5">
+                    <MailIcon className="h-3.5 w-3.5" />
+                    zcaferestro@gmail.com
+                  </a>
+                </div>
               </dd>
             </SpotlightCard>
           </dl>
