@@ -24,7 +24,12 @@ export async function getMongoDb(): Promise<Db> {
       socketTimeoutMS: 45000,
     });
     globalThis.__restaurantMongoClient = client;
-    globalThis.__restaurantMongoDbPromise = client.connect().then((connected) => connected.db(databaseName));
+    globalThis.__restaurantMongoDbPromise = client.connect()
+      .then((connected) => connected.db(databaseName))
+      .catch((error: unknown) => {
+        globalThis.__restaurantMongoDbPromise = undefined;
+        throw error;
+      });
   }
 
   const db = await globalThis.__restaurantMongoDbPromise;

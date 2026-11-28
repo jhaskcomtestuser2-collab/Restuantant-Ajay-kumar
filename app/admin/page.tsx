@@ -209,6 +209,8 @@ export default function AdminPortal() {
         const d = await mRes.json();
         setCategories(d.categories || []);
         setMenuItems(d.items || []);
+      } else {
+        setLoadError(`The menu could not load (HTTP ${mRes.status}). Retry refresh to load the latest menu.`);
       }
       if (oRes.ok) {
         const d = await oRes.json();
