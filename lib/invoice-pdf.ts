@@ -42,9 +42,10 @@ export function generateInvoicePDF(
 
   if (options?.logoDataUrl) {
     try {
+      const imgFormat = options.logoDataUrl.startsWith("data:image/jpeg") ? "JPEG" : "PNG";
       doc.setFillColor(212, 175, 55); // Gold ring
       doc.roundedRect(logoX - 0.5, logoY - 0.5, logoSize + 1, logoSize + 1, 2, 2, "F");
-      doc.addImage(options.logoDataUrl, "PNG", logoX, logoY, logoSize, logoSize);
+      doc.addImage(options.logoDataUrl, imgFormat, logoX, logoY, logoSize, logoSize);
     } catch {
       drawFallbackMedallion(doc, logoX, logoY, logoSize);
     }

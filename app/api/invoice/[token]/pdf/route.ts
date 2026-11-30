@@ -9,13 +9,19 @@ export const dynamic = "force-dynamic";
 
 let cachedLogoDataUrl: string | null | undefined;
 
-function getBrandLogoDataUrl(): string | null {
+async function getBrandLogoDataUrl(): Promise<string | null> {
   if (cachedLogoDataUrl !== undefined) return cachedLogoDataUrl;
   try {
     const logoPath = path.join(process.cwd(), "public", "z-cafe-mark.png");
     if (fs.existsSync(logoPath)) {
-      const base64 = fs.readFileSync(logoPath).toString("base64");
-      cachedLogoDataUrl = `data:image/png;base64,${base64}`;
+      const raw = fs.readFileSync(logoPath);
+      try {
+        const sharp = (await import("sharp")).default;
+        const resized = await sharp(raw).resize(96, 96).jpeg({ quality: 86 }).toBuffer();
+        cachedLogoDataUrl = `data:image/jpeg;base64,${resized.toString("base64")}`;
+      } catch {
+        cachedLogoDataUrl = `data:image/png;base64,${raw.toString("base64")}`;
+      }
       return cachedLogoDataUrl;
     }
   } catch {
@@ -37,7 +43,7 @@ export async function GET(
 
   const { invoice, settings, payment } = result;
   const doc = generateInvoicePDF(invoice, settings, {
-    logoDataUrl: getBrandLogoDataUrl(),
+    logoDataUrl: await getBrandLogoDataUrl(),
     paymentMethod: payment?.method ?? null,
   });
 
