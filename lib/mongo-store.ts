@@ -1251,8 +1251,11 @@ export async function getInvoiceByPublicToken(token: string) {
     { projection: { _id: 0 } },
   );
   if (!invoice) return null;
-  const settings = await getSettings();
-  return { invoice, settings };
+  const [settings, payment] = await Promise.all([
+    getSettings(),
+    db.collection<Payment>("payments").findOne({ invoice_id: invoice.id }, { projection: { _id: 0 } }),
+  ]);
+  return { invoice, settings, payment };
 }
 
 const REPORT_ROW_LIMIT = 50000;

@@ -26,6 +26,7 @@ import QRCodeSVG from "@/components/QRCodeSVG";
 import BrandLogo from "@/components/BrandLogo";
 import PrebookingsPanel from "@/components/admin/PrebookingsPanel";
 import { isBillableOrderStatus } from "@/lib/billing-session";
+import { generateInvoicePDF } from "@/lib/invoice-pdf";
 import ReportsPanel from "@/components/admin/ReportsPanel";
 import BillingHealthAlerts from "@/components/admin/BillingHealthAlerts";
 import ExpensesPanel from "@/components/admin/ExpensesPanel";
@@ -1317,11 +1318,37 @@ export default function AdminPortal() {
     }
   };
 
-  const uploadInvoiceToCloudinary = async (inv: Invoice): Promise<string | null> => {
+  const brandLogoDataUrlRef = useRef<string | null | undefined>(undefined);
+
+  const loadBrandLogoDataUrl = async (): Promise<string | null> => {
+    if (brandLogoDataUrlRef.current !== undefined) return brandLogoDataUrlRef.current;
     try {
-      const invHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Invoice ${inv.invoice_number}</title><style>body{font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;padding:32px;max-width:440px;margin:auto;border:1px solid #e5e5e5;border-radius:16px;color:#1c1917}h2{text-align:center;margin:6px 0 2px;color:#ff7a00}p{margin:4px 0;font-size:12px;color:#57534e}.hotel{font-size:11px;text-align:center;color:#78716c;margin-bottom:12px}.divider{border-top:1px dashed #d6d3d1;margin:12px 0}.items-table{width:100%;font-size:12px;border-collapse:collapse;margin:12px 0}.items-table td{padding:4px 0}.total-section{background:#f5f5f4;padding:12px;border-radius:8px;margin-top:12px;font-size:12px}.grand-total{font-size:16px;font-weight:800;color:#ff7a00;border-top:1px solid #e7e5e4;padding-top:6px;margin-top:6px}.footer{text-align:center;font-size:11px;color:#a8a29e;margin-top:20px}</style></head><body><h2>${settings?.name || settings?.hotel_name || 'Z CAFE & RESTRO'}</h2><div class="hotel">${settings?.address || 'First Floor, Z CAFE & RESTRO, Beur Jail Road, Anisabad, Patna, Bihar 800002'}<br>GSTIN: ${settings?.gst_number || '10KZPPK2402C1ZU'} | Phone: ${settings?.phone || '+91 88093 61802'} | Email: ${settings?.email || 'contact@zcaferestro.in'}</div><div class="divider"></div><div style="font-size:12px"><p><b>Invoice:</b> ${inv.invoice_number}</p><p><b>Table / Room:</b> ${inv.table_number || ''}</p><p><b>Date:</b> ${new Date(inv.generated_at).toLocaleString()}</p></div><div class="divider"></div><table class="items-table">${(inv.items || []).map((it: any) => `<tr><td>${it.item_name} ×${it.quantity}</td><td style="text-align:right">₹${Number(it.line_total).toFixed(2)}</td></tr>`).join('')}</table><div class="total-section"><div style="display:flex;justify-content:space-between"><span>Subtotal:</span><span>₹${Number(inv.subtotal).toFixed(2)}</span></div><div style="display:flex;justify-content:space-between"><span>Tax (${settings?.tax_percentage || 5}%):</span><span>₹${Number(inv.tax).toFixed(2)}</span></div>${Number(inv.discount) > 0 ? `<div style="display:flex;justify-content:space-between;color:#b91c1c"><span>Discount:</span><span>-₹${Number(inv.discount).toFixed(2)}</span></div>` : ''}<div class="grand-total" style="display:flex;justify-content:space-between"><span>Grand Total:</span><span>₹${Number(inv.grand_total).toFixed(2)}</span></div></div><div class="footer">${settings?.invoice_footer || 'Thank you for dining with us! We hope to serve you again soon.'}</div></body></html>`;
-      const blob = new Blob([invHtml], { type: "text/html" });
-      const file = new File([blob], `${inv.invoice_number}.html`, { type: "text/html" });
+      const res = await fetch("/z-cafe-mark.png");
+      if (!res.ok) {
+        brandLogoDataUrlRef.current = null;
+        return null;
+      }
+      const blob = await res.blob();
+      const dataUrl = await new Promise<string | null>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : null);
+        reader.onerror = () => resolve(null);
+        reader.readAsDataURL(blob);
+      });
+      brandLogoDataUrlRef.current = dataUrl;
+      return dataUrl;
+    } catch {
+      brandLogoDataUrlRef.current = null;
+      return null;
+    }
+  };
+
+  const uploadInvoicePdfToSupabase = async (inv: Invoice, paymentMethod?: string): Promise<string | null> => {
+    try {
+      const logoDataUrl = await loadBrandLogoDataUrl();
+      const doc = generateInvoicePDF(inv, settings, { logoDataUrl, paymentMethod });
+      const pdfBlob = doc.output("blob");
+      const file = new File([pdfBlob], `${inv.invoice_number}.pdf`, { type: "application/pdf" });
       const fd = new FormData();
       fd.append("file", file);
       fd.append("bucket", "invoices");
@@ -1331,18 +1358,82 @@ export default function AdminPortal() {
         return upData.url;
       }
     } catch (err) {
-      console.warn("Invoice upload warning:", err);
+      console.warn("Invoice PDF upload warning:", err);
     }
     return null;
   };
 
-  const saveInvoiceCloudinaryUrl = async (invoiceId: string, pdfUrl: string) => {
+  const saveInvoicePdfUrl = async (invoiceId: string, pdfUrl: string) => {
     const response = await fetch("/api/billing", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "attach", invoice_id: invoiceId, pdf_url: pdfUrl }),
     });
     if (!response.ok) throw new Error("Invoice was uploaded but could not be linked to the invoice record.");
+  };
+
+  const handleCopyCustomerBillLink = async (inv: Invoice) => {
+    if (!inv.public_token) return;
+    const shareUrl = `${window.location.origin}/invoice/${inv.public_token}`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      showToast("Customer bill link copied!");
+    } catch {
+      window.prompt("Copy customer bill link:", shareUrl);
+    }
+  };
+
+  const handleShareCustomerBill = async (inv: Invoice) => {
+    if (!inv.public_token) return;
+    const shareUrl = `${window.location.origin}/invoice/${inv.public_token}`;
+    const pdfShareUrl = `${window.location.origin}/api/invoice/${inv.public_token}/pdf`;
+    const shareText = `Z CAFE & RESTRO — Tax Invoice ${inv.invoice_number}\nTotal: ₹${Number(inv.grand_total).toFixed(2)}\nView Bill: ${shareUrl}\nDownload PDF: ${pdfShareUrl}`;
+
+    try {
+      if (navigator.share) {
+        const logoDataUrl = await loadBrandLogoDataUrl();
+        const doc = generateInvoicePDF(inv, settings, { logoDataUrl, paymentMethod: selectedPaymentMethod });
+        const pdfFile = new File([doc.output("blob")], `Z-Cafe-${inv.invoice_number}.pdf`, { type: "application/pdf" });
+        if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+          await navigator.share({
+            title: `Z CAFE & RESTRO Bill ${inv.invoice_number}`,
+            text: `Z CAFE & RESTRO — Bill ${inv.invoice_number} (₹${Number(inv.grand_total).toFixed(2)})`,
+            url: shareUrl,
+            files: [pdfFile],
+          });
+          return;
+        }
+        await navigator.share({
+          title: `Z CAFE & RESTRO Bill ${inv.invoice_number}`,
+          text: shareText,
+          url: shareUrl,
+        });
+        return;
+      }
+      await navigator.clipboard.writeText(shareUrl);
+      showToast("Customer bill link copied for sharing!");
+    } catch {
+      // User cancelled share dialog
+    }
+  };
+
+  const openWhatsAppBillShare = (inv: Invoice) => {
+    if (!inv.public_token) return;
+    const shareUrl = `${window.location.origin}/invoice/${inv.public_token}`;
+    const pdfShareUrl = `${window.location.origin}/api/invoice/${inv.public_token}/pdf`;
+    const message = [
+      `*Z CAFE & RESTRO*`,
+      `Thank you for dining with us!`,
+      `Invoice: *${inv.invoice_number}*`,
+      `Table: ${inv.table_number}`,
+      `Total: *₹${Number(inv.grand_total).toFixed(2)}*`,
+      ``,
+      `View Bill: ${shareUrl}`,
+      `Download PDF: ${pdfShareUrl}`,
+    ].join("\n");
+    const rawPhone = String(sessionDetail?.session?.customer_phone || "").replace(/\D/g, "");
+    const target = rawPhone.length >= 10 ? `https://wa.me/${rawPhone}?text=${encodeURIComponent(message)}` : `https://wa.me/?text=${encodeURIComponent(message)}`;
+    window.open(target, "_blank", "noopener,noreferrer");
   };
 
   const handleGenerateBill = async () => {
@@ -1367,10 +1458,10 @@ export default function AdminPortal() {
       // Automatically trigger clean print for bill slip
       printInvoiceReceipt(d.invoice, sessionDetail?.orders);
 
-      uploadInvoiceToCloudinary(d.invoice).then((pdfUrl) => {
+      uploadInvoicePdfToSupabase(d.invoice).then((pdfUrl) => {
         if (pdfUrl) {
-          d.invoice.pdf_url = pdfUrl;
-          saveInvoiceCloudinaryUrl(d.invoice.id, pdfUrl);
+          setGeneratedInvoice((prev) => (prev && prev.id === d.invoice.id ? { ...prev, pdf_url: pdfUrl } : prev));
+          saveInvoicePdfUrl(d.invoice.id, pdfUrl);
         }
       });
     } catch (e: any) {
@@ -1404,10 +1495,10 @@ export default function AdminPortal() {
       // Automatically trigger receipt print!
       printInvoiceReceipt(d.invoice, sessionDetail?.orders);
 
-      uploadInvoiceToCloudinary(d.invoice).then((pdfUrl) => {
+      uploadInvoicePdfToSupabase(d.invoice, selectedPaymentMethod).then((pdfUrl) => {
         if (pdfUrl) {
-          d.invoice.pdf_url = pdfUrl;
-          saveInvoiceCloudinaryUrl(d.invoice.id, pdfUrl);
+          setGeneratedInvoice((prev) => (prev && prev.id === d.invoice.id ? { ...prev, pdf_url: pdfUrl } : prev));
+          saveInvoicePdfUrl(d.invoice.id, pdfUrl);
         }
       });
     } catch (e: any) {
@@ -6776,12 +6867,16 @@ export default function AdminPortal() {
                         </svg>
                         <span>Print Receipt</span>
                       </button>
-                      {generatedInvoice?.pdf_url && (
+                      {(generatedInvoice?.public_token || generatedInvoice?.pdf_url) && (
                         <a
-                          href={generatedInvoice.pdf_url}
+                          href={
+                            generatedInvoice.public_token
+                              ? `/api/invoice/${generatedInvoice.public_token}/pdf`
+                              : generatedInvoice.pdf_url
+                          }
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl shadow-xs transition text-xs"
+                          className="inline-flex items-center justify-center px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl shadow-xs transition text-xs"
                         >
                           View / PDF
                         </a>
@@ -6789,10 +6884,44 @@ export default function AdminPortal() {
                     </div>
                   </div>
                   {generatedInvoice?.public_token && (
-                    <div className="flex flex-col gap-2 rounded-2xl border border-stone-200 bg-stone-50 p-3 text-xs sm:flex-row sm:items-center sm:justify-between">
-                      <p className="text-stone-700">Secure customer bill link is ready.</p>
+                    <div className="flex flex-col gap-2.5 rounded-2xl border border-stone-200 bg-stone-50 p-3 text-xs sm:flex-row sm:items-center sm:justify-between">
+                      <p className="text-stone-700 font-medium">Z CAFE &amp; RESTRO customer bill &amp; PDF ready to share.</p>
                       <div className="flex flex-wrap gap-2">
-                        <a href={`/invoice/${generatedInvoice.public_token}`} target="_blank" rel="noreferrer" className="min-h-11 rounded-xl border border-stone-300 bg-white px-3 py-2 font-bold text-stone-800 hover:bg-stone-100 flex items-center justify-center">Open bill link</a>
+                        <a
+                          href={`/invoice/${generatedInvoice.public_token}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="min-h-10 rounded-xl border border-stone-300 bg-white px-3 py-2 font-bold text-stone-800 hover:bg-stone-100 flex items-center justify-center"
+                        >
+                          Open bill link
+                        </a>
+                        <a
+                          href={`/api/invoice/${generatedInvoice.public_token}/pdf?download=1`}
+                          className="min-h-10 rounded-xl border border-stone-300 bg-white px-3 py-2 font-bold text-stone-800 hover:bg-stone-100 flex items-center justify-center"
+                        >
+                          Download PDF
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyCustomerBillLink(generatedInvoice)}
+                          className="min-h-10 rounded-xl border border-stone-300 bg-white px-3 py-2 font-bold text-stone-800 hover:bg-stone-100 cursor-pointer"
+                        >
+                          Copy link
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openWhatsAppBillShare(generatedInvoice)}
+                          className="min-h-10 rounded-xl bg-emerald-600 px-3 py-2 font-bold text-white hover:bg-emerald-700 cursor-pointer"
+                        >
+                          Share WhatsApp
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleShareCustomerBill(generatedInvoice)}
+                          className="min-h-10 rounded-xl bg-stone-900 px-3 py-2 font-bold text-white hover:bg-black cursor-pointer"
+                        >
+                          Share PDF
+                        </button>
                       </div>
                     </div>
                   )}
