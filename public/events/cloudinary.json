@@ -1,10 +1,10 @@
 {
-  "anniversary": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1794221181/restaurant/homepage-events/anniversary.webp",
-  "baby-shower": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1794221181/restaurant/homepage-events/baby-shower.webp",
-  "birthday": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1794221182/restaurant/homepage-events/birthday.webp",
-  "engagement": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1794221183/restaurant/homepage-events/engagement.webp",
-  "haldi-mehendi": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1794221184/restaurant/homepage-events/haldi-mehendi.webp",
-  "original-celebration": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1794221185/restaurant/homepage-events/original-celebration.webp",
-  "romantic-dinner": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1794221187/restaurant/homepage-events/romantic-dinner.webp",
-  "wedding": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1794221190/restaurant/homepage-events/wedding.webp"
+  "anniversary": "https://rhxizrktvhgisennqvqf.supabase.co/storage/v1/object/public/restaurant-assets/image/restaurant/homepage-events/anniversary.webp",
+  "baby-shower": "https://rhxizrktvhgisennqvqf.supabase.co/storage/v1/object/public/restaurant-assets/image/restaurant/homepage-events/baby-shower.webp",
+  "birthday": "https://rhxizrktvhgisennqvqf.supabase.co/storage/v1/object/public/restaurant-assets/image/restaurant/homepage-events/birthday.webp",
+  "engagement": "https://rhxizrktvhgisennqvqf.supabase.co/storage/v1/object/public/restaurant-assets/image/restaurant/homepage-events/engagement.webp",
+  "haldi-mehendi": "https://rhxizrktvhgisennqvqf.supabase.co/storage/v1/object/public/restaurant-assets/image/restaurant/homepage-events/haldi-mehendi.webp",
+  "original-celebration": "https://rhxizrktvhgisennqvqf.supabase.co/storage/v1/object/public/restaurant-assets/image/restaurant/homepage-events/original-celebration.webp",
+  "romantic-dinner": "https://rhxizrktvhgisennqvqf.supabase.co/storage/v1/object/public/restaurant-assets/image/restaurant/homepage-events/romantic-dinner.webp",
+  "wedding": "https://rhxizrktvhgisennqvqf.supabase.co/storage/v1/object/public/restaurant-assets/image/restaurant/homepage-events/wedding.webp"
 }

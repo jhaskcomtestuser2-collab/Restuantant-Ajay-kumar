@@ -1,0 +1,16 @@
+{
+  "createdAt": "2026-11-30T02:40:23.189Z",
+  "database": "restaurant_qr",
+  "docs": [
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6aea9ee0042cd0549adeb352"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793894240/restaurant/menu/generated/requested-menu-2026-11-05/tea.png"
+      }
+    }
+  ],
+  "files": []
+}

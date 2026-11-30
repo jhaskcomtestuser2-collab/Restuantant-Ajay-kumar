@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
-import { uploadToCloudinary } from "@/lib/cloudinary";
+import { uploadToSupabaseStorage } from "@/lib/supabase-storage";
 import { authErrorStatus, requireStaff } from "@/lib/auth";
+
+export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   try {
@@ -13,8 +15,8 @@ export async function POST(request: Request) {
     const isInvoice = ["invoice", "invoices"].includes(bucket);
     const allowed = isInvoice ? ["application/pdf", "text/html"] : ["image/jpeg", "image/png", "image/webp"];
     if (!allowed.includes(file.type)) return NextResponse.json({ error: `Unsupported file type. Allowed: ${allowed.join(", ")}` }, { status: 415 });
-    const result = await uploadToCloudinary(file, isInvoice ? "raw" : "image", isInvoice ? "invoices" : "menu");
-    return NextResponse.json({ success: true, url: result.url, public_id: result.public_id, bucket: isInvoice ? "invoices" : "menu" });
+    const result = await uploadToSupabaseStorage(file, isInvoice ? "raw" : "image", isInvoice ? "invoices" : "menu");
+    return NextResponse.json({ success: true, url: result.url, public_id: result.key, bucket: isInvoice ? "invoices" : "menu" });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Failed to upload file" }, { status: authErrorStatus(error, 500) });
   }

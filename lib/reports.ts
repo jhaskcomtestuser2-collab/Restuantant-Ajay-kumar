@@ -136,12 +136,21 @@ export function computeReports(input: ReportInput): ReportsSummary {
   const vegPct = totalDietQty ? Math.round((vegQty / totalDietQty) * 100) : 0;
 
   // ---- Table performance ----
-  const tableMap = new Map<string, { table_number: string; orders_count: number; revenue: number }>();
+  const tableMap = new Map<string, ReportsSummary["table_sales"][number]>();
+  const tableNumbers = new Map(tables.map((table) => [table.id, table.table_number]));
   for (const order of validOrders) {
-    const tableNumber = order.table_number || tables.find((table) => table.id === order.table_id)?.table_number || "Takeaway / Direct";
-    const current = tableMap.get(tableNumber) ?? { table_number: tableNumber, orders_count: 0, revenue: 0 };
+    const tableNumber = order.table_number || tableNumbers.get(order.table_id) || (order.table_id ? "Unknown Table" : "Takeaway / Direct");
+    const current = tableMap.get(tableNumber) ?? { table_number: tableNumber, orders_count: 0, revenue: 0, collected: 0 };
     current.orders_count += 1;
     current.revenue += money(order.subtotal);
+    tableMap.set(tableNumber, current);
+  }
+  const invoicesById = new Map(paidInvoices.map((invoice) => [invoice.id, invoice]));
+  for (const payment of payments) {
+    const invoice = invoicesById.get(payment.invoice_id);
+    const tableNumber = invoice?.table_number || tableNumbers.get(invoice?.table_id ?? "") || "Unknown Table";
+    const current = tableMap.get(tableNumber) ?? { table_number: tableNumber, orders_count: 0, revenue: 0, collected: 0 };
+    current.collected += money(payment.amount);
     tableMap.set(tableNumber, current);
   }
 
@@ -266,7 +275,7 @@ export function computeReports(input: ReportInput): ReportsSummary {
     },
     top_items: itemSales.slice(0, 10).map(({ name, quantity, revenue }) => ({ name, quantity, revenue })),
     item_sales: itemSales,
-    table_sales: [...tableMap.values()].map((t) => ({ ...t, revenue: round2(t.revenue) })).sort((a, b) => b.revenue - a.revenue),
+    table_sales: [...tableMap.values()].map((t) => ({ ...t, revenue: round2(t.revenue), collected: round2(t.collected) })).sort((a, b) => b.collected - a.collected || b.revenue - a.revenue),
     recent_cancelled: rejectedOrders.slice(0, 25) as Order[],
     hourly_sales,
     daily_sales,

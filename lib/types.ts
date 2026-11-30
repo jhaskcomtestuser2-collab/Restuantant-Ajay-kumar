@@ -442,6 +442,7 @@ export interface ReportsSummary {
     table_number: string;
     orders_count: number;
     revenue: number;
+    collected: number;
   }[];
   recent_cancelled: Order[];
   hourly_sales?: HourlySalesPoint[];

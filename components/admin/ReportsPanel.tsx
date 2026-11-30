@@ -217,7 +217,7 @@ export default function ReportsPanel({ tablesCount }: { tablesCount: number }) {
   const payTotal = pm.cash + pm.upi + pm.card;
   const diet = r?.diet_breakdown;
   const maxCat = Math.max(...(r?.category_sales ?? []).map((c) => c.revenue), 0);
-  const maxTable = Math.max(...(r?.table_sales ?? []).map((t) => t.revenue), 0);
+  const maxTable = Math.max(...(r?.table_sales ?? []).map((t) => t.collected), 0);
 
   const exportSummary = () => {
     if (!r) return;
@@ -477,13 +477,13 @@ export default function ReportsPanel({ tablesCount }: { tablesCount: number }) {
 
       {/* Tables + rejected */}
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Table performance" subtitle="Valid orders and their food value per table">
+        <Card title="Table performance" subtitle="Payments received by table in this period">
           {(r?.table_sales ?? []).length === 0 ? (
-            <EmptyState title="No table orders in this period" />
+            <EmptyState title="No table orders or payments in this period" />
           ) : (
             <div className="max-h-[420px] space-y-3.5 overflow-y-auto pr-1">
               {(r?.table_sales ?? []).map((t) => (
-                <HBar key={t.table_number} label={t.table_number} value={t.revenue} max={maxTable} right={inr(t.revenue)} sub={`${t.orders_count} order${t.orders_count === 1 ? "" : "s"} · avg ${inr(t.orders_count ? t.revenue / t.orders_count : 0)}`} color="#257de0" />
+                <HBar key={t.table_number} label={t.table_number} value={t.collected} max={maxTable} right={inr(t.collected)} sub={`${t.orders_count} order${t.orders_count === 1 ? "" : "s"} · ${inr(t.revenue)} order value`} color="#257de0" />
               ))}
             </div>
           )}

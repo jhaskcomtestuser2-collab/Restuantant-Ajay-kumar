@@ -706,12 +706,17 @@ export default function AdminPortal() {
     if (!file.type.startsWith("image/")) return alert("Please choose an image file.");
     if (file.size > 5 * 1024 * 1024) return alert("Please choose an image smaller than 5 MB.");
 
-    // Instant local preview
+    const previousImage = newItemImage;
+    let uploadFinished = false;
+
+    // Instant local preview while uploading
     const reader = new FileReader();
-    reader.onload = () => setNewItemImage(typeof reader.result === "string" ? reader.result : "");
+    reader.onload = () => {
+      if (!uploadFinished && typeof reader.result === "string") setNewItemImage(reader.result);
+    };
     reader.readAsDataURL(file);
 
-    // Upload to Cloudinary's menu folder
+    // Compress and upload to Supabase Storage's menu folder
     try {
       setIsUploadingImage(true);
       const fd = new FormData();
@@ -719,12 +724,16 @@ export default function AdminPortal() {
       fd.append("bucket", "menu");
       const res = await fetch("/api/upload", { method: "POST", body: fd });
       const data = await res.json();
-      if (res.ok && data.url) {
-        setNewItemImage(data.url);
-        showToast("Image saved to Cloudinary!");
+      if (!res.ok || !data.url) {
+        throw new Error(data?.error || "Failed to upload image to Supabase.");
       }
+      uploadFinished = true;
+      setNewItemImage(data.url);
+      showToast("Image compressed & saved to Supabase!");
     } catch (e) {
-      console.warn("Storage upload fallback to local preview:", e);
+      uploadFinished = true;
+      setNewItemImage(previousImage);
+      alert(e instanceof Error ? e.message : "Failed to upload image to Supabase.");
     } finally {
       setIsUploadingImage(false);
     }
@@ -6133,7 +6142,7 @@ export default function AdminPortal() {
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent flex items-end justify-between p-3">
                       <span className="text-[11px] font-medium text-white/90 truncate max-w-[70%]">
-                        {isUploadingImage ? "Uploading to Cloudinary..." : "Image loaded"}
+                        {isUploadingImage ? "Compressing & uploading to Supabase..." : "Image loaded"}
                       </span>
                       <div className="flex gap-2">
                         <label className="px-2.5 py-1 bg-white/90 hover:bg-white text-stone-900 rounded-lg text-[11px] font-bold cursor-pointer transition shadow-xs">

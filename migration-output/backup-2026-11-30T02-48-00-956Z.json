@@ -1,0 +1,1902 @@
+{
+  "createdAt": "2026-11-30T02:48:00.958Z",
+  "database": "restaurant_qr",
+  "docs": [
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685db99"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793387720/restaurant/menu/obe8wu2lklur4tz5baif.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dba4"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793388774/restaurant/menu/generated/non-veg-chinese-starters/dry-chicken-lollipop.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dba7"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793388773/restaurant/menu/generated/non-veg-chinese-starters/dry-schezwan-chicken-lollipop.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbb1"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793424672/restaurant/dishes/sweet-corn-soup.jpg"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbb5"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793424678/restaurant/dishes/chicken-manchow-soup.jpg"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbc4"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793449633/restaurant/menu/generated/non-veg-tandoor-starters/chicken-malai-kebab-8-pcs.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbc6"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793449627/restaurant/menu/generated/non-veg-tandoor-starters/chicken-adraki-kebab-8-pcs.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbc7"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793449626/restaurant/menu/generated/non-veg-tandoor-starters/chicken-reshmi-kebab-8-pcs.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbc9"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793449625/restaurant/menu/generated/non-veg-tandoor-starters/chicken-angara-kebab-8-pcs.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbca"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793449626/restaurant/menu/generated/non-veg-tandoor-starters/chicken-achari-kebab-8-pcs.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbcc"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793449636/restaurant/menu/generated/non-veg-tandoor-starters/chicken-lasooni-kebab-8-pcs.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbcf"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454400/restaurant/menu/generated/menu/signature-combos/kadhai-paneer-with-1-butter-naan.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbd0"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454408/restaurant/menu/generated/menu/signature-combos/mushroom-masala-with-1-butter-naan.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbd6"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454409/restaurant/menu/generated/menu/veg-main-course-dal/shahi-paneer.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbdd"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454398/restaurant/menu/generated/menu/veg-main-course-dal/paneer-butter-masala.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbe2"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454401/restaurant/menu/generated/menu/veg-main-course-dal/mushroom-do-pyaza.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbe6"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454405/restaurant/menu/generated/menu/veg-main-course-dal/bhindi-masala.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbe7"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454406/restaurant/menu/generated/menu/veg-main-course-dal/bhindi-maggi-masala.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbea"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454400/restaurant/menu/generated/menu/veg-main-course-dal/mushroom-handi.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbec"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454408/restaurant/menu/generated/menu/veg-main-course-dal/dal-fry.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbf1"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793455771/restaurant/menu/generated/egg-chicken-mutton-main/egg-curry.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbf7"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793455760/restaurant/menu/generated/egg-chicken-mutton-main/chicken-masala.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbf8"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793455759/restaurant/menu/generated/egg-chicken-mutton-main/chicken-kadhai.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbfb"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793455760/restaurant/menu/generated/egg-chicken-mutton-main/chicken-do-pyaza.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbfe"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793455758/restaurant/menu/generated/egg-chicken-mutton-main/chicken-kalimirch.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc07"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793455758/restaurant/menu/generated/egg-chicken-mutton-main/mutton-curry.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc08"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793455757/restaurant/menu/generated/egg-chicken-mutton-main/mutton-kassa.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc09"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793455755/restaurant/menu/generated/egg-chicken-mutton-main/mutton-handi.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc0c"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793455756/restaurant/menu/generated/egg-chicken-mutton-main/mutton-dehati.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc11"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793455764/restaurant/menu/generated/egg-chicken-mutton-main/bhuna-meat-chicken.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc1b"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793456332/restaurant/menu/generated/bread-basket/aloo-paratha.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc1e"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793456331/restaurant/menu/generated/bread-basket/veg-stuffed-kulcha.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc23"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458679/restaurant/menu/generated/last-three/egg-biryani.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc27"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458687/restaurant/menu/generated/last-three/paneer-biryani.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc28"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458689/restaurant/menu/generated/last-three/special-paneer-biryani.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc2a"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458690/restaurant/menu/generated/last-three/special-mutton-biryani.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc2d"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458689/restaurant/menu/generated/last-three/paneer-hakka-noodles.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc32"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458680/restaurant/menu/generated/last-three/chicken-chilli-garlic-noodles.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc35"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458688/restaurant/menu/generated/last-three/chicken-schezwan-noodles.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc3e"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458686/restaurant/menu/generated/last-three/paneer-fried-rice.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc3f"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458687/restaurant/menu/generated/last-three/veg-schezwan-rice.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc46"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458684/restaurant/menu/generated/last-three/chicken-schezwan-rice.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc4b"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458688/restaurant/menu/generated/last-three/paneer-chilli-roll.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc4e"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458692/restaurant/menu/generated/last-three/chicken-kathi-roll.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc50"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458692/restaurant/menu/generated/last-three/maggi-masala.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc52"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793676387/restaurant/menu/generated/rolls-maggi-pasta/egg-maggi-masala.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc56"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793676379/restaurant/menu/generated/rolls-maggi-pasta/cheese-butter-chicken-maggi-masala.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc57"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793676379/restaurant/menu/generated/rolls-maggi-pasta/pasta-veg.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc5f"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793676856/restaurant/menu/generated/second-menu-batch/mix-veg-raita.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc62"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793676850/restaurant/menu/generated/second-menu-batch/roasted-papad.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685db9a"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793387798/restaurant/menu/bk0o80cdaxhujrdas9op.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dba3"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793388774/restaurant/menu/generated/non-veg-chinese-starters/chicken-manchurian.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dba6"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793388776/restaurant/menu/generated/non-veg-chinese-starters/dry-crispy-chicken-wings.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dba8"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793424659/restaurant/dishes/veg-pakoda.jpg"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dba9"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793424661/restaurant/dishes/onion-pakoda.jpg"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbaa"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793424662/restaurant/dishes/paneer-pakoda.jpg"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbab"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793424663/restaurant/dishes/crispy-fish-fingers.jpg"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbb4"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793424676/restaurant/dishes/chicken-hot-sour-soup.jpg"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbcd"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454411/restaurant/menu/generated/menu/signature-combos/fried-rice-with-manchurian.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbd5"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454405/restaurant/menu/generated/menu/veg-main-course-dal/mix-veg.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbd8"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454404/restaurant/menu/generated/menu/veg-main-course-dal/paneer-bhurji.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbd9"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454407/restaurant/menu/generated/menu/veg-main-course-dal/paneer-handi.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbdc"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454405/restaurant/menu/generated/menu/veg-main-course-dal/paneer-makhani.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbe8"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454410/restaurant/menu/generated/menu/veg-main-course-dal/gobi-manchurian.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbed"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454409/restaurant/menu/generated/menu/veg-main-course-dal/dal-tadka.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbee"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454407/restaurant/menu/generated/menu/veg-main-course-dal/dal-makhani.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbef"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454400/restaurant/menu/generated/menu/veg-main-course-dal/makhana-dal.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbf0"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454409/restaurant/menu/generated/menu/veg-main-course-dal/yellow-dal.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbf5"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793455759/restaurant/menu/generated/egg-chicken-mutton-main/egg-bhurji.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbfa"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793455758/restaurant/menu/generated/egg-chicken-mutton-main/chicken-tikka-masala.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbfc"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793455762/restaurant/menu/generated/egg-chicken-mutton-main/chicken-bharta.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc00"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793455756/restaurant/menu/generated/egg-chicken-mutton-main/chicken-lababdar.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc0f"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793455760/restaurant/menu/generated/egg-chicken-mutton-main/karachi-mutton-mass.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc15"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793456332/restaurant/menu/generated/bread-basket/butter-naan.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc17"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793456332/restaurant/menu/generated/bread-basket/lachha-paratha.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc18"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793456331/restaurant/menu/generated/bread-basket/pudina-paratha.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc25"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458685/restaurant/menu/generated/last-three/chicken-hyderabadi-biryani.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc29"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458688/restaurant/menu/generated/last-three/mutton-biryani.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc36"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458689/restaurant/menu/generated/last-three/veg-pulao.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc41"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458690/restaurant/menu/generated/last-three/paneer-chilli-garlic-rice.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc4d"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458684/restaurant/menu/generated/last-three/chicken-chilli-roll.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc53"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793676380/restaurant/menu/generated/rolls-maggi-pasta/cheese-butter-maggi-masala.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc58"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793676380/restaurant/menu/generated/rolls-maggi-pasta/pasta-non-veg.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc5b"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793676380/restaurant/menu/generated/rolls-maggi-pasta/green-salad.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc5e"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793676848/restaurant/menu/generated/second-menu-batch/onion-raita.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc60"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793676851/restaurant/menu/generated/second-menu-batch/cucumber-raita.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685db96"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793387270/restaurant/menu/yzfrhlee4pax32ybpu09.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685db97"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793387637/restaurant/menu/i3w35eom3jleyvhcozfq.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685db9d"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793387928/restaurant/menu/yinq7pvhec7ddt0icfjw.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dba2"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793388780/restaurant/menu/generated/non-veg-chinese-starters/chicken-chilli.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dba5"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793388773/restaurant/menu/generated/non-veg-chinese-starters/chicken-chilli-schezwan.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbac"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793424665/restaurant/dishes/garlic-chicken-dry-fry.jpg"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbad"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793424666/restaurant/dishes/karachi-chicken-dry-fry.jpg"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbae"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793424668/restaurant/dishes/lemon-chicken-dry-fry.jpg"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbb0"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793424671/restaurant/dishes/tomato-soup.jpg"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbb2"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793424674/restaurant/dishes/veg-hot-sour-soup.jpg"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbb3"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793424675/restaurant/dishes/veg-manchow-soup.jpg"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbc5"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793449626/restaurant/menu/generated/non-veg-tandoor-starters/chicken-afghani-kebab-8-pcs.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbc8"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793449625/restaurant/menu/generated/non-veg-tandoor-starters/chicken-tangdi-kebab-4-pcs.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbcb"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793449626/restaurant/menu/generated/non-veg-tandoor-starters/chicken-hariyali-tikka-8-pcs.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbd2"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454400/restaurant/menu/generated/menu/signature-combos/fish-chilli-with-1-butter-naan.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbd4"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454407/restaurant/menu/generated/menu/signature-combos/kadhai-chicken-with-1-butter-naan.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbd7"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454399/restaurant/menu/generated/menu/veg-main-course-dal/veg-kadhai.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbde"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454408/restaurant/menu/generated/menu/veg-main-course-dal/paneer-mushroom-masala.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbdf"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454408/restaurant/menu/generated/menu/veg-main-course-dal/mushroom-kadhai.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbe0"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454407/restaurant/menu/generated/menu/veg-main-course-dal/mushroom-masala.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbe1"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454405/restaurant/menu/generated/menu/veg-main-course-dal/mutter-mushroom.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbe3"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454399/restaurant/menu/generated/menu/veg-main-course-dal/mushroom-butter-masala.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbe4"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454407/restaurant/menu/generated/menu/veg-main-course-dal/paneer-kaleji.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbe9"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454406/restaurant/menu/generated/menu/veg-main-course-dal/paneer-patiala.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbeb"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454409/restaurant/menu/generated/menu/veg-main-course-dal/hara-bhara-bhujia.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbf3"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793455759/restaurant/menu/generated/egg-chicken-mutton-main/omelette-egg-curry.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbf6"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793455757/restaurant/menu/generated/egg-chicken-mutton-main/chicken-curry.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbff"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793455774/restaurant/menu/generated/egg-chicken-mutton-main/chicken-yestu.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc0a"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793455757/restaurant/menu/generated/egg-chicken-mutton-main/mutton-do-pyaza.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc0d"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793455759/restaurant/menu/generated/egg-chicken-mutton-main/mutton-yestu.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc13"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793456331/restaurant/menu/generated/bread-basket/butter-tandoori-roti.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc19"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793456332/restaurant/menu/generated/bread-basket/gobi-paratha.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc1f"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793456331/restaurant/menu/generated/bread-basket/cheese-naan.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc24"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458688/restaurant/menu/generated/last-three/chicken-biryani.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc26"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458692/restaurant/menu/generated/last-three/chicken-dum-biryani.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc2b"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458692/restaurant/menu/generated/last-three/mutton-hyderabadi-biryani.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc2c"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458691/restaurant/menu/generated/last-three/veg-hakka-noodles.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc2e"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458687/restaurant/menu/generated/last-three/veg-schezwan-noodles.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc2f"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458690/restaurant/menu/generated/last-three/paneer-schezwan-noodles.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc30"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458691/restaurant/menu/generated/last-three/paneer-chilli-garlic-noodles.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc33"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458685/restaurant/menu/generated/last-three/chicken-hakka-noodles.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc34"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458687/restaurant/menu/generated/last-three/egg-schezwan-noodles.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc39"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458687/restaurant/menu/generated/last-three/steam-rice.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc3b"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458691/restaurant/menu/generated/last-three/chicken-pulao.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc42"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458689/restaurant/menu/generated/last-three/egg-fried-rice.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc43"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458689/restaurant/menu/generated/last-three/chicken-fried-rice.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc44"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458687/restaurant/menu/generated/last-three/egg-schezwan-rice.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc45"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458685/restaurant/menu/generated/last-three/egg-chilli-garlic-rice.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc47"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458690/restaurant/menu/generated/last-three/chicken-chilli-garlic-rice.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc49"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458679/restaurant/menu/generated/last-three/veg-spring-roll.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc59"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793676380/restaurant/menu/generated/rolls-maggi-pasta/alfredo-white-sauce-pasta.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc5a"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793676380/restaurant/menu/generated/rolls-maggi-pasta/onion-salad.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc5d"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793676850/restaurant/menu/generated/second-menu-batch/boondi-raita.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685db9e"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793387961/restaurant/menu/emtr04clme4iffteqdgo.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbaf"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793424669/restaurant/dishes/veg-soup.jpg"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbce"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454397/restaurant/menu/generated/menu/signature-combos/fried-rice-with-paneer-chilli.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbd1"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454407/restaurant/menu/generated/menu/signature-combos/fried-rice-with-chicken-chilli.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbd3"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454407/restaurant/menu/generated/menu/signature-combos/noodles-with-chicken-chilli.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbda"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454405/restaurant/menu/generated/menu/veg-main-course-dal/paneer-kadhai.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbdb"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454405/restaurant/menu/generated/menu/veg-main-course-dal/mutter-paneer.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbe5"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793454400/restaurant/menu/generated/menu/veg-main-course-dal/veg-jalfrezi.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbf2"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793455760/restaurant/menu/generated/egg-chicken-mutton-main/egg-masala.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbf4"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793455755/restaurant/menu/generated/egg-chicken-mutton-main/egg-do-pyaza.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbf9"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793455761/restaurant/menu/generated/egg-chicken-mutton-main/chicken-handi.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dbfd"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793455757/restaurant/menu/generated/egg-chicken-mutton-main/chicken-dehati.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc01"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793455760/restaurant/menu/generated/egg-chicken-mutton-main/chicken-kassa.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc02"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793455762/restaurant/menu/generated/egg-chicken-mutton-main/butter-chicken.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc06"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793455757/restaurant/menu/generated/egg-chicken-mutton-main/murgh-musallam-full.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc0b"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793455759/restaurant/menu/generated/egg-chicken-mutton-main/mutton-rogan-josh.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc0e"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793455759/restaurant/menu/generated/egg-chicken-mutton-main/mutton-kadhai.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc10"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793455757/restaurant/menu/generated/egg-chicken-mutton-main/bhuna-meat-mutton.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc12"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793456329/restaurant/menu/generated/bread-basket/tandoori-roti.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc14"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793456332/restaurant/menu/generated/bread-basket/plain-naan.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc16"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793456333/restaurant/menu/generated/bread-basket/garlic-naan.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc1a"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793456339/restaurant/menu/generated/bread-basket/methi-paratha.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc1c"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793456331/restaurant/menu/generated/bread-basket/missi-roti.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc1d"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793456332/restaurant/menu/generated/bread-basket/plain-kulcha.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc20"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793456332/restaurant/menu/generated/bread-basket/paneer-stuffed-kulcha.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc21"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793456333/restaurant/menu/generated/bread-basket/aloo-stuffed-kulcha.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc22"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458695/restaurant/menu/generated/last-three/veg-biryani.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc31"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458694/restaurant/menu/generated/last-three/egg-hakka-noodles.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc37"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458685/restaurant/menu/generated/last-three/peas-pulao.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc38"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458689/restaurant/menu/generated/last-three/jeera-rice.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc3a"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458700/restaurant/menu/generated/last-three/paneer-pulao.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc3c"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458684/restaurant/menu/generated/last-three/kashmiri-pulao.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc3d"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458682/restaurant/menu/generated/last-three/veg-fried-rice.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc40"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458688/restaurant/menu/generated/last-three/paneer-schezwan-rice.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc48"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458684/restaurant/menu/generated/last-three/veg-roll.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc4a"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458688/restaurant/menu/generated/last-three/paneer-tikka-roll.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc4c"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458691/restaurant/menu/generated/last-three/egg-kathi-roll.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc4f"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458687/restaurant/menu/generated/last-three/chicken-spring-roll.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc51"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793458684/restaurant/menu/generated/last-three/butter-maggi-masala.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc54"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793676380/restaurant/menu/generated/rolls-maggi-pasta/chicken-maggi-masala.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc55"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793676379/restaurant/menu/generated/rolls-maggi-pasta/cheese-butter-egg-maggi-masala.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae4cd8e558966694685dc61"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793676852/restaurant/menu/generated/second-menu-batch/masala-papad.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae7444765931969ac0638c8"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793894332/restaurant/menu/generated/requested-menu-2026-11-05/water.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae959f57419f7c4403d5301"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793677804/restaurant/menu/generated/thalis/z-regular-veg-thali.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae959f57419f7c4403d5302"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793677804/restaurant/menu/generated/thalis/z-special-veg-thali.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae959f57419f7c4403d5303"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793677805/restaurant/menu/generated/thalis/z-regular-chicken-thali.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae959f57419f7c4403d5304"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793677805/restaurant/menu/generated/thalis/z-special-chicken-thali.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae959f57419f7c4403d5305"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793677813/restaurant/menu/generated/thalis/z-egg-thali.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae959f57419f7c4403d5306"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793677804/restaurant/menu/generated/thalis/z-fish-thali.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6ae959f57419f7c4403d5307"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793677804/restaurant/menu/generated/thalis/z-mutton-special-thali.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6aea8e56cf0db2dd99f04dcc"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793894256/restaurant/menu/generated/requested-menu-2026-11-05/drums-of-heaven-chicken.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6aea8f3aeead35ec5f8b3b4e"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793894256/restaurant/menu/generated/requested-menu-2026-11-05/boneless-chicken-pakoda.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6aea8f87691ec2eabf3fdce5"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793894304/restaurant/menu/generated/requested-menu-2026-11-05/dry-chicken-fry.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6aea9057691ec2eabf3fdce6"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793894283/restaurant/menu/generated/requested-menu-2026-11-05/chicken-sweet-corn-soup.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6aea9584dbf9a0b57d4e1899"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793894314/restaurant/menu/generated/requested-menu-2026-11-05/butter-dal-fry.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6aea9b18d4526fe500897375"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793894312/restaurant/menu/generated/requested-menu-2026-11-05/special-chicken-dum-biryani.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6aea9b69691ec2eabf3fdce7"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793894301/restaurant/menu/generated/requested-menu-2026-11-05/kerala-chicken-biryani.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6aea9ef7042cd0549adeb353"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793894299/restaurant/menu/generated/requested-menu-2026-11-05/masala-tea.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6aea9f108e4bbcea421455b1"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793894255/restaurant/menu/generated/requested-menu-2026-11-05/hot-coffee.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6aea9f29f3acec565f7683de"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793894288/restaurant/menu/generated/requested-menu-2026-11-05/black-coffee.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6aea9f43d4526fe500897376"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793894260/restaurant/menu/generated/requested-menu-2026-11-05/hot-chocolate-coffee.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6aea9f5a042cd0549adeb354"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793894291/restaurant/menu/generated/requested-menu-2026-11-05/soft-drinks.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6aea9f9f691ec2eabf3fdce8"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793894298/restaurant/menu/generated/requested-menu-2026-11-05/hot-gulab-jamun-2-pcs.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6aea9fbedbf9a0b57d4e189a"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793894288/restaurant/menu/generated/requested-menu-2026-11-05/kheer.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6aea9fe58e4bbcea421455b2"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793894293/restaurant/menu/generated/requested-menu-2026-11-05/scoop-of-happiness.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6af3391ff0005aa5c1aab078"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1794324750/restaurant/menu/jtawial5qspzenbzt6ak.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6af59de9d2ae0e544b62343a"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1794481623/restaurant/menu/iyd528s0rkbnlxel0ijw.webp"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6afc64d7974a5dbab0d41497"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1794925768/restaurant/menu/nyxasijbz0xsz2vmwfdd.jpg"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6afdbee38af372666f290987"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1795014348/restaurant/menu/ohdhhl4vemghvv7lbglj.jpg"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6b085880f2d549a87b4cfe20"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793456331/restaurant/menu/generated/bread-basket/veg-stuffed-kulcha.png"
+      }
+    },
+    {
+      "collection": "items",
+      "_id": {
+        "$oid": "6b0859869a9a76f8172f6f31"
+      },
+      "fields": {
+        "image_url": "https://res.cloudinary.com/dxzbyilnv/image/upload/v1793455757/restaurant/menu/generated/egg-chicken-mutton-main/murgh-musallam-full.png"
+      }
+    }
+  ],
+  "files": [
+    {
+      "file": "public/events/cloudinary.json",
+      "content": "{\n  \"anniversary\": \"https://res.cloudinary.com/dxzbyilnv/image/upload/v1794221181/restaurant/homepage-events/anniversary.webp\",\n  \"baby-shower\": \"https://res.cloudinary.com/dxzbyilnv/image/upload/v1794221181/restaurant/homepage-events/baby-shower.webp\",\n  \"birthday\": \"https://res.cloudinary.com/dxzbyilnv/image/upload/v1794221182/restaurant/homepage-events/birthday.webp\",\n  \"engagement\": \"https://res.cloudinary.com/dxzbyilnv/image/upload/v1794221183/restaurant/homepage-events/engagement.webp\",\n  \"haldi-mehendi\": \"https://res.cloudinary.com/dxzbyilnv/image/upload/v1794221184/restaurant/homepage-events/haldi-mehendi.webp\",\n  \"original-celebration\": \"https://res.cloudinary.com/dxzbyilnv/image/upload/v1794221185/restaurant/homepage-events/original-celebration.webp\",\n  \"romantic-dinner\": \"https://res.cloudinary.com/dxzbyilnv/image/upload/v1794221187/restaurant/homepage-events/romantic-dinner.webp\",\n  \"wedding\": \"https://res.cloudinary.com/dxzbyilnv/image/upload/v1794221190/restaurant/homepage-events/wedding.webp\"\n}\n"
+    }
+  ]
+}
