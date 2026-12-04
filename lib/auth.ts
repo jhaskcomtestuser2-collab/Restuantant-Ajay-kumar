@@ -99,8 +99,10 @@ export async function loginStaff(email: string, password: string) {
   return { user: { id: user.id, email: user.email }, access_token: createSessionToken(user.id) };
 }
 
-export async function requireStaff(request: Request, allowedRoles: readonly StaffRole[] = ["manager", "kitchen"]) {
-  const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || getCookie(request);
+export async function requireStaffToken(
+  token: string | undefined,
+  allowedRoles: readonly StaffRole[] = ["manager", "kitchen"],
+) {
   if (!token) throw new AuthError("Authentication required", 401);
   const userId = verifySessionToken(token);
   if (!userId) throw new AuthError("Invalid or expired session", 401);
@@ -109,6 +111,23 @@ export async function requireStaff(request: Request, allowedRoles: readonly Staf
   if (!user) throw new AuthError("Staff account not found", 401);
   if (!allowedRoles.includes(user.role)) throw new AuthError("You do not have permission to access this workspace.", 403);
   return { token, user: { id: user.id, email: user.email }, profile: { role: user.role, full_name: user.full_name, restaurant_id: user.restaurant_id } };
+}
+
+export async function getStaffFromCookies(
+  cookieStore: { get(name: string): { value: string } | undefined },
+  allowedRoles: readonly StaffRole[] = ["manager"],
+) {
+  try {
+    const token = cookieStore.get(SESSION_COOKIE)?.value;
+    return await requireStaffToken(token, allowedRoles);
+  } catch {
+    return null;
+  }
+}
+
+export async function requireStaff(request: Request, allowedRoles: readonly StaffRole[] = ["manager", "kitchen"]) {
+  const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || getCookie(request);
+  return requireStaffToken(token, allowedRoles);
 }
 
 export function authErrorStatus(error: unknown, fallback: number) {

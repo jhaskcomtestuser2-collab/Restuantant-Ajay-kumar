@@ -1765,6 +1765,23 @@ export default function AdminPortal() {
                 </div>
               </button>
 
+              <Link
+                href="/admin/ai"
+                onClick={() => setMobileSidebarOpen(false)}
+                className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold text-stone-300 hover:bg-[#292929] hover:text-white transition"
+              >
+                <div className="flex items-center gap-3">
+                  <svg className="w-4 h-4 shrink-0 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z" />
+                    <path d="M5 17l.9 2.1L8 20l-2.1.9L5 23l-.9-2.1L2 20l2.1-.9L5 17z" />
+                  </svg>
+                  <span>AI DB Analyst</span>
+                </div>
+                <span className="rounded-full bg-emerald-950/90 border border-emerald-500/40 px-1.5 py-0.5 text-[9px] font-black text-emerald-300">
+                  READ ↗
+                </span>
+              </Link>
+
               <button
                 onClick={() => { setActiveTab("customers"); setMobileSidebarOpen(false); }}
                 className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold transition ${activeTab === "customers"
@@ -2049,6 +2066,22 @@ export default function AdminPortal() {
                 <span>Reports &amp; Sales</span>
               </div>
             </button>
+
+            <Link
+              href="/admin/ai"
+              className="w-full flex items-center justify-between px-4 py-3 rounded-2xl font-bold text-stone-300 hover:bg-[#292929] hover:text-white transition"
+            >
+              <div className="flex items-center gap-3">
+                <svg className="w-4 h-4 shrink-0 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z" />
+                  <path d="M5 17l.9 2.1L8 20l-2.1.9L5 23l-.9-2.1L2 20l2.1-.9L5 17z" />
+                </svg>
+                <span>AI DB Analyst</span>
+              </div>
+              <span className="rounded-full bg-emerald-950/90 border border-emerald-500/40 px-2 py-0.5 text-[9px] font-black text-emerald-300">
+                READ ↗
+              </span>
+            </Link>
 
             <button
               onClick={() => setActiveTab("customers")}
