@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { answerAdminQuestion, getAiLivePulse } from "@/lib/ai-analyst";
-import { enhanceWithOpenRouter } from "@/lib/ai-llm";
 import { aiReadOnlyDb } from "@/lib/ai-readonly-db";
 import { synthesizeSpeech } from "@/lib/ai-tts";
 import { authErrorStatus, requireStaff } from "@/lib/auth";
@@ -50,26 +49,23 @@ export async function POST(request: Request) {
     }
 
     const dbStart = Date.now();
-    const dbResult = await answerAdminQuestion(parsed.data.question, aiReadOnlyDb);
-    const dbMs = Date.now() - dbStart;
-
-    const llmStart = Date.now();
-    const enhanced = await enhanceWithOpenRouter(
+    const dbResult = await answerAdminQuestion(
       parsed.data.question,
-      dbResult,
-      parsed.data.history ?? [],
+      aiReadOnlyDb,
+      (parsed.data.history ?? []).filter(turn => turn.role === "user").map(turn => turn.content),
     );
-    const llmMs = Date.now() - llmStart;
+    const analysisMs = Date.now() - dbStart;
+    const answer = dbResult.answer.replace(/\*\*/g, "");
 
     let audioBase64: string | null = null;
     let audioMime: string | null = null;
     let ttsProvider: string | null = null;
     let ttsMs = 0;
 
-    if (parsed.data.includeAudio && enhanced.answer) {
+    if (parsed.data.includeAudio && answer) {
       const ttsStart = Date.now();
       try {
-        const tts = await synthesizeSpeech(enhanced.answer);
+        const tts = await synthesizeSpeech(answer);
         audioBase64 = tts.audioBuffer.toString("base64");
         audioMime = tts.contentType;
         ttsProvider = tts.provider;
@@ -82,15 +78,13 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       ...dbResult,
-      answer: enhanced.answer,
-      followUpQuestions: enhanced.followUpQuestions,
-      modelUsed: enhanced.modelUsed,
+      answer,
+      modelUsed: dbResult.modelUsed ?? "realtime-db-engine",
       audioBase64,
       audioMime,
       ttsProvider,
       timings: {
-        dbMs,
-        llmMs,
+        analysisMs,
         ttsMs,
         totalMs: Date.now() - totalStart,
       },

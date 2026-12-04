@@ -71,6 +71,7 @@ export default function AdminAiClient({
   const [statusNote, setStatusNote] = useState(READY_HINT);
   const [showAnswer, setShowAnswer] = useState(false);
   const [reply, setReply] = useState<{ question: string; answer: string; sources: string[]; timing: string } | null>(null);
+  const questionHistory = useRef<string[]>([]);
   const [pendingQuestion, setPendingQuestion] = useState("");
   const [errorNote, setErrorNote] = useState<string | null>(null);
 
@@ -341,7 +342,9 @@ export default function AdminAiClient({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           signal: request.signal,
-          body: JSON.stringify({ question, includeAudio: true }),
+          body: JSON.stringify({ question, includeAudio: true,
+            history: questionHistory.current.map(content => ({ role: "user", content })),
+          }),
         });
 
         if (res.status === 401 || res.status === 403) {
@@ -356,7 +359,7 @@ export default function AdminAiClient({
           followUpQuestions?: string[];
           audioBase64?: string | null;
           audioMime?: string | null;
-          timings?: { dbMs: number; llmMs: number; ttsMs: number; totalMs: number };
+          timings?: { analysisMs: number; ttsMs: number; totalMs: number };
         };
         if (!res.ok) throw new Error(data.error || "Could not query database");
 
@@ -365,9 +368,10 @@ export default function AdminAiClient({
         }
         const answerText = data.answer?.trim();
         if (!answerText) throw new Error("Jarvis returned an empty answer. Please try again.");
+        questionHistory.current = data.sourcesQueried?.length ? [...questionHistory.current, question].slice(-4) : [];
         setReply({
           question, answer: answerText, sources: data.sourcesQueried ?? [],
-          timing: data.timings ? `Database ${data.timings.dbMs}ms · Analysis ${(data.timings.llmMs / 1000).toFixed(1)}s · Voice ${(data.timings.ttsMs / 1000).toFixed(1)}s` : "",
+          timing: data.timings ? `Analysis ${(data.timings.analysisMs / 1000).toFixed(1)}s · Voice ${(data.timings.ttsMs / 1000).toFixed(1)}s` : "",
         });
         if (data.audioBase64) {
           const audioBlob = base64ToBlob(data.audioBase64, data.audioMime || "audio/mpeg");

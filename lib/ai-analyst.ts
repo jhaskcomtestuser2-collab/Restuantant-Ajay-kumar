@@ -1,4 +1,5 @@
 import type { AiReadOnlyCollection, AiReadOnlyDb } from "@/lib/ai-readonly-db";
+import { planRestaurantLookup, selectRestaurantFacts } from "@/lib/ai-llm";
 import { computeReports } from "@/lib/reports";
 import {
   addDaysToKey,
@@ -178,7 +179,7 @@ const questionTerms: Record<string, string> = {
   "आज": "today", "कल": "yesterday", "अभी": "currently", "महीने": "month", "महीना": "month",
   "हफ्ते": "week", "हफ़्ते": "week", "दिन": "days", "पिछले": "last", "इस": "this",
   mahine: "month", mahina: "month", hafte: "week", pichle: "last", pichhle: "last", din: "days",
-  "बिक्री": "sales", bikri: "sales", "सेल": "sales", "सेल्स": "sales", "कमाई": "income", kamai: "income",
+  "बिक्री": "sales", "बिखरी": "sales", bikhri: "sales", bikri: "sales", "सेल": "sales", "सेल्स": "sales", "कमाई": "income", kamai: "income",
   "खर्च": "expenses", "खर्चा": "expenses", kharcha: "expenses", kharch: "expenses",
   "मुनाफा": "profit", "मुनाफ़ा": "profit", munafa: "profit", "प्रॉफिट": "profit",
   "ऑर्डर": "orders", "आर्डर": "orders", "बिल": "bill", "बकाया": "unpaid", bakaya: "unpaid",
@@ -273,15 +274,50 @@ export async function getAiLivePulse(db: AiReadOnlyDb): Promise<AiLivePulse> {
   };
 }
 
+// During provider outages only accept phrases made entirely of known reporting terms.
+// A keyword inside an unrelated question is insufficient to run a lookup.
+const localWords = new Set((
+  "show give me tell what which who are is was were the of for our my restaurant cafe restro today yesterday aaj kal this last past month week days all time right now currently " +
+  "how much many did we make and or in on by with vs most had have has do at from to total count top best highest lowest selling sold " +
+  "sales sale revenue income collection expenses expense profit net orders order tables table available occupied free active kitchen pending " +
+  "service requests unpaid bills bill payment payments menu dish dishes veg non-veg nonveg items item split unsold zero customers customer vip visits visited coupons reviews " +
+  "upcoming pre-bookings bookings guest guests counts advance received check summary compare low-rated ratings price cost cash upi card booking " +
+  "ki ka ke kitni kitna kitne hui hua hai hain batao dikhao hamare aajki aur " +
+  "की का के कितनी कितना कितने हुई हुआ हुए है हैं बताओ बताइए दिखाओ हमारे अपने में और रेस्टोरेंट रेस्टोरेंट्स रेस्तरां जार्विस"
+).split(/\s+/));
+
+// A simple sales total needs only payment amounts in the requested period.
+const salesWords = new Set(("sales sale revenue income collection today yesterday aaj kal this month last month " +
+  "show tell me give what was is the of for our my restaurant total how much bill " +
+  "aajki ki ka kitni kitna hui hai batao रेस्टोरेंट की का के कितनी कितना हुई हुआ है बताओ बताइए हमारे में").split(/\s+/));
+
+function isSalesTotal(text: string) {
+  const words = normalizeQuestion(text).match(/[\p{L}\p{M}\d-]+/gu) ?? [];
+  return words.some(w => /^(sales|sale|revenue|income|collection)$/.test(w)) && words.every(w => salesWords.has(w));
+}
+
+function isLocalLookup(question: string, restaurant: string, dishes: MenuItem[]) {
+  let text = normalizeQuestion(question.replaceAll(restaurant, " "));
+  for (const dish of dishes) {
+    const name = normalizeQuestion(dish.name.trim());
+    if (name.length >= 3) text = text.replaceAll(name, " dish ");
+  }
+  const tokens = text.match(/[\p{L}\p{M}\d-]+/gu) ?? [];
+  return Object.values(detectIntents(text)).some(Boolean) && tokens.every(
+    token => localWords.has(token) || /^\d+(?:-\d+)*$/.test(token) || /^inv-[a-z0-9-]+$/.test(token),
+  );
+}
+
 export async function answerAdminQuestion(
   rawQuestion: string,
   db: AiReadOnlyDb,
-): Promise<AiAnalystResponse> {
-  const question = rawQuestion.trim();
-  const qLower = normalizeQuestion(question);
+  previousQuestions: string[] = [],
+): Promise<AiAnalystResponse & { modelUsed?: string }> {
+  const original = rawQuestion.trim();
+  const hindi = /[\u0900-\u097f]/.test(original);
   const sources = new Set<AiReadOnlyCollection>();
 
-  if (MUTATION_INTENT_RE.test(question)) {
+  if (MUTATION_INTENT_RE.test(original)) {
     return {
       answer:
         "I operate in strictly **READ-ONLY** mode — I cannot create, update, edit, or delete any records in MongoDB. Please use the Admin Panel tabs (Orders, Menu, Billing, Expense Desk) to make changes, or ask me any analytical question to inspect live data.",
@@ -299,6 +335,23 @@ export async function answerAdminQuestion(
     };
   }
 
+  const { items: allItems, categories: allCategories, tables: allTables, settings } = await getCatalogMetadata(db);
+  const restaurant = settings?.name || settings?.hotel_name || "Z CAFE & RESTRO";
+  const periodFollowUp = /^(?:(?:और|aur|and|what about)\s+)?(today|yesterday|aaj|kal)(?:\s+(?:की|का|का भी|ki|ka))?[?।!.]*$/iu.exec(normalizeQuestion(original));
+  const lastQuestion = previousQuestions.at(-1) ?? "";
+  const directQuestion = periodFollowUp && isSalesTotal(lastQuestion)
+    ? `${periodFollowUp[1]} sales` : original;
+  const local = isLocalLookup(directQuestion, restaurant, allItems);
+  const planned = isSalesTotal(directQuestion) ? null : await planRestaurantLookup(original, restaurant, previousQuestions);
+  const question = planned?.plan.kind === "lookup" ? planned.plan.question : directQuestion;
+  const qLower = normalizeQuestion(question);
+  const unsupported = {
+    answer: hindi ? `मैं ${restaurant} के रिकॉर्ड से बिक्री, खर्च, ऑर्डर, टेबल और मेन्यू जैसे सवालों का जवाब दे सकता हूँ।`
+      : `I can answer questions about ${restaurant}'s own records, including sales, expenses, orders, tables and menu items.`,
+    periodLabel: "", metrics: [], sections: [], followUpQuestions: [], sourcesQueried: [],
+    readOnlyVerified: true as const, generatedAt: new Date().toISOString(),
+  };
+  if (planned?.plan.kind === "unsupported" || (!planned && !local)) return unsupported;
   const intents = detectIntents(qLower);
   const highestHint = /\b(highest|max|maximum|biggest|largest|sabse|zyada|jyada|top)\b/i.test(qLower);
   const historicalHint = (/\b(top|best|worst|unsold|vip|repeat|customer|coupon|review|month|week|all)\b/i.test(qLower) || highestHint) &&
@@ -306,13 +359,26 @@ export async function answerAdminQuestion(
   const range = detectDateRange(qLower, historicalHint);
   const periodLabel = range.label;
 
+  if (isSalesTotal(question)) {
+    const payments = await db.find<Payment>("payments", {
+      filter: timestampFilter("paid_at", range), projection: { amount: 1 },
+    });
+    const amount = inr(payments.reduce((total, p) => total + money(p.amount), 0));
+    return {
+      answer: hindi ? `${restaurant} में ${periodLabel} की बिल बिक्री ${amount} रही।`
+        : `Bill sales at ${restaurant} for ${periodLabel} totaled ${amount}.`,
+      periodLabel, metrics: [{ label: "Bill sales", value: amount }], sections: [],
+      followUpQuestions: ["Show expenses for today", "Show yesterday's sales"],
+      sourcesQueried: ["settings", "payments"], readOnlyVerified: true, generatedAt: new Date().toISOString(), modelUsed: planned?.model,
+    };
+  }
+
   const metrics: AiMetricCard[] = [];
   const sections: AiSection[] = [];
   const summaryParts: string[] = [];
   const followUps: string[] = [];
 
   // Load 15s-cached lightweight catalog metadata
-  const { items: allItems, categories: allCategories, tables: allTables, settings } = await getCatalogMetadata(db);
   sources.add("items");
   sources.add("categories");
   sources.add("tables");
@@ -332,13 +398,7 @@ export async function answerAdminQuestion(
   const phoneDigitsMatch = question.match(/\b\d{6,15}\b/)?.[0];
 
   if (!Object.values(intents).some(Boolean) && !matchedDishes.length && !invoiceMatch && !phoneDigitsMatch) {
-    return {
-      answer: /[\u0900-\u097f]/.test(question)
-        ? "आप किस बारे में पूछ रहे हैं? उदाहरण के लिए, आज की बिक्री, खाली टेबल या सबसे ज़्यादा बिकने वाली डिश पूछ सकते हैं।"
-        : "Which restaurant detail would you like to check? For example, ask about sales, available tables, or best-selling dishes.",
-      periodLabel: "", metrics: [], sections: [], followUpQuestions: [], sourcesQueried: [],
-      readOnlyVerified: true, generatedAt: new Date().toISOString(),
-    };
+    return unsupported;
   }
 
   // --- 1. SALES, EXPENSES, PROFIT & TRENDS ---
@@ -443,9 +503,9 @@ export async function answerAdminQuestion(
     );
 
     const financialTopics = [
-      { matches: /\b(sale|sales|revenue|collection|income|earning)\b/.test(qLower), text: `Bill sales for ${periodLabel}: ${inr(totalCollected)}.` },
-      { matches: /\b(expense|expenses|spend|spending)\b/.test(qLower), text: `Expenses for ${periodLabel}: ${inr(totalExpenses)}.` },
-      { matches: /\b(profit|net)\b/.test(qLower), text: `Net after expenses for ${periodLabel}: ${inr(netProfit)}.` },
+      { matches: /\b(sale|sales|revenue|collection|income|earning)\b/.test(qLower), text: hindi ? `${periodLabel} की बिल बिक्री ${inr(totalCollected)} रही।` : `Bill sales for ${periodLabel}: ${inr(totalCollected)}.` },
+      { matches: /\b(expense|expenses|spend|spending)\b/.test(qLower), text: hindi ? `${periodLabel} का खर्च ${inr(totalExpenses)} रहा।` : `Expenses for ${periodLabel}: ${inr(totalExpenses)}.` },
+      { matches: /\b(profit|net)\b/.test(qLower), text: hindi ? `${periodLabel} में खर्च घटाने के बाद ${inr(netProfit)} बचे।` : `Net after expenses for ${periodLabel}: ${inr(netProfit)}.` },
       { matches: /\borders?\b/.test(qLower), text: `Valid orders for ${periodLabel}: ${report.today_orders}.` },
     ].filter(topic => topic.matches);
     if (financialTopics.length && !intents.isBroad && !/\b(compare|trend|cash|upi|card|bank|tax|gst|discount|peak|hourly)\b/.test(qLower)) {
@@ -973,10 +1033,16 @@ export async function answerAdminQuestion(
     "Which customers visited most and what coupons are active?",
   ])].slice(0, 4);
 
-  const answer =
-    summaryParts.length > 0
-      ? summaryParts.join(" ")
-      : `Analyzed live database records for **${periodLabel}** across **${sources.size}** read-only collections.`;
+  const sectionFacts = sections.flatMap(section => [
+    ...(section.bullets ?? []).map(text => `${section.title}. ${text}`),
+    ...(section.rows ?? []).map(row => `${section.title}. ${row.map((value, i) =>
+      `${section.columns?.[i] ?? "Value"}: ${value}`).join(", ")}.`),
+  ]);
+  const facts = [...summaryParts, ...metrics.map(m => `${m.label}: ${m.value}. ${m.hint ?? ""}`.trim()), ...sectionFacts];
+  const selected = planned && facts.length ? await selectRestaurantFacts(question, periodLabel, facts) : null;
+  const answer = (selected ? selected.join(" ") : summaryParts.join(" ") || sectionFacts[0]) || (hindi
+    ? `${restaurant} के रिकॉर्ड में इस सवाल के लिए जानकारी नहीं मिली।`
+    : `I found no matching information in ${restaurant}'s records.`);
 
   return {
     answer,
@@ -985,6 +1051,7 @@ export async function answerAdminQuestion(
     sections,
     followUpQuestions: uniqueFollowUps,
     sourcesQueried: [...sources],
+    modelUsed: planned?.model,
     readOnlyVerified: true,
     generatedAt: new Date().toISOString(),
   };
