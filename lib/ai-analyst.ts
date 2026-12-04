@@ -378,7 +378,6 @@ export async function answerAdminQuestion(
   const summaryParts: string[] = [];
   const followUps: string[] = [];
 
-  // Load 15s-cached lightweight catalog metadata
   sources.add("items");
   sources.add("categories");
   sources.add("tables");
@@ -1040,7 +1039,7 @@ export async function answerAdminQuestion(
   ]);
   const facts = [...summaryParts, ...metrics.map(m => `${m.label}: ${m.value}. ${m.hint ?? ""}`.trim()), ...sectionFacts];
   const selected = planned && facts.length ? await selectRestaurantFacts(question, periodLabel, facts) : null;
-  const answer = (selected ? selected.join(" ") : summaryParts.join(" ") || sectionFacts[0]) || (hindi
+  const answer = (planned ? selected?.join(" ") : summaryParts.join(" ") || sectionFacts[0]) || (hindi
     ? `${restaurant} के रिकॉर्ड में इस सवाल के लिए जानकारी नहीं मिली।`
     : `I found no matching information in ${restaurant}'s records.`);
 
