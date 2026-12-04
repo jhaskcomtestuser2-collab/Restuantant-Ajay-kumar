@@ -1,6 +1,9 @@
 import { z } from "zod";
+import { readQuerySchema, reportingFields } from "@/lib/ai-read-query";
+import { istDateKey } from "@/lib/report-range";
 
 const planSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("query"), query: readQuerySchema }),
   z.object({ kind: z.literal("lookup"), question: z.string().trim().min(1).max(600) }),
   z.object({ kind: z.literal("unsupported") }),
 ]);
@@ -16,14 +19,14 @@ async function queryModel<T>(systemPrompt: string, input: object, schema: z.ZodT
   const targets = preferredModel && models.includes(preferredModel)
     ? [preferredModel, ...models.filter(m => m !== preferredModel)] : models;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 4500);
+  const timer = setTimeout(() => controller.abort(), 9000);
   try {
     const winner = await Promise.any(targets.slice(0, 3).map(async model => {
       const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
         method: "POST", signal: controller.signal,
         headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
         body: JSON.stringify({
-          model, temperature: 0, max_tokens: 220,
+          model, temperature: 0, max_tokens: 600, reasoning: { enabled: false },
           messages: [
             { role: "system", content: systemPrompt },
             { role: "user", content: JSON.stringify(input) },
@@ -50,12 +53,13 @@ async function queryModel<T>(systemPrompt: string, input: object, schema: z.ZodT
 export async function planRestaurantLookup(question: string, restaurant: string, history: string[]) {
   return queryModel([
               "Classify a manager's request about one connected restaurant. The restaurant name in the payload is already selected.",
-              "Return JSON only. For a read-only lookup return {\"kind\":\"lookup\",\"question\":\"standalone English database question\"}.",
+              'Return JSON only. For a single collection use {"kind":"query","query":{"collection":...,"operation":"list|count|sum|avg|min|max","fields":["field"],"filters":[{"field":...,"op":"eq|ne|gt|gte|lt|lte|contains","value":...}],"period":{"field":...,"start":"YYYY-MM-DD","end":"YYYY-MM-DD"},"valueField":...,"groupBy":...,"sortBy":...,"direction":"asc|desc","limit":10}}. Omit unused keys. Use only the provided collection fields. List requires projected fields. Numeric aggregates require valueField. Rank groups by value. For multiple collections, compound reports or joins use {"kind":"lookup","question":"standalone English database question"}.',
+              "Use lowercase payment methods cash, upi, card. Bill sales are sum of payments.amount by paid_at. Order statistics and dish sales exclude rejected orders unless requested. For best sellers sum orders.items.quantity grouped by items.item_name. Dates are inclusive IST. Default undated sales to today, current catalog and lifetime customer rankings to all records.",
               "Preserve every requested metric, date, comparison, ranking and entity. Keep exact IDs and dish names. Interpret speech errors in context (आज की बिखरी means today's sales).",
               "Use previous questions only to resolve a follow-up like और कल की?. Default our restaurant or an unnamed restaurant to the connected one.",
               "Supported records: collected bill sales, payments, expenses, orders, dishes, tables, kitchen, service requests, customers, coupons, invoices, event bookings and customer reviews.",
               "For other restaurants, general knowledge, advice, predictions, writes, external facts, mixed unrelated requests or unclear intent return {\"kind\":\"unsupported\"}. Never answer the question, invent facts or emit query code.",
-            ].join("\n"), { restaurant, previousQuestions: history.slice(-4), question }, planSchema);
+            ].join("\n"), { restaurant, today: istDateKey(new Date()), fields: reportingFields, previousQuestions: history.slice(-4), question }, planSchema);
 }
 
 export async function selectRestaurantFacts(question: string, period: string, facts: string[]) {

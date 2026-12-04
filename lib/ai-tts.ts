@@ -25,7 +25,7 @@ function getOpenRouterTtsModels(): string[] {
   return list.length ? list : DEFAULT_OPENROUTER_TTS_MODELS;
 }
 
-async function callFishAudioDirect(text: string, model: string, apiKey: string) {
+async function callFishAudioDirect(text: string, model: string, apiKey: string, signal?: AbortSignal) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 7500);
   try {
@@ -37,7 +37,7 @@ async function callFishAudioDirect(text: string, model: string, apiKey: string) 
         model,
       },
       body: JSON.stringify({ text, format: "mp3" }),
-      signal: controller.signal,
+      signal: signal ? AbortSignal.any([signal, controller.signal]) : controller.signal,
     });
     if (!res.ok) {
       return { ok: false as const, status: res.status, error: await res.text().catch(() => `HTTP ${res.status}`) };
@@ -57,7 +57,7 @@ async function callFishAudioDirect(text: string, model: string, apiKey: string) 
   }
 }
 
-async function callOpenRouterTts(text: string, model: string, apiKey: string) {
+async function callOpenRouterTts(text: string, model: string, apiKey: string, signal?: AbortSignal) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 8500);
   try {
@@ -74,7 +74,7 @@ async function callOpenRouterTts(text: string, model: string, apiKey: string) {
         input: text,
         response_format: "mp3",
       }),
-      signal: controller.signal,
+      signal: signal ? AbortSignal.any([signal, controller.signal]) : controller.signal,
     });
     if (!res.ok) {
       return { ok: false as const, status: res.status, error: await res.text().catch(() => `HTTP ${res.status}`) };
@@ -94,7 +94,7 @@ async function callOpenRouterTts(text: string, model: string, apiKey: string) {
   }
 }
 
-export async function synthesizeSpeech(rawText: string): Promise<{
+export async function synthesizeSpeech(rawText: string, signal?: AbortSignal): Promise<{
   audioBuffer: Buffer;
   contentType: string;
   provider: string;
@@ -137,14 +137,15 @@ export async function synthesizeSpeech(rawText: string): Promise<{
   let fishAuthFailed = false;
 
   for (const attempt of uniqueAttempts) {
+    signal?.throwIfAborted();
     if (attempt.kind === "fish" && (!fishKey || fishAuthFailed)) continue;
     if (attempt.kind === "openrouter" && !openRouterKey) continue;
 
     try {
       const result =
         attempt.kind === "fish"
-          ? await callFishAudioDirect(speechText, attempt.model, fishKey!)
-          : await callOpenRouterTts(speechText, attempt.model, openRouterKey!);
+          ? await callFishAudioDirect(speechText, attempt.model, fishKey!, signal)
+          : await callOpenRouterTts(speechText, attempt.model, openRouterKey!, signal);
 
       if (result.ok) {
         stickyWinner = attempt;

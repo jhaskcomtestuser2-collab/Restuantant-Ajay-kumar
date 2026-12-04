@@ -19,7 +19,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid TTS text." }, { status: 400 });
     }
 
-    const { audioBuffer, contentType, provider } = await synthesizeSpeech(parsed.data.text);
+    const { audioBuffer, contentType, provider } = await synthesizeSpeech(parsed.data.text, request.signal);
     return new Response(new Uint8Array(audioBuffer), {
       headers: {
         "Content-Type": contentType,

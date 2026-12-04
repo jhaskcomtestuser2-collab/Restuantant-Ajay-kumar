@@ -43,15 +43,6 @@ function promptTopic(question: string) {
   return { title: "Restaurant insights", icon: "spark", color: "violet" } as const;
 }
 
-function base64ToBlob(base64: string, mimeType: string): Blob {
-  const byteChars = atob(base64);
-  const bytes = new Uint8Array(byteChars.length);
-  for (let i = 0; i < byteChars.length; i++) {
-    bytes[i] = byteChars.charCodeAt(i);
-  }
-  return new Blob([bytes], { type: mimeType || "audio/mpeg" });
-}
-
 export default function AdminAiClient({
   staffName,
   restaurantName,
@@ -69,7 +60,7 @@ export default function AdminAiClient({
   const [typedQuestion, setTypedQuestion] = useState("");
   const [voiceLevel, setVoiceLevel] = useState(0);
   const [statusNote, setStatusNote] = useState(READY_HINT);
-  const [showAnswer, setShowAnswer] = useState(false);
+  const [showAnswer, setShowAnswer] = useState(true);
   const [reply, setReply] = useState<{ question: string; answer: string; sources: string[]; timing: string } | null>(null);
   const questionHistory = useRef<string[]>([]);
   const [pendingQuestion, setPendingQuestion] = useState("");
@@ -91,6 +82,7 @@ export default function AdminAiClient({
   const fallbackSpeechRef = useRef(false);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const requestRef = useRef<AbortController | null>(null);
+  const voiceRequest = useRef<AbortController | null>(null);
   const jarvisStateRef = useRef<JarvisState>("idle");
 
   useEffect(() => {
@@ -137,6 +129,8 @@ export default function AdminAiClient({
   }, [stopMeter]);
 
   const stopAllSpeech = useCallback(() => {
+    voiceRequest.current?.abort();
+    voiceRequest.current = null;
     stopMeter();
     fallbackSpeechRef.current = false;
     if (utteranceRef.current) {
@@ -342,7 +336,7 @@ export default function AdminAiClient({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           signal: request.signal,
-          body: JSON.stringify({ question, includeAudio: true,
+          body: JSON.stringify({ question, includeAudio: false,
             history: questionHistory.current.map(content => ({ role: "user", content })),
           }),
         });
@@ -357,8 +351,6 @@ export default function AdminAiClient({
           error?: string;
           sourcesQueried?: string[];
           followUpQuestions?: string[];
-          audioBase64?: string | null;
-          audioMime?: string | null;
           timings?: { analysisMs: number; ttsMs: number; totalMs: number };
         };
         if (!res.ok) throw new Error(data.error || "Could not query database");
@@ -371,14 +363,23 @@ export default function AdminAiClient({
         questionHistory.current = data.sourcesQueried?.length ? [...questionHistory.current, question].slice(-4) : [];
         setReply({
           question, answer: answerText, sources: data.sourcesQueried ?? [],
-          timing: data.timings ? `Analysis ${(data.timings.analysisMs / 1000).toFixed(1)}s · Voice ${(data.timings.ttsMs / 1000).toFixed(1)}s` : "",
+          timing: data.timings ? `Analysis ${(data.timings.analysisMs / 1000).toFixed(1)}s` : "",
         });
-        if (data.audioBase64) {
-          const audioBlob = base64ToBlob(data.audioBase64, data.audioMime || "audio/mpeg");
-          await playAudioBlob(audioBlob, answerText);
-        } else {
-          speakWithBrowserFallback(answerText);
-        }
+        setJarvisState("idle");
+        setStatusNote("Answer ready. Preparing voice playback.");
+        const voice = new AbortController();
+        voiceRequest.current = voice;
+        void fetch("/api/admin/ai/tts", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: answerText.slice(0, 650) }),
+          signal: AbortSignal.any([voice.signal, AbortSignal.timeout(5000)]),
+        }).then(async response => {
+          if (!response.ok) throw new Error("Voice unavailable");
+          const blob = await response.blob();
+          if (!voice.signal.aborted) await playAudioBlob(blob, answerText);
+        }).catch(() => {
+          if (!voice.signal.aborted) speakWithBrowserFallback(answerText);
+        });
       } catch (err) {
         if (request.signal.aborted) return;
         setJarvisState("idle");

@@ -1,5 +1,6 @@
 import type { Document, Filter, Sort } from "mongodb";
 import { getMongoDb } from "@/lib/mongodb";
+import { compileReadQuery, type ReadQuery } from "@/lib/ai-read-query";
 
 /**
  * Explicit allowlist of collections the AI Analyst may read.
@@ -48,6 +49,12 @@ export interface ReadOnlyFindOptions {
  * Exposes ZERO insert, update, replace, delete, bulkWrite, or DDL methods.
  */
 export const aiReadOnlyDb = {
+  async report(query: ReadQuery): Promise<Document[]> {
+    assertReadOnlyCollection(query.collection);
+    const pipeline = compileReadQuery(query);
+    const db = await getMongoDb();
+    return db.collection(query.collection).aggregate(pipeline, { maxTimeMS: QUERY_TIMEOUT_MS }).toArray();
+  },
   async find<T extends Document = Document>(
     collection: AiReadOnlyCollection,
     options: ReadOnlyFindOptions = {},

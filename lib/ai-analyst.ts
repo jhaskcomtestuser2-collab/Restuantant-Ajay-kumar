@@ -1,5 +1,6 @@
 import type { AiReadOnlyCollection, AiReadOnlyDb } from "@/lib/ai-readonly-db";
 import { planRestaurantLookup, selectRestaurantFacts } from "@/lib/ai-llm";
+import type { ReadQuery } from "@/lib/ai-read-query";
 import { computeReports } from "@/lib/reports";
 import {
   addDaysToKey,
@@ -80,7 +81,6 @@ let catalogCache: {
   items: MenuItem[];
   categories: MenuCategory[];
   tables: RestaurantTable[];
-  settings: RestaurantSettings | null;
 } | null = null;
 
 async function getCatalogMetadata(db: AiReadOnlyDb) {
@@ -88,7 +88,7 @@ async function getCatalogMetadata(db: AiReadOnlyDb) {
   if (catalogCache && catalogCache.expiresAt > now) {
     return catalogCache;
   }
-  const [items, categories, tables, settings] = await Promise.all([
+  const [items, categories, tables] = await Promise.all([
     db.find<MenuItem>("items", {
       projection: { id: 1, name: 1, category_id: 1, price: 1, is_vegetarian: 1, is_available: 1 },
     }),
@@ -98,14 +98,12 @@ async function getCatalogMetadata(db: AiReadOnlyDb) {
     db.find<RestaurantTable>("tables", {
       projection: { id: 1, table_number: 1, status: 1 },
     }),
-    db.findOne<RestaurantSettings>("settings", {}, { name: 1, hotel_name: 1 }),
   ]);
   catalogCache = {
     expiresAt: now + CATALOG_CACHE_TTL_MS,
     items,
     categories,
     tables,
-    settings,
   };
   return catalogCache;
 }
@@ -335,13 +333,12 @@ export async function answerAdminQuestion(
     };
   }
 
-  const { items: allItems, categories: allCategories, tables: allTables, settings } = await getCatalogMetadata(db);
+  const settings = await db.findOne<RestaurantSettings>("settings", {}, { name: 1, hotel_name: 1 });
   const restaurant = settings?.name || settings?.hotel_name || "Z CAFE & RESTRO";
   const periodFollowUp = /^(?:(?:और|aur|and|what about)\s+)?(today|yesterday|aaj|kal)(?:\s+(?:की|का|का भी|ki|ka))?[?।!.]*$/iu.exec(normalizeQuestion(original));
   const lastQuestion = previousQuestions.at(-1) ?? "";
   const directQuestion = periodFollowUp && isSalesTotal(lastQuestion)
     ? `${periodFollowUp[1]} sales` : original;
-  const local = isLocalLookup(directQuestion, restaurant, allItems);
   const planned = isSalesTotal(directQuestion) ? null : await planRestaurantLookup(original, restaurant, previousQuestions);
   const question = planned?.plan.kind === "lookup" ? planned.plan.question : directQuestion;
   const qLower = normalizeQuestion(question);
@@ -351,7 +348,30 @@ export async function answerAdminQuestion(
     periodLabel: "", metrics: [], sections: [], followUpQuestions: [], sourcesQueried: [],
     readOnlyVerified: true as const, generatedAt: new Date().toISOString(),
   };
-  if (planned?.plan.kind === "unsupported" || (!planned && !local)) return unsupported;
+  if (planned?.plan.kind === "query") {
+    const q = planned.plan.query;
+    const rows = await db.report(q);
+    if (!rows.length && !q.groupBy && (q.operation === "sum" || q.operation === "count")) rows.push({ value: 0 });
+    const columns = q.operation === "list" ? q.fields : [...(q.groupBy ? [q.groupBy] : []), q.operation];
+    const values = rows.map(row => q.operation === "list"
+      ? q.fields.map(f => String(row[f.replaceAll(".", "_")] ?? "—"))
+      : [...(q.groupBy ? [String(row.group ?? "—")] : []), String(row.value ?? "—")]);
+    const periodLabel = q.period ? (q.period.start === q.period.end ? q.period.start : `${q.period.start} – ${q.period.end}`) : "";
+    const operations = hindi
+      ? { list: "", count: "संख्या", sum: "कुल", avg: "औसत", min: "न्यूनतम", max: "अधिकतम" }
+      : { list: "", count: "Count", sum: "Total", avg: "Average", min: "Minimum", max: "Maximum" };
+    const scope = q.filters.filter(f => f.op === "eq" || f.op === "contains").map(f => String(f.value)).join(", ");
+    const metric = [scope, q.collection, operations[q.operation], q.valueField].filter(Boolean).join(" ").replaceAll("_", " ");
+    const text = values.map(row => q.operation === "list"
+      ? row.map((v, i) => `${columns[i].replaceAll("_", " ")}: ${v}`).join(", ") : row.join(": ")).join("; ");
+    return {
+      answer: text ? `${metric}${periodLabel ? " (" + periodLabel + ")" : ""}: ${text}.`
+        : hindi ? "इन शर्तों से मेल खाता कोई रिकॉर्ड नहीं मिला।" : "No records matched those filters.",
+      periodLabel, metrics: [], sections: [{ title: metric, columns, rows: values }], sourcesQueried: [q.collection],
+      followUpQuestions: [], readOnlyVerified: true, generatedAt: new Date().toISOString(), modelUsed: planned.model,
+    };
+  }
+  if (planned?.plan.kind === "unsupported") return unsupported;
   const intents = detectIntents(qLower);
   const highestHint = /\b(highest|max|maximum|biggest|largest|sabse|zyada|jyada|top)\b/i.test(qLower);
   const historicalHint = (/\b(top|best|worst|unsold|vip|repeat|customer|coupon|review|month|week|all)\b/i.test(qLower) || highestHint) &&
@@ -360,10 +380,10 @@ export async function answerAdminQuestion(
   const periodLabel = range.label;
 
   if (isSalesTotal(question)) {
-    const payments = await db.find<Payment>("payments", {
-      filter: timestampFilter("paid_at", range), projection: { amount: 1 },
-    });
-    const amount = inr(payments.reduce((total, p) => total + money(p.amount), 0));
+    const q: ReadQuery = { collection: "payments", operation: "sum", valueField: "amount", fields: [], filters: [],
+      limit: 1, direction: "desc", ...(range.startKey && range.endKey ? { period: { field: "paid_at", start: range.startKey, end: range.endKey } } : {}) };
+    const [row] = await db.report(q);
+    const amount = inr(money(row?.value));
     return {
       answer: hindi ? `${restaurant} में ${periodLabel} की बिल बिक्री ${amount} रही।`
         : `Bill sales at ${restaurant} for ${periodLabel} totaled ${amount}.`,
@@ -373,6 +393,8 @@ export async function answerAdminQuestion(
     };
   }
 
+  const { items: allItems, categories: allCategories, tables: allTables } = await getCatalogMetadata(db);
+  if (!planned && !isLocalLookup(directQuestion, restaurant, allItems)) return unsupported;
   const metrics: AiMetricCard[] = [];
   const sections: AiSection[] = [];
   const summaryParts: string[] = [];
@@ -1039,7 +1061,7 @@ export async function answerAdminQuestion(
   ]);
   const facts = [...summaryParts, ...metrics.map(m => `${m.label}: ${m.value}. ${m.hint ?? ""}`.trim()), ...sectionFacts];
   const selected = planned && facts.length ? await selectRestaurantFacts(question, periodLabel, facts) : null;
-  const answer = (planned ? selected?.join(" ") : summaryParts.join(" ") || sectionFacts[0]) || (hindi
+  const answer = (selected === null ? summaryParts.join(" ") || sectionFacts[0] : selected.join(" ")) || (hindi
     ? `${restaurant} के रिकॉर्ड में इस सवाल के लिए जानकारी नहीं मिली।`
     : `I found no matching information in ${restaurant}'s records.`);
 
