@@ -23,20 +23,20 @@ export async function sendInvoiceWhatsAppTemplate({
   customerName?: string;
   settings: RestaurantSettings;
 }) {
-  const publicToken = (invoice as { public_token?: string }).public_token || invoice.id;
-  if (!publicToken) throw new Error("This invoice does not have a public bill link. Regenerate the bill and try again.");
+  const publicToken = invoice.public_token;
+  if (!publicToken) throw new Error("This invoice does not have a public bill link.");
+  const phone = customerPhone.replace(/\D/g, "");
+  if (!/^[1-9]\d{9,14}$/.test(phone)) throw new Error("Enter a valid WhatsApp phone number with its country code.");
 
   // Test mode support: allows testing bills without real Meta credentials
   if (process.env.WHATSAPP_TEST_MODE === "true" || process.env.WHATSAPP_ACCESS_TOKEN === "test" || process.env.WHATSAPP_ACCESS_TOKEN?.startsWith("test_")) {
-    console.log(`[WhatsApp Test Mode] Simulated sending bill #${invoice.invoice_number} to ${customerPhone}`);
-    return { message_id: `test_simulated_${Date.now()}` };
+    return { message_id: `test_simulated_${Date.now()}`, simulated: true };
   }
 
   const accessToken = requiredEnv("WHATSAPP_ACCESS_TOKEN");
   const phoneNumberId = requiredEnv("WHATSAPP_PHONE_NUMBER_ID");
   const templateName = process.env.WHATSAPP_BILL_TEMPLATE_NAME?.trim() || "bill_template";
-  const phone = customerPhone.replace(/\D/g, "");
-  if (phone.length < 10 || phone.length > 15) throw new Error("Enter a valid WhatsApp phone number.");
+  const templateLanguage = process.env.WHATSAPP_BILL_TEMPLATE_LANGUAGE?.trim() || "en";
 
   const response = await fetch(`https://graph.facebook.com/${WHATSAPP_API_VERSION}/${phoneNumberId}/messages`, {
     method: "POST",
@@ -50,7 +50,7 @@ export async function sendInvoiceWhatsAppTemplate({
       type: "template",
       template: {
         name: templateName,
-        language: { code: "en" },
+        language: { code: templateLanguage },
         components: [
           {
             type: "body",
@@ -71,9 +71,12 @@ export async function sendInvoiceWhatsAppTemplate({
       },
     }),
     cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
   });
 
   const data = await response.json().catch(() => null) as { messages?: { id?: string }[]; error?: { message?: string } } | null;
   if (!response.ok) throw new Error(data?.error?.message || "WhatsApp could not accept the bill message.");
-  return { message_id: data?.messages?.[0]?.id };
+  const messageId = data?.messages?.[0]?.id;
+  if (!messageId) throw new Error("WhatsApp did not return a message ID. Check the recipient before retrying.");
+  return { message_id: messageId, simulated: false };
 }

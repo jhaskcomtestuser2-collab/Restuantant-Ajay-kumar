@@ -1258,6 +1258,20 @@ export async function getInvoiceByPublicToken(token: string) {
   return { invoice, settings, payment };
 }
 
+export async function ensureInvoicePublicToken(invoice: Invoice): Promise<Invoice> {
+  if (invoice.public_token) return invoice;
+  const db = await database();
+  const invoices = db.collection<Invoice>("invoices");
+  const updated = await invoices.findOneAndUpdate(
+    { id: invoice.id, public_token: { $exists: false } },
+    { $set: { public_token: randomUUID().replace(/-/g, "") } },
+    { returnDocument: "after", projection: { _id: 0 } },
+  );
+  const result = updated ?? await invoices.findOne({ id: invoice.id }, { projection: { _id: 0 } });
+  if (!result?.public_token) throw new Error("Could not create a public link for this bill.");
+  return result;
+}
+
 const REPORT_ROW_LIMIT = 50000;
 
 export async function getReports(

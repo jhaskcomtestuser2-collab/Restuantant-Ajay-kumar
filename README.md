@@ -116,3 +116,21 @@ CLOUDINARY_API_SECRET=your-api-secret
 MongoDB stores staff accounts, restaurant settings, tables, menu, orders, sessions, invoices, and payments. Cloudinary stores menu images and invoice PDFs. Never commit `.env.local` or expose MongoDB/Cloudinary secrets in client code.
 
 Check the database connection with `npm run db:check`, then restart the dev server (`npm run dev`).
+
+### Send bills through WhatsApp
+
+1. In your Meta app’s WhatsApp API setup, copy the **Phone Number ID** for the approved sender. In Meta Business Settings, give a system user access to the corresponding WhatsApp Business Account and generate an access token for the app with the `whatsapp_business_messaging` permission. [Meta WhatsApp Business Platform](https://developers.facebook.com/documentation/business-messaging/whatsapp/overview/)
+2. Set these in the hosting provider’s environment variables and redeploy. For local testing, set them in `.env.local` and restart the dev server. Keep the access token server-side.
+
+   ```env
+   WHATSAPP_ACCESS_TOKEN=your-system-user-access-token
+   WHATSAPP_PHONE_NUMBER_ID=your-approved-sender-phone-number-id
+   WHATSAPP_BILL_TEMPLATE_NAME=bill_template
+   WHATSAPP_BILL_TEMPLATE_LANGUAGE=en
+   WHATSAPP_TEST_MODE=false
+   ```
+
+3. In WhatsApp Manager, confirm that the name and language match the approved template exactly (for example, `en` or `en_US`). The sender supplies four positional body variables in this order: customer name, restaurant name, invoice number, and total. It supplies the invoice token to the first button, which must be a dynamic URL button pointing to `https://your-live-domain.com/invoice/{{1}}`. The customer can open the bill and download its PDF. [Meta template reference](https://developers.facebook.com/docs/graph-api/reference/whats-app-business-hsm/)
+4. Open **Admin → Billing**, generate a bill or open a paid bill, and use **Send Bill on WhatsApp**. Confirm the recipient’s number and start with your own WhatsApp number. Check that the message arrives and that its button opens the correct invoice. The app reports when Meta accepts the send request.
+
+Set `WHATSAPP_TEST_MODE=true` to exercise the billing UI without sending a real message. The UI identifies simulated sends.

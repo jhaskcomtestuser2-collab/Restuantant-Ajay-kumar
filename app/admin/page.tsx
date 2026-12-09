@@ -30,6 +30,7 @@ import { generateInvoicePDF } from "@/lib/invoice-pdf";
 import ReportsPanel from "@/components/admin/ReportsPanel";
 import BillingHealthAlerts from "@/components/admin/BillingHealthAlerts";
 import ExpensesPanel from "@/components/admin/ExpensesPanel";
+import WhatsAppBillSender from "@/components/admin/WhatsAppBillSender";
 import {
   ChipGroup,
   DateRangeFilter,
@@ -6858,17 +6859,6 @@ export default function AdminPortal() {
                       )}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedSessionForBill(null);
-                      setSessionDetail(null);
-                      setIsBillPaidSuccess(false);
-                    }}
-                    className="w-full py-3 bg-stone-900 hover:bg-black text-white font-bold rounded-2xl text-xs transition shadow-md"
-                  >
-                    Done / Close Modal
-                  </button>
                 </div>
               ) : (
                 <div className="space-y-3 pt-2">
@@ -6944,6 +6934,26 @@ export default function AdminPortal() {
                     </>
                   )}
                 </div>
+              )}
+              {generatedInvoice && (isBillPaidSuccess || hasBillableOrders) && (
+                <WhatsAppBillSender
+                  key={`${generatedInvoice.id}-${isBillPaidSuccess}`}
+                  sessionId={selectedSessionForBill.id}
+                  initialPhone={sessionDetail?.session.customer_phone ?? selectedSessionForBill.customer_phone}
+                />
+              )}
+              {isBillPaidSuccess && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedSessionForBill(null);
+                    setSessionDetail(null);
+                    setIsBillPaidSuccess(false);
+                  }}
+                  className="w-full py-3 bg-stone-900 hover:bg-black text-white font-bold rounded-2xl text-xs transition shadow-md"
+                >
+                  Done / Close Modal
+                </button>
               )}
             </div>
           </div>
