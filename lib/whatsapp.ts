@@ -35,6 +35,10 @@ export async function sendInvoiceWhatsAppTemplate({
 
   const accessToken = requiredEnv("WHATSAPP_ACCESS_TOKEN");
   const phoneNumberId = requiredEnv("WHATSAPP_PHONE_NUMBER_ID");
+  const messagingAccountId = process.env.WHATSAPP_MESSAGING_ACCOUNT_ID?.trim();
+  if (messagingAccountId && !/^\d+$/.test(messagingAccountId)) {
+    throw new Error("Set WHATSAPP_MESSAGING_ACCOUNT_ID to the numeric Messaging Account ID from Meta.");
+  }
   const templateName = process.env.WHATSAPP_BILL_TEMPLATE_NAME?.trim() || "bill_template";
   const templateLanguage = process.env.WHATSAPP_BILL_TEMPLATE_LANGUAGE?.trim() || "en";
 
@@ -47,6 +51,7 @@ export async function sendInvoiceWhatsAppTemplate({
     body: JSON.stringify({
       messaging_product: "whatsapp",
       to: phone,
+      ...(messagingAccountId ? { messaging_account_id: messagingAccountId } : {}),
       type: "template",
       template: {
         name: templateName,
@@ -74,7 +79,10 @@ export async function sendInvoiceWhatsAppTemplate({
     signal: AbortSignal.timeout(10_000),
   });
 
-  const data = await response.json().catch(() => null) as { messages?: { id?: string }[]; error?: { message?: string } } | null;
+  const data = await response.json().catch(() => null) as { messages?: { id?: string }[]; error?: { code?: number; message?: string } } | null;
+  if (!response.ok && data?.error?.code === 10 && data.error.message?.includes("Paid Message Account")) {
+    throw new Error("Meta denied access to the WhatsApp Messaging account (#10). In Meta Business Settings, give the system user access to the Messaging account that owns the bill template and set WHATSAPP_MESSAGING_ACCOUNT_ID to that account’s ID.");
+  }
   if (!response.ok) throw new Error(data?.error?.message || "WhatsApp could not accept the bill message.");
   const messageId = data?.messages?.[0]?.id;
   if (!messageId) throw new Error("WhatsApp did not return a message ID. Check the recipient before retrying.");

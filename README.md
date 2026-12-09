@@ -119,12 +119,13 @@ Check the database connection with `npm run db:check`, then restart the dev serv
 
 ### Send bills through WhatsApp
 
-1. In your Meta app’s WhatsApp API setup, copy the **Phone Number ID** for the approved sender. In Meta Business Settings, give a system user access to the corresponding WhatsApp Business Account and generate an access token for the app with the `whatsapp_business_messaging` permission. [Meta WhatsApp Business Platform](https://developers.facebook.com/documentation/business-messaging/whatsapp/overview/)
+1. In your Meta app’s WhatsApp API setup, copy the approved sender’s **Phone Number ID** and the **Messaging Account ID** for the account that owns the approved bill template. In **Meta Business Settings → Accounts**, give your system user access to the sender under **WhatsApp accounts** and to the billing template’s account under **Messaging accounts**. Generate an access token for the app with the `whatsapp_business_messaging` permission. [Meta access tokens guide](https://developers.facebook.com/documentation/business-messaging/whatsapp/access-tokens#employee-system-users)
 2. Set these in the hosting provider’s environment variables and redeploy. For local testing, set them in `.env.local` and restart the dev server. Keep the access token server-side.
 
    ```env
    WHATSAPP_ACCESS_TOKEN=your-system-user-access-token
    WHATSAPP_PHONE_NUMBER_ID=your-approved-sender-phone-number-id
+   WHATSAPP_MESSAGING_ACCOUNT_ID=your-bill-template-messaging-account-id
    WHATSAPP_BILL_TEMPLATE_NAME=bill_template
    WHATSAPP_BILL_TEMPLATE_LANGUAGE=en
    WHATSAPP_TEST_MODE=false
@@ -134,3 +135,5 @@ Check the database connection with `npm run db:check`, then restart the dev serv
 4. Open **Admin → Billing**, generate a bill or open a paid bill, and use **Send Bill on WhatsApp**. Confirm the recipient’s number and start with your own WhatsApp number. Check that the message arrives and that its button opens the correct invoice. The app reports when Meta accepts the send request.
 
 Set `WHATSAPP_TEST_MODE=true` to exercise the billing UI without sending a real message. The UI identifies simulated sends.
+
+`WHATSAPP_MESSAGING_ACCOUNT_ID` can be left blank when Meta can infer a single accessible Messaging account. For error **#10 — Viewer cannot access the provided Paid Message Account**, verify that the token’s system user has access to the Messaging account that owns the approved template and that the configured ID matches that account. [Meta Messaging account selection](https://developers.facebook.com/documentation/business-messaging/whatsapp/account-model-evolution/messaging)
