@@ -9,7 +9,7 @@ async function sendBill(sessionId: string, recipient?: unknown) {
   if (!detail?.invoice) throw new Error("Generate the bill before sending it on WhatsApp.");
   const phone = recipient ?? detail.customer_phone;
   if (typeof phone !== "string" || !phone.trim()) throw new Error("Enter the customer's WhatsApp number first.");
-  if (!/^\+?[\d\s().-]+$/.test(phone.trim())) throw new Error("Enter a valid WhatsApp phone number with its country code.");
+  if (!/^\+?[\d\s().-]+$/.test(phone.trim())) throw new Error("Enter a valid WhatsApp phone number.");
   const customerPhone = normalizeCustomerPhone(phone);
   const result = await sendInvoiceWhatsAppTemplate({
     invoice: await ensureInvoicePublicToken(detail.invoice),

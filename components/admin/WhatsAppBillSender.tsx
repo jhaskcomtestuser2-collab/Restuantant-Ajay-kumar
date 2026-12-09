@@ -44,7 +44,8 @@ export default function WhatsAppBillSender({ sessionId, initialPhone }: { sessio
           id="billing-whatsapp-phone"
           type="tel"
           autoComplete="off"
-          placeholder="+91 98765 43210"
+          placeholder="98765 43210"
+          aria-describedby="billing-whatsapp-phone-hint"
           value={phone}
           onChange={(event) => {
             setPhone(event.target.value);
@@ -62,6 +63,9 @@ export default function WhatsAppBillSender({ sessionId, initialPhone }: { sessio
           {isSending ? "Sending…" : feedback && !feedback.error ? "Send Again" : "Send Bill on WhatsApp"}
         </button>
       </div>
+      <p id="billing-whatsapp-phone-hint" className="text-stone-600">
+        Enter a 10-digit Indian number and +91 is added automatically. Include the country code for other countries.
+      </p>
       <p className="text-stone-600">Send when the customer asks to receive the bill on WhatsApp.</p>
       {feedback && (
         <p role={feedback.error ? "alert" : "status"} className={feedback.error ? "text-red-700" : "text-emerald-800"}>

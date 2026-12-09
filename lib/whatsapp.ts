@@ -26,7 +26,7 @@ export async function sendInvoiceWhatsAppTemplate({
   const publicToken = invoice.public_token;
   if (!publicToken) throw new Error("This invoice does not have a public bill link.");
   const phone = customerPhone.replace(/\D/g, "");
-  if (!/^[1-9]\d{9,14}$/.test(phone)) throw new Error("Enter a valid WhatsApp phone number with its country code.");
+  if (!/^[1-9]\d{9,14}$/.test(phone)) throw new Error("Enter a valid WhatsApp phone number.");
 
   // Test mode support: allows testing bills without real Meta credentials
   if (process.env.WHATSAPP_TEST_MODE === "true" || process.env.WHATSAPP_ACCESS_TOKEN === "test" || process.env.WHATSAPP_ACCESS_TOKEN?.startsWith("test_")) {
