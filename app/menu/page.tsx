@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import BrandLogo from "@/components/BrandLogo";
+import MenuHeader from "@/components/RestaurantHeader";
 import MenuBrowser from "./MenuBrowser";
 import sections from "./menu.json";
 
@@ -44,10 +44,7 @@ export default function MenuPage() {
   return (
     <main className="min-h-screen bg-[#faf7ef] text-[#193b40]">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(restaurant).replace(/</g, "\\u003c") }} />
-      <header className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-8">
-        <BrandLogo size="sm" />
-        <a href="tel:+918893011126" className="rounded-full border border-[#193b40]/30 px-4 py-2 text-sm font-bold">Call us</a>
-      </header>
+      <MenuHeader />
       <MenuBrowser />
       <footer className="bg-[#15363b] px-5 py-10 text-center text-sm leading-7 text-white">
         <strong>Z Cafe &amp; Restro</strong>

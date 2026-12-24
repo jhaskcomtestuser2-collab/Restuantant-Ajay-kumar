@@ -85,10 +85,10 @@ export default function MenuBrowser() {
             <button disabled={page === pages.length} className="py-3 disabled:opacity-40" onClick={() => showPage(page + 1)}>Next →</button>
           </div>
         </dialog>
-        <section id="dishes" className="scroll-mt-3 border-t border-[#193b40]/20 pt-7">
+        <section id="dishes" className="scroll-mt-24 sm:scroll-mt-28 border-t border-[#193b40]/20 pt-7">
           <h2 className="font-serif text-3xl">Dishes &amp; prices</h2>
           <p className="mt-2 text-sm">Dining here? Scan your table QR code for current availability and ordering.</p>
-          <div className="sticky top-0 z-10 grid gap-2 bg-[#faf7ef] py-4 sm:grid-cols-[1fr_18rem]">
+          <div className="sticky top-[81px] z-10 sm:top-[97px] grid gap-2 bg-[#faf7ef] py-4 sm:grid-cols-[1fr_18rem]">
             <input type="search" aria-label="Search the menu" placeholder="Search biryani, paneer, thali…" className="min-w-0 rounded-xl border bg-white px-4 py-3" value={query} onChange={e => setQuery(e.target.value)} />
             <select aria-label="Menu category" value={category} onChange={e => setCategory(e.target.value)} className="min-w-0 rounded-xl border bg-white px-4 py-3">
               <option value="">All categories</option>
