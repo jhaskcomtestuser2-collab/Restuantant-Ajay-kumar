@@ -62,12 +62,11 @@ function MailIcon({ className = "h-4 w-4" }: { className?: string }) {
 }
 
 export default function HomePage() {
-  const { header, settings, brand, phone, phoneHref, whatsappHref, openEventModal, setIsScannerOpen } = useRestaurantHeader();
+  const { header, restaurantOpen, settings, brand, phone, phoneHref, whatsappHref, openEventModal, setIsScannerOpen } = useRestaurantHeader();
   const openingHours = settings?.opening_hours || "11:00 AM - 11:00 PM";
   const address = settings?.address || "First Floor, Z CAFE & RESTRO, Beur Jail Road, Anisabad, Patna, Bihar 800002";
   const email = settings?.email || "contact@zcaferestro.in";
   const emailHref = `mailto:${email}`;
-  const restaurantOpen = settings?.is_open ?? settings?.is_ordering_enabled !== false;
 
   return (
     <main className="app-shell overflow-x-clip text-[#242424]">

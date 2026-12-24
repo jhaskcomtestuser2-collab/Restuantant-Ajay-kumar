@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import BrandLogo from "@/components/BrandLogo";
 import EventPrebookingForm from "@/components/EventPrebookingForm";
 import TableQRScannerModal from "@/components/TableQRScannerModal";
@@ -160,6 +161,7 @@ export function useRestaurantHeader(menuPage = false) {
     return () => window.removeEventListener("keydown", handleEscape);
   }, []);
 
+  const restaurantOpen = settings?.is_open ?? settings?.is_ordering_enabled !== false;
   const brand = settings?.name || "Z CAFE & RESTRO";
   const phone = settings?.phone && !settings.phone.includes("98765") ? settings.phone : "+91 88093 61802";
   const phoneHref = phone ? `tel:${phone.replace(/[^\d+]/g, "")}` : "";
@@ -216,18 +218,18 @@ export function useRestaurantHeader(menuPage = false) {
             <a href={menuPage ? "#dishes" : "/menu"} className={desktopNavClass("food-items")} aria-current={menuPage ? "page" : activeSection === "food-items" ? "location" : undefined}>
               Menu
             </a>
-            <a href="/#gallery" className={desktopNavClass("gallery")} aria-current={activeSection === "gallery" ? "location" : undefined}>
+            <Link href="/#gallery" className={desktopNavClass("gallery")} aria-current={activeSection === "gallery" ? "location" : undefined}>
               Gallery
-            </a>
-            <a href="/#atmosphere" className={desktopNavClass("atmosphere")} aria-current={activeSection === "atmosphere" ? "location" : undefined}>
+            </Link>
+            <Link href="/#atmosphere" className={desktopNavClass("atmosphere")} aria-current={activeSection === "atmosphere" ? "location" : undefined}>
               About
-            </a>
+            </Link>
             <button type="button" onClick={openEventModal} className={desktopNavClass("events")}>
               Events
             </button>
-            <a href="/#visit" className={desktopNavClass("visit")} aria-current={activeSection === "visit" ? "location" : undefined}>
+            <Link href="/#visit" className={desktopNavClass("visit")} aria-current={activeSection === "visit" ? "location" : undefined}>
               Location
-            </a>
+            </Link>
           </nav>
 
           <div className="flex shrink-0 items-center justify-end gap-2 sm:gap-2.5">
@@ -289,22 +291,22 @@ export function useRestaurantHeader(menuPage = false) {
                 <FoodNavIcon />
                 Menu
               </a>
-              <a
+              <Link
                 href="/#gallery"
                 className={mobileNavClass("gallery")}
                 onClick={() => setMobileNavOpen(false)}
               >
                 <CameraIcon className="h-4 w-4" />
                 Gallery
-              </a>
-              <a
+              </Link>
+              <Link
                 href="/#atmosphere"
                 className={mobileNavClass("atmosphere")}
                 onClick={() => setMobileNavOpen(false)}
               >
                 <AmbianceNavIcon />
                 About Us
-              </a>
+              </Link>
               <button
                 type="button"
                 onClick={openEventModal}
@@ -313,14 +315,14 @@ export function useRestaurantHeader(menuPage = false) {
                 <CalendarNavIcon />
                 Party &amp; Event Booking
               </button>
-              <a
+              <Link
                 href="/#visit"
                 className={mobileNavClass("visit")}
                 onClick={() => setMobileNavOpen(false)}
               >
                 <LocationIcon className="h-4 w-4" />
                 Location & Hours
-              </a>
+              </Link>
             </div>
             <div className="mt-2 grid grid-cols-2 gap-2 border-t border-stone-100 pt-3">
               <a href={phoneHref} className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#e8ded3] bg-[#faf7f3] px-3 text-xs font-black text-[#44382f] hover:border-[#ff7a00] hover:text-[#c55c00]">
@@ -336,7 +338,7 @@ export function useRestaurantHeader(menuPage = false) {
     </>
   );
 
-  return { header, settings, brand, phone, phoneHref, whatsappHref, openEventModal, setIsScannerOpen };
+  return { header, restaurantOpen, settings, brand, phone, phoneHref, whatsappHref, openEventModal, setIsScannerOpen };
 }
 
 export default function MenuHeader() {
