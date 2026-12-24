@@ -378,8 +378,8 @@ export async function getNewYearOffers() {
     code: { $in: ["NEWYEAR50", "NEWYEAR100", "NEWYEAR150", "NEWYEAR200"] },
     status: { $in: ["active", "scheduled"] },
     discount_type: "fixed",
-    customer_phone: null,
-    customer_id: null,
+    customer_phone: { $exists: false },
+    customer_id: { $exists: false },
   }).sort({ minimum_order_value: 1 }).toArray();
   const now = Date.now();
   return coupons.flatMap(coupon => {

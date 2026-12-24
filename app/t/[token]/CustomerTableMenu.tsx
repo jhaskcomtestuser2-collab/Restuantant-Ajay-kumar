@@ -1842,7 +1842,7 @@ export default function CustomerTableMenu({
                 )}
                 {!appliedCoupon && suggestedOffers.length > 0 && (
                   <div className="mt-3 space-y-2">
-                    <h3 className="text-xs font-bold text-stone-600">New Year offers ? Before tax</h3>
+                    <h3 className="text-xs font-bold text-stone-600">New Year offers (before tax)</h3>
                     {suggestedOffers.map(({ code, minimum, discount, startsOn }, index) => {
                       const needed = Math.ceil(minimum - cartSubtotal);
                       const eligible = !startsOn && needed <= 0;
@@ -1853,7 +1853,7 @@ export default function CustomerTableMenu({
                             <p className="text-xs font-black text-stone-900">
                               {code} {best && <span className="ml-1 text-emerald-700">Best offer</span>}
                             </p>
-                            <p className="mt-0.5 text-xs text-stone-600">?{discount} off orders of ?{minimum}+</p>
+                            <p className="mt-0.5 text-xs text-stone-600">₹{discount} off orders of ₹{minimum}+</p>
                             {startsOn && <p className="text-xs text-stone-500">Starts {startsOn}</p>}
                           </div>
                           {eligible ? (
@@ -1863,7 +1863,7 @@ export default function CustomerTableMenu({
                               Apply
                             </button>
                           ) : !startsOn && (
-                            <span className="text-right text-xs font-semibold text-stone-600">Add ?{needed} more</span>
+                            <span className="text-right text-xs font-semibold text-stone-600">Add ₹{needed} more</span>
                           )}
                         </div>
                       );
