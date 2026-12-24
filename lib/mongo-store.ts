@@ -1,3 +1,5 @@
+import { isRestaurantOpen } from "./ordering-hours";
+export { isRestaurantOpen } from "./ordering-hours";
 import { randomUUID } from "node:crypto";
 import type {
   Invoice, MenuCategory, MenuItem, Order, OrderItem, OrderStatus, Payment, PaymentMethod,
@@ -89,7 +91,7 @@ const defaultSettings: RestaurantSettings = {
   opening_time: "11:00",
   closing_time: "23:00",
   is_ordering_enabled: true,
-  closed_message: "The kitchen is closed. QR ordering opens tomorrow at 11:00 AM.",
+  closed_message: "",
   upi_id: "zcafe@upi",
   kitchen_rush_mode: "normal",
   rush_prep_time_minutes: 15,
@@ -220,72 +222,6 @@ export async function getSettings(): Promise<RestaurantSettings> {
   const resolved = settings || defaultSettings;
   cachedSettings = { data: resolved, timestamp: Date.now() };
   return resolved;
-}
-
-export function parseTimeToMinutes(timeStr?: string | null): number | null {
-  if (!timeStr || typeof timeStr !== "string") return null;
-  const trimmed = timeStr.trim();
-  const match = trimmed.match(/^(\d{1,2}):(\d{2})(?::\d{2})?(?:\s*(AM|PM))?$/i);
-  if (!match) return null;
-  let hours = parseInt(match[1], 10);
-  const minutes = parseInt(match[2], 10);
-  const meridiem = match[3]?.toUpperCase();
-  if (meridiem === "PM" && hours < 12) hours += 12;
-  if (meridiem === "AM" && hours === 12) hours = 0;
-  return hours * 60 + minutes;
-}
-
-export function getCurrentTimeMinutes(): number {
-  const now = new Date();
-  try {
-    const formatter = new Intl.DateTimeFormat("en-US", {
-      timeZone: process.env.RESTAURANT_TIMEZONE || "Asia/Kolkata",
-      hour: "numeric",
-      minute: "numeric",
-      hour12: false,
-    });
-    const parts = formatter.formatToParts(now);
-    const hour = parseInt(parts.find((p) => p.type === "hour")?.value || "0", 10);
-    const minute = parseInt(parts.find((p) => p.type === "minute")?.value || "0", 10);
-    return hour * 60 + minute;
-  } catch {
-    return now.getHours() * 60 + now.getMinutes();
-  }
-}
-
-export function isRestaurantOpen(settings?: RestaurantSettings | null): { isOpen: boolean; reason?: string } {
-  if (!settings) return { isOpen: true };
-  if (settings.is_ordering_enabled === false) {
-    return {
-      isOpen: false,
-      reason: settings.closed_message || "Online QR ordering is currently closed by restaurant management.",
-    };
-  }
-
-  const openMins = parseTimeToMinutes(settings.opening_time);
-  const closeMins = parseTimeToMinutes(settings.closing_time);
-
-  if (openMins !== null && closeMins !== null) {
-    const currentMins = getCurrentTimeMinutes();
-    let isOpen = false;
-    // Closing time check: at closing time (e.g. 23:30) kitchen stops accepting new orders
-    if (closeMins >= openMins) {
-      isOpen = currentMins >= openMins && currentMins < closeMins;
-    } else {
-      isOpen = currentMins >= openMins || currentMins < closeMins;
-    }
-
-    if (!isOpen) {
-      return {
-        isOpen: false,
-        reason:
-          settings.closed_message ||
-          `The kitchen is closed right now. Live QR ordering hours are ${settings.opening_time} to ${settings.closing_time}.`,
-      };
-    }
-  }
-
-  return { isOpen: true };
 }
 
 export async function updateSettings(updates: Partial<RestaurantSettings>) {

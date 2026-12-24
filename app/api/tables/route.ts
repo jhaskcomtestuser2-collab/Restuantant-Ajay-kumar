@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { authErrorStatus, requireStaff } from "@/lib/auth";
-import { createTable, getTables } from "@/lib/mongo-store";
+import { createTable, getTables, getSettings, isRestaurantOpen } from "@/lib/mongo-store";
 
 export async function GET(request: Request) {
   try {
@@ -14,7 +14,12 @@ export async function GET(request: Request) {
 
     const tables = await getTables();
     if (isStaff) {
-      return NextResponse.json({ tables });
+      const settings = await getSettings();
+      const status = isRestaurantOpen(settings);
+      return NextResponse.json({
+        tables,
+        ordering: { is_open: status.isOpen, closed_reason: status.reason, is_ordering_enabled: settings.is_ordering_enabled ?? true },
+      });
     }
 
     // BUG-005 & BUG-019 Fix: Strip sensitive session data and customer phones for unauthenticated public requests

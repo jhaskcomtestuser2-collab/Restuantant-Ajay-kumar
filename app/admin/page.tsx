@@ -226,6 +226,7 @@ export default function AdminPortal() {
       if (setRes.ok) {
         const d = await setRes.json();
         setSettings(d.settings || null);
+        setSettingsForm(d.settings || {});
       }
       if (rRes.ok) {
         const d = await rRes.json();
@@ -267,6 +268,7 @@ export default function AdminPortal() {
 
       if (tRes?.ok) {
         const d = await tRes.json();
+        if (d.ordering) setSettings(previous => previous ? { ...previous, ...d.ordering } : previous);
         setTables(d.tables || []);
       }
       if (oRes?.ok) {
@@ -669,7 +671,7 @@ export default function AdminPortal() {
       setTables((prev) => prev.map((t) => (t.id === table.id ? { ...t, is_ordering_enabled: nextState } : t)));
       showToast(
         nextState
-          ? `Online ordering RESUMED for ${table.table_number}`
+          ? `Table ordering enabled during kitchen hours for ${table.table_number}`
           : `Online ordering STOPPED for ${table.table_number}`
       );
     } catch (err: any) {
@@ -1479,11 +1481,12 @@ export default function AdminPortal() {
   // RESTAURANT SETTINGS FORM
   // -------------------------------------------------------------
   const [settingsForm, setSettingsForm] = useState<Partial<RestaurantSettings>>({});
-  useEffect(() => {
-    if (settings) {
-      setSettingsForm(settings);
-    }
-  }, [settings]);
+  const orderingLabel = settings?.is_ordering_enabled === false
+    ? "Orders paused"
+    : settings?.is_open === false ? "Outside ordering hours" : "Accepting orders";
+  const tableOrderingLabel = (table: RestaurantTable) =>
+    table.is_ordering_enabled === false ? "Table paused"
+      : settings?.is_open === false ? "Table on · Kitchen paused" : "Orders active";
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1497,6 +1500,7 @@ export default function AdminPortal() {
       if (!res.ok) throw new Error(d.error || "Failed to save settings");
       showToast("Restaurant settings saved successfully.");
       setSettings(d.settings);
+      setSettingsForm(d.settings);
     } catch (e: any) {
       alert(e.message);
     }
@@ -1518,7 +1522,7 @@ export default function AdminPortal() {
       if (!res.ok) throw new Error(d.error || "Failed to update ordering status");
       setSettings(d.settings);
       setSettingsForm(d.settings);
-      showToast(nextState ? "Online QR ordering is now ACCEPTING orders." : "Online QR ordering is now STOPPED / PAUSED.");
+      showToast(nextState ? "QR ordering enabled during kitchen hours." : "Online QR ordering is now STOPPED / PAUSED.");
     } catch (err: any) {
       alert(err.message || "Failed to toggle ordering");
     } finally {
@@ -2226,7 +2230,7 @@ export default function AdminPortal() {
                   }`}
                 />
                 <span className="font-extrabold">
-                  {settings?.is_ordering_enabled !== false ? "Accepting Orders" : "Orders Stopped"}
+                  {orderingLabel}
                 </span>
               </span>
               <div
@@ -2910,7 +2914,7 @@ export default function AdminPortal() {
                       }`}
                     />
                     <span className="font-extrabold">
-                      {settings?.is_ordering_enabled !== false ? "Accepting Orders" : "Orders Stopped"}
+                      {orderingLabel}
                     </span>
                     <div
                       className={`w-7 h-4 rounded-full p-0.5 transition-colors ${
@@ -3395,7 +3399,7 @@ export default function AdminPortal() {
                                       table.is_ordering_enabled !== false ? "bg-emerald-500 animate-ping" : "bg-rose-500"
                                     }`}
                                   />
-                                  <span>{table.is_ordering_enabled !== false ? "Orders Active" : "Stop Orders"}</span>
+                                  <span>{tableOrderingLabel(table)}</span>
                                   <div
                                     className={`w-6 h-3.5 rounded-full p-0.5 transition-colors ${
                                       table.is_ordering_enabled !== false ? "bg-emerald-500" : "bg-stone-300"
@@ -3668,7 +3672,7 @@ export default function AdminPortal() {
                                 table.is_ordering_enabled !== false ? "bg-emerald-500 animate-ping" : "bg-rose-500"
                               }`}
                             />
-                            <span>{table.is_ordering_enabled !== false ? "Orders: Active" : "Orders: Stopped"}</span>
+                            <span>{tableOrderingLabel(table)}</span>
                           </span>
                           <div
                             className={`w-7 h-4 rounded-full p-0.5 transition-colors ${
@@ -3901,7 +3905,7 @@ export default function AdminPortal() {
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="font-display font-black text-stone-900 text-base sm:text-lg">
-                      Digital QR Menu is {settings?.is_ordering_enabled !== false ? "ACTIVE & LIVE" : "DEACTIVATED"}
+                      QR ordering: {orderingLabel}
                     </h3>
                     <span
                       className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider border ${
@@ -3920,7 +3924,7 @@ export default function AdminPortal() {
                   </div>
                   <p className="text-xs text-stone-600 mt-1">
                     {settings?.is_ordering_enabled !== false
-                      ? "Guests scanning table QR codes can view the full food menu and place live orders directly to the kitchen."
+                      ? "Guests can browse the menu anytime and place orders during kitchen hours on enabled tables."
                       : "QR ordering is stopped restaurant-wide. Guests see an informative notice that menu ordering is currently paused."}
                   </p>
                 </div>
@@ -5403,7 +5407,7 @@ export default function AdminPortal() {
                       className="rounded text-[#ff7a00] focus:ring-[#ff7a00] h-4 w-4"
                     />
                     <span className="text-xs font-bold text-stone-800">
-                      {settingsForm.is_ordering_enabled !== false ? "Live Ordering Active" : "Ordering Paused"}
+                      {settingsForm.is_ordering_enabled !== false ? "Enabled during ordering hours" : "Ordering Paused"}
                     </span>
                   </label>
                 </div>
@@ -5437,7 +5441,7 @@ export default function AdminPortal() {
 
                   <div>
                     <label className="font-bold text-stone-700 block mb-1">
-                      Display Timings Label
+                      Website Hours Label
                     </label>
                     <input
                       type="text"
@@ -5446,7 +5450,7 @@ export default function AdminPortal() {
                       onChange={(e) => setSettingsForm({ ...settingsForm, opening_hours: e.target.value })}
                       className="w-full p-2.5 border border-stone-300 rounded-xl bg-white focus:border-[#ff7a00] outline-none text-xs"
                     />
-                    <span className="text-[10px] text-stone-500 mt-0.5 block">Displayed on website &amp; menu</span>
+                    <span className="text-[10px] text-stone-500 mt-0.5 block">The QR menu uses the opening and closing times above.</span>
                   </div>
                 </div>
 
@@ -5456,13 +5460,13 @@ export default function AdminPortal() {
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. The kitchen is closed. QR ordering opens tomorrow at 11:00 AM."
+                    placeholder="e.g. The kitchen is closed."
                     value={settingsForm.closed_message || ""}
                     onChange={(e) => setSettingsForm({ ...settingsForm, closed_message: e.target.value })}
                     className="w-full p-2.5 border border-stone-300 rounded-xl bg-white focus:border-[#ff7a00] outline-none text-xs"
                   />
                   <span className="text-[10px] text-stone-500 mt-0.5 block">
-                    Message shown to diners if they scan table QR outside operational hours.
+                    Leave out reopening times. The QR menu adds them automatically outside ordering hours.
                   </span>
                 </div>
               </div>

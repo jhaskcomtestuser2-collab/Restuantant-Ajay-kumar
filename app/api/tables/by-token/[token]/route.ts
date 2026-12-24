@@ -23,7 +23,7 @@ export async function GET(_request: Request, context: { params: Promise<{ token:
         currency: settings.currency,
         address: settings.address,
         phone: settings.phone,
-        opening_hours: settings.opening_hours,
+        opening_hours: openStatus.hours ?? settings.opening_hours,
         opening_time: settings.opening_time,
         closing_time: settings.closing_time,
         is_ordering_enabled: settings.is_ordering_enabled ?? true,

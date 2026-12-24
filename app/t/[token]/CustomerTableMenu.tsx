@@ -373,13 +373,18 @@ export default function CustomerTableMenu({
   // Refresh active table orders and table service requests periodically (BUG-038 Fix)
   useEffect(() => {
     if (!token) return;
-    const interval = setInterval(async () => {
+    const refresh = async () => {
       // Avoid hitting server when user has tab minimized or backgrounded
       if (typeof document !== "undefined" && document.hidden) return;
       try {
         const res = await fetch(`/api/tables/by-token/${token}`);
         if (res.ok) {
           const data = await res.json();
+          if (typeof data.settings?.is_open === "boolean") {
+            setIsOpen(data.settings.is_open);
+            setClosedReason(data.settings.closed_reason ?? null);
+            setOpeningHours(data.settings.opening_hours ?? null);
+          }
           setOffers(data.offers ?? []);
           if (data.activeOrders) setActiveOrders(data.activeOrders);
           if (data.serviceRequests) setServiceRequests(data.serviceRequests);
@@ -389,8 +394,13 @@ export default function CustomerTableMenu({
       } catch {
         // quiet polling error
       }
-    }, 30000); // 30 seconds to minimize serverless CPU usage
-    return () => clearInterval(interval);
+    };
+    const interval = setInterval(refresh, 30000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", refresh);
+    };
   }, [token]);
 
   // Helper to determine if an item is a Chef's Special (BUG-034 Fix)
@@ -1045,7 +1055,7 @@ export default function CustomerTableMenu({
                   <circle cx="12" cy="12" r="10" />
                   <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4m0 4h.01" />
                 </svg>
-                <p>You can still browse the menu. Ordering will resume when the restaurant reopens.</p>
+                <p>You can still browse the menu. This page checks for updates automatically.</p>
               </div>
             </div>
           </div>

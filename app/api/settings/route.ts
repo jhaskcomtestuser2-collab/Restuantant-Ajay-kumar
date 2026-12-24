@@ -54,8 +54,10 @@ export async function GET(request: Request) {
 export async function PATCH(request: Request) {
   try {
     await requireStaff(request, ["manager", "kitchen"]);
+    const settings = await updateSettings(await request.json());
+    const status = isRestaurantOpen(settings);
     return NextResponse.json({
-      settings: await updateSettings(await request.json()),
+      settings: { ...settings, is_open: status.isOpen, closed_reason: status.reason },
       message: "Restaurant settings saved successfully.",
     });
   } catch (error) {
