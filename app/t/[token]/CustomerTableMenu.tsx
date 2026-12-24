@@ -17,6 +17,13 @@ interface CustomerCartLine {
   selected_addons?: MenuItemAddon[];
 }
 
+interface CouponOffer {
+  code: string;
+  minimum: number;
+  discount: number;
+  startsOn: string | null;
+}
+
 interface AppliedCoupon {
   code: string;
   title: string;
@@ -106,6 +113,7 @@ export default function CustomerTableMenu({
   const [customerPhone, setCustomerPhone] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [offers, setOffers] = useState<CouponOffer[]>([]);
   const [couponCode, setCouponCode] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(null);
   const [couponError, setCouponError] = useState<string | null>(null);
@@ -328,6 +336,7 @@ export default function CustomerTableMenu({
         ]);
 
         setTable(tableData.table);
+        setOffers(tableData.offers ?? []);
         if (tableData.settings?.name) setRestaurantName(tableData.settings.name);
         if (tableData.settings?.tagline) setRestaurantTagline(tableData.settings.tagline);
         if (tableData.settings?.address) {
@@ -371,6 +380,7 @@ export default function CustomerTableMenu({
         const res = await fetch(`/api/tables/by-token/${token}`);
         if (res.ok) {
           const data = await res.json();
+          setOffers(data.offers ?? []);
           if (data.activeOrders) setActiveOrders(data.activeOrders);
           if (data.serviceRequests) setServiceRequests(data.serviceRequests);
           if (data.settings?.kitchen_rush_mode) setKitchenRushMode(data.settings.kitchen_rush_mode);
@@ -456,10 +466,20 @@ export default function CustomerTableMenu({
     setCouponError("Your cart changed. Apply the coupon again.");
   };
 
-  const handleApplyCoupon = async () => {
+  const suggestedOffers = offers.filter(offer =>
+    !activeOrders.some(order => order.status !== "rejected" && order.coupon_code === offer.code)
+  ).sort((a, b) => {
+    const eligibleA = !a.startsOn && cartSubtotal >= a.minimum;
+    const eligibleB = !b.startsOn && cartSubtotal >= b.minimum;
+    if (eligibleA && eligibleB) return b.discount - a.discount;
+    if (eligibleA !== eligibleB) return eligibleA ? -1 : 1;
+    return a.minimum - b.minimum;
+  });
+
+  const handleApplyCoupon = async (code = couponCode) => {
     if (!table || cartSubtotal <= 0 || isApplyingCoupon) return;
     setCouponError(null); // BUG-042 Fix: clear stale coupon error before regex check
-    const normalizedCode = couponCode.trim().toUpperCase();
+    const normalizedCode = code.trim().toUpperCase();
     if (!/^[A-Z0-9_-]{2,32}$/.test(normalizedCode)) {
       setCouponError("Enter a valid coupon code.");
       return;
@@ -1819,6 +1839,36 @@ export default function CustomerTableMenu({
                       {isApplyingCoupon ? "Checking…" : "Apply"}
                     </button>
                   </form>
+                )}
+                {!appliedCoupon && suggestedOffers.length > 0 && (
+                  <div className="mt-3 space-y-2">
+                    <h3 className="text-xs font-bold text-stone-600">New Year offers ? Before tax</h3>
+                    {suggestedOffers.map(({ code, minimum, discount, startsOn }, index) => {
+                      const needed = Math.ceil(minimum - cartSubtotal);
+                      const eligible = !startsOn && needed <= 0;
+                      const best = eligible && index === 0;
+                      return (
+                        <div key={code} className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 ${best ? "border-emerald-200 bg-emerald-50" : "border-stone-200 bg-stone-50"}`}>
+                          <div>
+                            <p className="text-xs font-black text-stone-900">
+                              {code} {best && <span className="ml-1 text-emerald-700">Best offer</span>}
+                            </p>
+                            <p className="mt-0.5 text-xs text-stone-600">?{discount} off orders of ?{minimum}+</p>
+                            {startsOn && <p className="text-xs text-stone-500">Starts {startsOn}</p>}
+                          </div>
+                          {eligible ? (
+                            <button type="button" disabled={isApplyingCoupon}
+                              aria-label={`Apply ${code}`} onClick={() => handleApplyCoupon(code)}
+                              className="min-h-11 rounded-lg px-3 text-xs font-bold text-orange-800 hover:bg-orange-100 disabled:opacity-50">
+                              Apply
+                            </button>
+                          ) : !startsOn && (
+                            <span className="text-right text-xs font-semibold text-stone-600">Add ?{needed} more</span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                 )}
                 {couponError && (
                   <p id="coupon-error" role="alert" className="mt-2 text-xs font-medium text-rose-700">

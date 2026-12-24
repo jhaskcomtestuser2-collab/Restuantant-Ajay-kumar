@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSettings, getTableByToken, getOrders, isRestaurantOpen, getServiceRequests } from "@/lib/mongo-store";
+import { getNewYearOffers, getSettings, getTableByToken, getOrders, isRestaurantOpen, getServiceRequests } from "@/lib/mongo-store";
 
 export async function GET(_request: Request, context: { params: Promise<{ token: string }> }) {
   try {
@@ -8,9 +8,10 @@ export async function GET(_request: Request, context: { params: Promise<{ token:
     if (!table) return NextResponse.json({ error: "Table not found" }, { status: 404 });
     const settings = await getSettings();
     const openStatus = isRestaurantOpen(settings);
-    const [activeOrders, serviceRequests] = await Promise.all([
+    const [activeOrders, serviceRequests, offers] = await Promise.all([
       table.active_session ? getOrders({ session_id: table.active_session.id }) : [],
       getServiceRequests({ table_id: table.id, status: "active" }),
+      getNewYearOffers().catch(() => []),
     ]);
 
     return NextResponse.json({
@@ -34,6 +35,7 @@ export async function GET(_request: Request, context: { params: Promise<{ token:
         kitchen_rush_mode: settings.kitchen_rush_mode || "normal",
         rush_prep_time_minutes: settings.rush_prep_time_minutes || 15,
       },
+      offers,
       activeOrders,
       serviceRequests,
     });

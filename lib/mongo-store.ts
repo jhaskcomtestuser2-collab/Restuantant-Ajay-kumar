@@ -372,6 +372,30 @@ export async function getTableByToken(token: string) {
   return { ...table, active_session };
 }
 
+export async function getNewYearOffers() {
+  const db = await database();
+  const coupons = await db.collection<Coupon>("coupons").find({
+    code: { $in: ["NEWYEAR50", "NEWYEAR100", "NEWYEAR150", "NEWYEAR200"] },
+    status: { $in: ["active", "scheduled"] },
+    discount_type: "fixed",
+    customer_phone: null,
+    customer_id: null,
+  }).sort({ minimum_order_value: 1 }).toArray();
+  const now = Date.now();
+  return coupons.flatMap(coupon => {
+    if (!coupon.starts_at || !coupon.expires_at || !(Date.parse(coupon.expires_at) > now) ||
+        (coupon.max_uses && coupon.used_count >= coupon.max_uses)) return [];
+    return [{
+      code: coupon.code,
+      minimum: coupon.minimum_order_value,
+      discount: Math.min(coupon.discount_value, coupon.max_discount_amount || Infinity),
+      startsOn: Date.parse(coupon.starts_at) > now
+        ? new Date(coupon.starts_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })
+        : null,
+    }];
+  });
+}
+
 function normalizeCouponCode(value: unknown) {
   const code = String(value ?? "").trim().toUpperCase();
   if (!/^[A-Z0-9_-]{2,32}$/.test(code)) {
