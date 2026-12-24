@@ -293,7 +293,7 @@ export default function HomePage() {
           />
 
           <nav aria-label="Primary navigation" className="hidden items-center gap-1 rounded-full border border-[#eee5dc] bg-[#faf7f3] p-1 text-xs font-extrabold text-[#554a41] xl:flex">
-            <a href="#food-items" className={desktopNavClass("food-items")} aria-current={activeSection === "food-items" ? "location" : undefined}>
+            <a href="/menu" className={desktopNavClass("food-items")} aria-current={activeSection === "food-items" ? "location" : undefined}>
               Menu
             </a>
             <a href="#gallery" className={desktopNavClass("gallery")} aria-current={activeSection === "gallery" ? "location" : undefined}>
@@ -360,7 +360,7 @@ export default function HomePage() {
             </div>
             <div className="grid gap-1">
               <a
-                href="#food-items"
+                href="/menu"
                 className={mobileNavClass("food-items")}
                 onClick={() => setMobileNavOpen(false)}
               >
@@ -439,7 +439,7 @@ export default function HomePage() {
 
               <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
                 <Magnet>
-                  <a href="#food-items" className="inline-flex min-h-12 items-center gap-2.5 rounded-full bg-[#ff7a00] px-5 text-sm font-black text-white shadow-[0_14px_36px_rgba(255,122,0,0.25)] transition-colors hover:bg-[#e96f00] active:bg-[#cf6200]">
+                  <a href="/menu" className="inline-flex min-h-12 items-center gap-2.5 rounded-full bg-[#ff7a00] px-5 text-sm font-black text-white shadow-[0_14px_36px_rgba(255,122,0,0.25)] transition-colors hover:bg-[#e96f00] active:bg-[#cf6200]">
                     Explore our food
                     <span aria-hidden="true">→</span>
                   </a>
@@ -487,6 +487,10 @@ export default function HomePage() {
               Something for every craving
             </h2>
             <p className="mt-3 text-sm leading-6 text-[#776b61]">Explore a wide selection across Indian, Chinese, tandoor, biryani, drinks, and desserts.</p>
+            <div className="mt-5 flex flex-wrap justify-center gap-3 text-sm font-bold">
+              <Link href="/menu" className="rounded-full bg-[#193b40] px-5 py-3 text-white">View full menu &amp; prices</Link>
+              <a href="/restaurant-menu/z-cafe-menu.pdf" download className="rounded-full border border-stone-300 px-5 py-3">Download PDF ↓</a>
+            </div>
           </div>
 
           <div className="mt-8 grid grid-cols-1 gap-4 sm:mt-10 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
@@ -519,7 +523,7 @@ export default function HomePage() {
           <div className="relative mt-10 h-[300px] overflow-hidden rounded-[28px] border border-orange-100 bg-gradient-to-br from-[#fffaf5] to-[#fff1e2] sm:mt-12">
             <div className="pointer-events-none absolute inset-x-0 top-6 z-[2] px-5 text-center">
               <p className="text-xs font-black uppercase tracking-[0.16em] text-[#c55c00]">Dining with us?</p>
-              <p className="mt-1 text-sm font-bold text-[#5f5045]">Use your table QR to open the complete live menu.</p>
+              <p className="mt-1 text-sm font-bold text-[#5f5045]">Scan the QR code at your table to place an order.</p>
             </div>
             <FlyingButton
               theme="light"
@@ -540,7 +544,7 @@ export default function HomePage() {
               textColor="#ffffff"
               onClick={() => setIsScannerOpen(true)}
             >
-              Scan QR for full menu
+              Scan QR to order
             </FlyingButton>
           </div>
         </div>
@@ -666,7 +670,7 @@ export default function HomePage() {
           <BrandLogo name={brand} subtitle="GOOD FOOD • GREAT VIBES • TOGETHER" />
 
           <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 font-bold text-[#554a41]">
-            <a href="#food-items" className="hover:text-[#ff7a00]">Food Items</a>
+            <a href="/menu" className="hover:text-[#ff7a00]">Food Items</a>
             <a href="#gallery" className="hover:text-[#ff7a00]">Gallery</a>
             <a href="#atmosphere" className="hover:text-[#ff7a00]">Ambiance</a>
             <button type="button" onClick={openEventModal} className="hover:text-[#ff7a00]">Book an Event</button>
