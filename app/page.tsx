@@ -90,13 +90,6 @@ export default function HomePage() {
       </div>
 
       {header}
-              <a href={whatsappHref} target="_blank" rel="noreferrer" className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-black text-emerald-700 hover:bg-emerald-100">
-                <WhatsAppIcon className="h-4 w-4" /> WhatsApp
-              </a>
-            </div>
-          </nav>
-        )}
-      </header>
 
       {/* HERO SECTION */}
       <section className="relative overflow-hidden bg-[#fffaf5] px-4 pb-0 pt-10 sm:px-6 sm:pt-14 lg:px-8 lg:pt-16" aria-labelledby="hero-restaurant-heading">

@@ -241,12 +241,7 @@ export function useRestaurantHeader(menuPage = false) {
                 <WhatsAppIcon className="h-4 w-4" />
               </a>
             )}
-            <Link
-              href={menuPage ? "#dishes" : "/menu"}
-              className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full bg-[#193b40] px-3 text-xs font-black text-white transition-colors hover:bg-[#28565c] sm:px-4"
-            >
-              <span className="hidden sm:inline">View&nbsp;</span>Menu
-            </Link>
+            <a href={menuPage ? "#dishes" : "/menu"} className="inline-flex min-h-11 items-center rounded-full bg-[#193b40] px-3 text-xs font-black text-white xl:hidden">Menu</a>
             <button
               type="button"
               aria-label="Scan Table QR"
@@ -331,6 +326,13 @@ export function useRestaurantHeader(menuPage = false) {
               <a href={phoneHref} className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#e8ded3] bg-[#faf7f3] px-3 text-xs font-black text-[#44382f] hover:border-[#ff7a00] hover:text-[#c55c00]">
                 <PhoneIcon className="h-4 w-4" /> Call
               </a>
+              <a href={whatsappHref} target="_blank" rel="noreferrer" className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-black text-emerald-700 hover:bg-emerald-100">
+                <WhatsAppIcon className="h-4 w-4" /> WhatsApp
+              </a>
+            </div>
+          </nav>
+        )}
+      </header>
     </>
   );
 
