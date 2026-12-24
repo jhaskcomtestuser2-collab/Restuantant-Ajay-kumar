@@ -4,6 +4,7 @@ import React, { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { MenuItem, MenuCategory, RestaurantTable, Order, MenuItemVariant, MenuItemAddon, ServiceRequest } from "@/lib/types";
+import CouponTickets, { type CouponOffer } from "./CouponTickets";
 import BrandLogo from "@/components/BrandLogo";
 import QRCodeSVG from "@/components/QRCodeSVG";
 import { getDishImageUrl } from "@/lib/dish-image";
@@ -15,13 +16,6 @@ interface CustomerCartLine {
   special_instructions: string;
   selected_variant?: MenuItemVariant;
   selected_addons?: MenuItemAddon[];
-}
-
-interface CouponOffer {
-  code: string;
-  minimum: number;
-  discount: number;
-  startsOn: string | null;
 }
 
 interface AppliedCoupon {
@@ -180,10 +174,10 @@ export default function CustomerTableMenu({
     const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const previousOverflow = document.body.style.overflow;
     const focusableSelector =
-      'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+      'summary, a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
     const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(focusableSelector));
     // BUG-041 Fix: Prioritize main input/action over arbitrary first element (e.g. close button)
-    const preferredElement = dialog.querySelector<HTMLElement>('input:not([disabled]), textarea:not([disabled]), [data-autofocus="true"]') || focusable[0] || dialog;
+    const preferredElement = isCartOpen ? dialog : dialog.querySelector<HTMLElement>('input:not([disabled]), textarea:not([disabled]), [data-autofocus="true"]') || focusable[0] || dialog;
     preferredElement.focus();
     document.body.style.overflow = "hidden";
 
@@ -202,10 +196,13 @@ export default function CustomerTableMenu({
         closeDialog();
         return;
       }
-      if (event.key !== "Tab" || focusable.length === 0) return;
+      if (event.key !== "Tab") return;
+      const focusable = Array.from(dialog?.querySelectorAll<HTMLElement>(focusableSelector) ?? [])
+        .filter(element => element.getClientRects().length);
+      if (!focusable.length) return;
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
         event.preventDefault();
         last.focus();
       } else if (!event.shiftKey && document.activeElement === last) {
@@ -674,7 +671,15 @@ export default function CustomerTableMenu({
     const phoneForOrder = customerPhone.trim();
     const nameForOrder = customerName.trim().replace(/\s+/g, " ");
     const cleanDigits = phoneForOrder.replace(/\D/g, "");
-    if (phoneForOrder && cleanDigits.length < 10) {
+    if (Boolean(phoneForOrder) !== Boolean(nameForOrder) || (phoneForOrder && cleanDigits.length < 10)) {
+      const input = document.getElementById(nameForOrder ? "customer-phone" : "customer-name");
+      const details = input?.closest("details");
+      if (details) details.open = true;
+      input?.focus();
+      if (!phoneForOrder || !nameForOrder) {
+        setAssistanceToast({ type: "server", message: "Enter both your name and phone number, or leave both blank." });
+        return;
+      }
       setAssistanceToast({ type: "server", message: "Enter a valid 10-digit phone number to track your table orders." });
       return;
     }
@@ -1677,14 +1682,14 @@ export default function CustomerTableMenu({
       {/* ------------------------------------------------------------- */}
       {isCartOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex justify-end animate-in fade-in duration-200">
-          <div data-active-dialog="true" role="dialog" aria-modal="true" aria-labelledby="cart-dialog-title" tabIndex={-1} className="flex h-full w-full max-w-md flex-col justify-between bg-white shadow-2xl animate-in slide-in-from-right duration-300">
+          <div data-active-dialog="true" role="dialog" aria-modal="true" aria-labelledby="cart-dialog-title" tabIndex={-1} className="flex h-dvh w-full max-w-md flex-col justify-between bg-white shadow-2xl animate-in slide-in-from-right duration-300">
             {/* Drawer Header */}
-            <div className="p-4 border-b border-[#2d2824] flex items-center justify-between bg-[#141210] text-white">
+            <div className="px-4 py-3 shrink-0 border-b border-[#2d2824] flex items-center justify-between bg-[#141210] text-white">
               <div className="flex items-center gap-3">
                 <BrandLogo compact size="sm" inverse />
                 <div>
                   <span className="text-[10px] text-amber-400 font-bold uppercase tracking-wider">
-                    Dine-In Table Order
+                    Your order
                   </span>
                   <h3 id="cart-dialog-title" className="text-base font-display font-extrabold text-white flex items-center gap-2">
                     <span>{table.table_number}</span>
@@ -1704,14 +1709,17 @@ export default function CustomerTableMenu({
             </div>
 
             {/* Cart Items List */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#f7f7f7]">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 space-y-3 bg-[#f8f6f3]">
               {cart.map((line) => (
                 <div
                   key={line.id}
                   className="bg-white border border-[#e8e8e8] rounded-2xl p-3.5 flex flex-col gap-2 shadow-xs"
                 >
-                  <div className="flex items-start justify-between">
-                    <div>
+                  <div className="flex items-start gap-3">
+                    {line.item.image_url && (
+                      <DishPhoto src={line.item.image_url} alt={line.item.name} width={128} height={128} className="size-14 shrink-0 rounded-xl object-cover" />
+                    )}
+                    <div className="min-w-0 flex-1">
                       <div className="font-bold text-stone-900 text-sm flex items-center gap-1.5 flex-wrap">
                         {line.item.is_vegetarian ? <VegIcon /> : <NonVegIcon />}
                         <span>{line.item.name}</span>
@@ -1747,7 +1755,7 @@ export default function CustomerTableMenu({
                   <div className="flex items-center justify-between pt-2 border-t border-[#eeeeee]">
                     <button
                       onClick={() => removeCartLine(line.id)}
-                      className="text-xs text-rose-600 hover:text-rose-700 font-bold"
+                      className="min-h-11 text-xs text-rose-700 hover:text-rose-800 font-bold"
                     >
                       Remove
                     </button>
@@ -1755,8 +1763,9 @@ export default function CustomerTableMenu({
                     {/* Stepper */}
                     <div className="flex items-center border border-stone-300 rounded-xl overflow-hidden bg-white">
                       <button
+                        aria-label={`Decrease quantity of ${line.item.name}`}
                         onClick={() => updateCartLineQuantity(line.id, -1)}
-                        className="px-2.5 py-0.5 font-bold hover:bg-stone-100 transition text-stone-700"
+                        className="size-11 font-bold hover:bg-orange-100 transition text-stone-900"
                       >
                         &minus;
                       </button>
@@ -1764,8 +1773,9 @@ export default function CustomerTableMenu({
                         {line.quantity}
                       </span>
                       <button
+                        aria-label={`Increase quantity of ${line.item.name}`}
                         onClick={() => updateCartLineQuantity(line.id, 1)}
-                        className="px-2.5 py-0.5 font-bold hover:bg-stone-100 transition text-stone-700"
+                        className="size-11 font-bold hover:bg-orange-100 transition text-stone-900"
                       >
                         +
                       </button>
@@ -1774,38 +1784,48 @@ export default function CustomerTableMenu({
                 </div>
               ))}
 
-              {/* Instructions for Waiter & Chef */}
-              <div className="bg-white p-3.5 rounded-2xl border border-[#e8e8e8] shadow-xs">
-                <label className="text-xs font-bold text-stone-700 block mb-1">
-                  Instructions for Waiter / Chef
-                </label>
-                <input
-                  type="text"
-                  value={orderNotes}
-                  onChange={(e) => setOrderNotes(e.target.value)}
-                  placeholder="e.g. Please bring glasses of warm water first..."
-                  className="w-full text-xs p-2.5 border border-stone-300 rounded-xl bg-stone-50 focus:outline-none focus:border-[#ff7a00]"
-                />
+              <div className="divide-y divide-stone-100 rounded-2xl border border-stone-200 bg-white px-4 shadow-xs">
+                <details className="group">
+                  <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 text-sm font-semibold text-stone-800">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="size-4 text-orange-700">
+                      <path d="M4 5h9M4 10h6M4 15h4M4 20h15M12 16l1-4 7-7 3 3-7 7z" />
+                    </svg>
+                    {orderNotes.trim() ? "Edit kitchen note" : "Add a kitchen note"}
+                    <span aria-hidden="true" className="ml-auto text-xl font-normal group-open:rotate-45">+</span>
+                  </summary>
+                  <input aria-label="Instructions for waiter or chef" type="text" value={orderNotes}
+                    onChange={e => setOrderNotes(e.target.value)} placeholder="E.g. Please bring warm water"
+                    className="mb-3 w-full rounded-xl border border-stone-300 bg-stone-50 p-3 text-base focus:border-orange-500" />
+                </details>
+                <details className="group">
+                  <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 text-sm font-semibold text-stone-800">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="size-4 text-orange-700">
+                      <circle cx="12" cy="7" r="4" /><path d="M4 21v-2a8 6 0 0 1 16 0v2" />
+                    </svg>
+                    Name &amp; phone <span className="text-xs font-normal text-stone-500">{customerName && customerPhone ? "Added" : customerName || customerPhone ? "Incomplete" : "Optional"}</span>
+                    <span aria-hidden="true" className="ml-auto text-xl font-normal group-open:rotate-45">+</span>
+                  </summary>
+                  <div className="space-y-2 pb-4">
+                    <p className="text-xs text-stone-600">Enter both for order tracking and loyalty rewards.</p>
+                    <input id="customer-name" aria-label="Your name" autoComplete="name" value={customerName} onChange={e => setCustomerName(e.target.value.slice(0, 80))} placeholder="Your full name" className="w-full rounded-xl border border-stone-300 bg-stone-50 p-3 text-base focus:border-orange-500" />
+                    <input id="customer-phone" aria-label="Phone number" type="tel" autoComplete="tel" inputMode="numeric" value={customerPhone} onChange={e => setCustomerPhone(e.target.value.replace(/[^0-9+ ]/g, "").slice(0, 16))} placeholder="10-digit mobile number" className="w-full rounded-xl border border-stone-300 bg-stone-50 p-3 text-base focus:border-orange-500" />
+                  </div>
+                </details>
               </div>
 
-              {/* Bill Details */}
-              <div className="bg-white p-3.5 rounded-2xl border border-[#e8e8e8] shadow-xs">
-                <label htmlFor="customer-name" className="text-xs font-bold text-stone-700 block">Your name <span className="font-normal text-stone-500">(optional)</span></label>
-                <input id="customer-name" type="text" autoComplete="name" value={customerName} onChange={(e) => setCustomerName(e.target.value.slice(0, 80))} placeholder="Enter your full name" className="mt-2 w-full text-sm p-2.5 border border-stone-300 rounded-xl bg-stone-50 focus:outline-none focus:border-[#ff7a00]" />
-                <label htmlFor="customer-phone" className="mt-3 text-xs font-bold text-stone-700 block">Phone number <span className="font-normal text-stone-500">(optional, for table tracking &amp; rewards)</span></label>
-                <input id="customer-phone" type="tel" inputMode="numeric" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value.replace(/[^0-9+ ]/g, "").slice(0, 16))} placeholder="10-digit mobile number" className="mt-2 w-full text-sm p-2.5 border border-stone-300 rounded-xl bg-stone-50 focus:outline-none focus:border-[#ff7a00]" />
-                <p className="mt-1 text-[10px] text-stone-500">Both fields are optional. Add both if you want loyalty rewards linked to this table session.</p>
-              </div>
-
-              <div className="rounded-2xl border border-[#e8e8e8] bg-white p-3.5 shadow-xs">
-                <p className="text-xs font-bold text-stone-700">
-                  Coupon code <span className="font-normal text-stone-500">(optional)</span>
-                </p>
+              <div className="rounded-2xl border border-stone-200 bg-white p-3.5 shadow-xs">
+                <h3 className="flex items-center gap-2 text-sm font-bold text-stone-900">
+                  <svg aria-hidden="true" className="size-5 text-orange-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                    <path d="M3 5h18v4a3 3 0 0 0 0 6v4H3v-4a3 3 0 0 0 0-6zM9 15l6-6" />
+                    <circle cx="9" cy="9" r=".6" /><circle cx="15" cy="15" r=".6" />
+                  </svg>
+                  Coupons &amp; offers
+                </h3>
                 {appliedCoupon ? (
-                  <div className="mt-2 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5">
+                  <div role="status" className="mt-2 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5">
                     <div className="min-w-0">
                       <p className="truncate text-xs font-black text-emerald-900">{appliedCoupon.code} applied</p>
-                      <p className="truncate text-[11px] text-emerald-700">{appliedCoupon.title}</p>
+                      <p className="truncate text-[11px] text-emerald-700">You save ₹{couponDiscount.toLocaleString("en-IN")}</p>
                     </div>
                     <button
                       type="button"
@@ -1835,50 +1855,23 @@ export default function CustomerTableMenu({
                         setCouponCode(event.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 32));
                         setCouponError(null);
                       }}
-                      placeholder="Enter promo code"
+                      placeholder="Enter coupon code"
                       autoComplete="off"
                       aria-label="Coupon code"
                       aria-describedby={couponError ? "coupon-error" : undefined}
-                      className="min-w-0 flex-1 rounded-xl border border-stone-300 bg-stone-50 px-3 text-sm font-bold uppercase tracking-wide outline-none focus:border-[#ff7a00]"
+                      className="min-w-0 flex-1 rounded-xl border border-stone-300 bg-stone-50 px-3 text-base font-semibold placeholder:font-normal outline-none focus:border-orange-500"
                     />
                     <button
                       type="submit"
                       disabled={isApplyingCoupon || couponCode.trim().length < 2}
-                      className="min-h-11 shrink-0 rounded-xl bg-stone-900 px-4 text-xs font-black text-white transition hover:bg-[#ff7a00] disabled:cursor-not-allowed disabled:bg-stone-300"
+                      className="min-h-11 shrink-0 rounded-xl bg-stone-900 px-4 text-xs font-black text-white transition hover:bg-[#ff7a00] disabled:cursor-not-allowed disabled:bg-stone-200 disabled:text-stone-600"
                     >
                       {isApplyingCoupon ? "Checking…" : "Apply"}
                     </button>
                   </form>
                 )}
                 {!appliedCoupon && suggestedOffers.length > 0 && (
-                  <div className="mt-3 space-y-2">
-                    <h3 className="text-xs font-bold text-stone-600">New Year offers (before tax)</h3>
-                    {suggestedOffers.map(({ code, minimum, discount, startsOn }, index) => {
-                      const needed = Math.ceil(minimum - cartSubtotal);
-                      const eligible = !startsOn && needed <= 0;
-                      const best = eligible && index === 0;
-                      return (
-                        <div key={code} className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 ${best ? "border-emerald-200 bg-emerald-50" : "border-stone-200 bg-stone-50"}`}>
-                          <div>
-                            <p className="text-xs font-black text-stone-900">
-                              {code} {best && <span className="ml-1 text-emerald-700">Best offer</span>}
-                            </p>
-                            <p className="mt-0.5 text-xs text-stone-600">₹{discount} off orders of ₹{minimum}+</p>
-                            {startsOn && <p className="text-xs text-stone-500">Starts {startsOn}</p>}
-                          </div>
-                          {eligible ? (
-                            <button type="button" disabled={isApplyingCoupon}
-                              aria-label={`Apply ${code}`} onClick={() => handleApplyCoupon(code)}
-                              className="min-h-11 rounded-lg px-3 text-xs font-bold text-orange-800 hover:bg-orange-100 disabled:opacity-50">
-                              Apply
-                            </button>
-                          ) : !startsOn && (
-                            <span className="text-right text-xs font-semibold text-stone-600">Add ₹{needed} more</span>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
+                  <CouponTickets offers={suggestedOffers} subtotal={cartSubtotal} busy={isApplyingCoupon} apply={handleApplyCoupon} />
                 )}
                 {couponError && (
                   <p id="coupon-error" role="alert" className="mt-2 text-xs font-medium text-rose-700">
@@ -1889,14 +1882,14 @@ export default function CustomerTableMenu({
 
               <div className="bg-white p-4 rounded-2xl border border-[#e8e8e8] space-y-2 text-xs shadow-xs">
                 <div className="font-extrabold text-stone-800 uppercase tracking-wider text-[11px] pb-1 border-b border-[#e8e8e8]">
-                  Order Total Details
+                  Bill summary
                 </div>
                 <div className="flex justify-between text-stone-600">
                   <span>Item Subtotal</span>
                   <span className="font-bold text-stone-900">₹{cartSubtotal.toFixed(0)}</span>
                 </div>
                 <div className="flex justify-between text-stone-600">
-                  <span>Restaurant GST ({taxPercentage}%)</span>
+                  <span>GST ({taxPercentage}%)</span>
                   <span className="font-bold text-stone-900">₹{gstAmount}</span>
                 </div>
                 {couponDiscount > 0 && (
@@ -1907,7 +1900,7 @@ export default function CustomerTableMenu({
                 )}
                 <div className="flex justify-between text-stone-600">
                   <span>Dine-In Service</span>
-                  <span className="font-bold text-[#ff7a00]">Complimentary</span>
+                  <span className="font-bold text-emerald-700">Free</span>
                 </div>
                 <div className="pt-2 border-t border-[#e8e8e8] flex justify-between text-sm font-black text-stone-900">
                   <span>Estimated Total</span>
@@ -1915,21 +1908,20 @@ export default function CustomerTableMenu({
                 </div>
               </div>
 
-              {/* Dining Reassurance Note */}
-              <div className="bg-[#fff3e8] rounded-2xl p-3 text-xs text-[#b65300] leading-relaxed border border-[#ffd7b0]">
-                <strong>Dining Flow:</strong> No advance payment required. A manager confirms your order before cooking. Pay at the end of dining or split with friends.
-              </div>
+              <p className="px-2 text-center text-xs leading-5 text-stone-600">
+                A manager confirms your order before cooking. Pay after your meal.
+              </p>
             </div>
 
             {/* Cart Footer Send Button */}
-            <div className="p-4 border-t border-[#e8e8e8] bg-white space-y-2">
+            <div className="shrink-0 border-t border-stone-200 bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               <button
                 type="button"
-                disabled={isSubmitting || cart.length === 0 || !isOpen}
+                disabled={isSubmitting || isApplyingCoupon || cart.length === 0 || !isOpen}
                 onClick={handlePlaceOrder}
-                className="w-full py-4 bg-[#ff7a00] hover:bg-[#e96f00] disabled:bg-stone-300 text-white rounded-2xl font-black shadow-lg shadow-[#ff7a00]/20 transition flex items-center justify-between px-5 text-sm active:scale-95"
+                className="w-full py-4 bg-[#ff8b26] hover:bg-[#ff9d47] disabled:bg-stone-200 disabled:text-stone-600 text-stone-950 rounded-2xl font-extrabold shadow-md shadow-orange-100 transition flex items-center justify-between px-5 text-sm active:scale-95"
               >
-                <span>{!isOpen ? "Ordering Closed" : isSubmitting ? "Routing to Kitchen..." : "Send Order to Kitchen"}</span>
+                <span>{!isOpen ? "Ordering Closed" : isSubmitting ? "Sending…" : "Send to kitchen"}</span>
                 <span>₹{grandTotal.toLocaleString("en-IN", { maximumFractionDigits: 2 })} &rarr;</span>
               </button>
             </div>
