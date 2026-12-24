@@ -186,7 +186,7 @@ export interface Order {
 }
 
 export type CouponDiscountType = "percentage" | "fixed";
-export type CouponStatus = "active" | "used" | "expired" | "disabled";
+export type CouponStatus = "active" | "scheduled" | "used" | "expired" | "disabled";
 
 export interface CustomerProfile {
   id: string;
@@ -221,6 +221,7 @@ export interface Coupon {
   max_uses?: number;
   used_count: number;
   status: CouponStatus;
+  starts_at?: string;
   customer_id?: string;
   customer_phone?: string;
   expires_at?: string;

@@ -149,17 +149,18 @@ export default function AdminPortal() {
     expires_at: "",
   });
   const [couponSearch, setCouponSearch] = useState("");
-  const [couponStatusFilter, setCouponStatusFilter] = useState<"all" | "active" | "disabled" | "expired" | "used">("all");
+  const [couponStatusFilter, setCouponStatusFilter] = useState<"all" | "active" | "scheduled" | "disabled" | "expired" | "used">("all");
   const [couponTypeFilter, setCouponTypeFilter] = useState<"all" | "percentage" | "fixed" | "personal" | "public">("all");
   // Effective status: an "active" coupon past its expiry date or out of uses is not really live.
-  const couponEffectiveStatus = useCallback((coupon: Coupon): "active" | "disabled" | "expired" | "used" => {
+  const couponEffectiveStatus = useCallback((coupon: Coupon): "active" | "scheduled" | "disabled" | "expired" | "used" => {
     if (coupon.status === "disabled") return "disabled";
-    if (coupon.status === "expired" || (coupon.expires_at && new Date(coupon.expires_at).getTime() < Date.now())) return "expired";
+    if (coupon.status === "expired" || (coupon.expires_at && new Date(coupon.expires_at).getTime() <= Date.now())) return "expired";
     if (coupon.status === "used" || (coupon.max_uses && coupon.used_count >= coupon.max_uses)) return "used";
+    if (coupon.starts_at && Date.parse(coupon.starts_at) > Date.now()) return "scheduled";
     return "active";
   }, []);
   const couponStatusCounts = useMemo(() => {
-    const counts = { active: 0, disabled: 0, expired: 0, used: 0 };
+    const counts = { active: 0, scheduled: 0, disabled: 0, expired: 0, used: 0 };
     coupons.forEach((c) => { counts[couponEffectiveStatus(c)] += 1; });
     return counts;
   }, [coupons, couponEffectiveStatus]);
@@ -381,7 +382,7 @@ export default function AdminPortal() {
   };
 
   const handleCouponStatus = async (coupon: Coupon) => {
-    const status = coupon.status === "active" ? "disabled" : "active";
+    const status = coupon.status === "disabled" ? "active" : "disabled";
     const response = await fetch("/api/coupons", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -1801,7 +1802,7 @@ export default function AdminPortal() {
                   </svg>
                   <span>Coupons</span>
                 </div>
-                <span className="text-[11px] font-mono opacity-70">{coupons.filter((c) => c.status === "active").length}</span>
+                <span className="text-[11px] font-mono opacity-70">{couponStatusCounts.active}</span>
               </button>
 
               <button
@@ -2088,7 +2089,7 @@ export default function AdminPortal() {
                 </svg>
                 <span>Coupons</span>
               </div>
-              <span className="text-[11px] font-mono opacity-70">{coupons.filter((coupon) => coupon.status === "active").length}</span>
+              <span className="text-[11px] font-mono opacity-70">{couponStatusCounts.active}</span>
             </button>
 
             <button
@@ -5054,6 +5055,7 @@ export default function AdminPortal() {
                 options={[
                   { value: "all", label: "All", count: coupons.length },
                   { value: "active", label: "Live", count: couponStatusCounts.active, dot: "bg-emerald-500" },
+                  { value: "scheduled", label: "Scheduled", count: couponStatusCounts.scheduled },
                   { value: "disabled", label: "Paused", count: couponStatusCounts.disabled, dot: "bg-stone-500" },
                   { value: "expired", label: "Expired", count: couponStatusCounts.expired, dot: "bg-rose-500" },
                   { value: "used", label: "Used up", count: couponStatusCounts.used, dot: "bg-amber-500" },
@@ -5089,6 +5091,7 @@ export default function AdminPortal() {
                   {filteredCoupons.map((coupon) => {
                     const isPercentage = coupon.discount_type === "percentage";
                     const isPaused = coupon.status === "disabled";
+                    const state = couponEffectiveStatus(coupon);
                     const hasLimit = typeof coupon.max_uses === "number" && coupon.max_uses > 0;
                     const progressPct = hasLimit ? Math.min(100, Math.round(((coupon.used_count || 0) / coupon.max_uses!) * 100)) : 0;
                     const isCopied = copiedCouponCode === coupon.code;
@@ -5148,7 +5151,7 @@ export default function AdminPortal() {
                                 : "bg-emerald-50 border-emerald-300 text-emerald-800"
                             }`}>
                               <span className={`w-1.5 h-1.5 rounded-full ${isPaused ? "bg-stone-400" : "bg-emerald-500 animate-pulse"}`} />
-                              <span>{isPaused ? "Paused" : "Active"}</span>
+                              <span>{isPaused ? "Paused" : state}</span>
                             </span>
                           </div>
 
@@ -5182,10 +5185,15 @@ export default function AdminPortal() {
                               </span>
                             )}
 
+                            {coupon.starts_at && (
+                              <span className="rounded-lg bg-stone-100 px-2.5 py-1">
+                                Starts {new Date(coupon.starts_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}
+                              </span>
+                            )}
                             {coupon.expires_at && (
                               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 font-bold">
                                 <span>Expires:</span>
-                                <strong className="font-black">{new Date(coupon.expires_at).toLocaleDateString()}</strong>
+                                <strong className="font-black">{new Date(Date.parse(coupon.expires_at) - 1).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}</strong>
                               </span>
                             )}
 

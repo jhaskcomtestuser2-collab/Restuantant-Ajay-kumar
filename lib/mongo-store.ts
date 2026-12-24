@@ -391,14 +391,21 @@ export async function quoteCoupon(codeValue: unknown, subtotalValue: unknown, cu
   const coupon = await db.collection<Coupon>("coupons").findOne({ code }, { projection: { _id: 0 } });
   if (!coupon) throw new Error("Coupon code is invalid.");
 
-  if (coupon.expires_at && new Date(coupon.expires_at).getTime() <= Date.now()) {
-    if (coupon.status === "active") {
+  const now = Date.now();
+  if (coupon.starts_at && now < Date.parse(coupon.starts_at)) {
+    throw new Error(`This coupon starts on ${new Date(coupon.starts_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium" })}.`);
+  }
+  if (coupon.expires_at && new Date(coupon.expires_at).getTime() <= now) {
+    if (coupon.status === "active" || coupon.status === "scheduled") {
       await db.collection<Coupon>("coupons").updateOne(
-        { id: coupon.id, status: "active" },
+        { id: coupon.id, status: coupon.status },
         { $set: { status: "expired", updated_at: new Date().toISOString() } },
       );
     }
     throw new Error("This coupon has expired.");
+  }
+  if (coupon.status === "scheduled" && coupon.starts_at && Date.parse(coupon.starts_at) <= now) {
+    coupon.status = "active";
   }
   if (coupon.status !== "active") throw new Error("This coupon is no longer available.");
   if (coupon.max_uses && coupon.used_count >= coupon.max_uses) {
@@ -412,7 +419,7 @@ export async function quoteCoupon(codeValue: unknown, subtotalValue: unknown, cu
   }
   if (subtotal < coupon.minimum_order_value) {
     const amountNeeded = Math.ceil(coupon.minimum_order_value - subtotal);
-    throw new Error(`Add ₹${amountNeeded} more to use this coupon.`);
+    throw new Error(`Minimum order ₹${coupon.minimum_order_value} before tax. Add ₹${amountNeeded} more to use this coupon.`);
   }
 
   const rawDiscount = coupon.discount_type === "percentage"
@@ -434,7 +441,12 @@ async function redeemCoupon(codeValue: unknown, subtotal: number, customerPhone?
   const shouldCloseCoupon = Boolean(quote.coupon.customer_phone) ||
     Boolean(quote.coupon.max_uses && nextUsedCount >= quote.coupon.max_uses);
   const redeemed = await db.collection<Coupon>("coupons").findOneAndUpdate(
-    { id: quote.coupon.id, status: "active", used_count: quote.coupon.used_count },
+    {
+      id: quote.coupon.id,
+      status: { $in: ["active", "scheduled"] },
+      used_count: quote.coupon.used_count,
+      ...(quote.coupon.starts_at && quote.coupon.expires_at && { expires_at: { $gt: new Date().toISOString() } }),
+    },
     {
       $inc: { used_count: 1 },
       $set: {
