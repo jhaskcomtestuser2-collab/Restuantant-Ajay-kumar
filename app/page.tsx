@@ -284,7 +284,7 @@ export default function HomePage() {
 
       {/* Main Sticky Header (Desktop, Tablet & Mobile) */}
       <header className="sticky top-0 z-40 border-b border-orange-950/5 bg-[#fffaf5]/90 px-3 py-2 backdrop-blur-xl sm:px-5 sm:py-3">
-        <div className="mx-auto grid min-h-[64px] max-w-[1220px] grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border border-[#eee2d7] bg-white/95 px-3 shadow-[0_14px_40px_rgba(54,39,27,.09)] sm:min-h-[72px] sm:px-4 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-5 lg:px-5">
+        <div className="mx-auto grid min-h-[64px] max-w-[1220px] grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border border-[#eee2d7] bg-white/95 px-3 shadow-[0_14px_40px_rgba(54,39,27,.09)] sm:min-h-[72px] sm:px-4 xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-5 lg:px-5">
           <BrandLogo
             name={brand}
             subtitle="GOOD FOOD • GREAT VIBES • TOGETHER"
@@ -321,14 +321,21 @@ export default function HomePage() {
                 <WhatsAppIcon className="h-4 w-4" />
               </a>
             )}
+            <Link
+              href="/menu"
+              className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full bg-[#193b40] px-3 text-xs font-black text-white transition-colors hover:bg-[#28565c] sm:px-4"
+            >
+              <span className="hidden sm:inline">View&nbsp;</span>Menu
+            </Link>
             <button
               type="button"
+              aria-label="Scan Table QR"
               onClick={() => setIsScannerOpen(true)}
               className="inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-[#ff7a00] px-3.5 text-xs font-black text-white shadow-[0_8px_20px_rgba(255,122,0,0.24)] transition-all hover:-translate-y-0.5 hover:bg-[#e66e00] hover:shadow-[0_11px_24px_rgba(255,122,0,0.3)] active:translate-y-0 active:scale-[0.98] sm:px-4"
             >
               <CameraIcon className="h-4 w-4 shrink-0" />
               <span className="hidden sm:inline">Scan Table QR</span>
-              <span className="sm:hidden">Scan QR</span>
+              <span className="hidden min-[480px]:inline sm:hidden">Scan QR</span>
             </button>
 
             <button
