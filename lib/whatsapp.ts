@@ -116,12 +116,156 @@ export async function sendWhatsAppDocumentMessage({
       document: {
         link,
         filename,
-        ...(caption?.trim() ? { caption: caption.trim() } : {}),
+        ...(caption?.trim() ? { caption: caption.trim().slice(0, 1024) } : {}),
       },
     },
     "WhatsApp could not send the document message.",
   );
   return { message_id: messageId, simulated: false };
+}
+
+export interface WhatsAppReplyButton {
+  id: string;
+  title: string;
+}
+
+export interface WhatsAppListSection {
+  title: string;
+  rows: { id: string; title: string; description?: string }[];
+}
+
+/** Sends a structured WhatsApp card with up to 3 quick-reply buttons. */
+export async function sendWhatsAppInteractiveButtons({
+  to,
+  header,
+  body,
+  footer,
+  buttons,
+}: {
+  to: string;
+  header?: string;
+  body: string;
+  footer?: string;
+  buttons: WhatsAppReplyButton[];
+}) {
+  const phone = normalizeWhatsAppPhone(to);
+  const cleanBody = body.trim().slice(0, 1024);
+  if (!cleanBody) throw new Error("Interactive body cannot be empty.");
+
+  const safeButtons = buttons.slice(0, 3).map((b) => ({
+    type: "reply" as const,
+    reply: {
+      id: b.id.trim().slice(0, 256),
+      title: b.title.trim().slice(0, 20),
+    },
+  }));
+  if (safeButtons.length === 0) {
+    return sendWhatsAppTextMessage(phone, cleanBody);
+  }
+
+  if (isWhatsAppTestMode()) {
+    return { message_id: `test_btn_${Date.now()}`, simulated: true };
+  }
+
+  const interactive: Record<string, unknown> = {
+    type: "button",
+    body: { text: cleanBody },
+    action: { buttons: safeButtons },
+  };
+  if (header?.trim()) interactive.header = { type: "text", text: header.trim().slice(0, 60) };
+  if (footer?.trim()) interactive.footer = { type: "text", text: footer.trim().slice(0, 60) };
+
+  const messageId = await postWhatsAppMessage(
+    {
+      recipient_type: "individual",
+      to: phone,
+      type: "interactive",
+      interactive,
+    },
+    "WhatsApp could not send the interactive button message.",
+  );
+  return { message_id: messageId, simulated: false };
+}
+
+/** Sends a native WhatsApp interactive menu list (bottom-sheet picker, up to 10 rows). */
+export async function sendWhatsAppInteractiveList({
+  to,
+  header,
+  body,
+  footer,
+  buttonLabel,
+  sections,
+}: {
+  to: string;
+  header?: string;
+  body: string;
+  footer?: string;
+  buttonLabel: string;
+  sections: WhatsAppListSection[];
+}) {
+  const phone = normalizeWhatsAppPhone(to);
+  const cleanBody = body.trim().slice(0, 1024);
+  if (!cleanBody) throw new Error("Interactive list body cannot be empty.");
+
+  const safeSections = sections
+    .map((sec) => ({
+      title: sec.title.trim().slice(0, 24),
+      rows: sec.rows.slice(0, 10).map((r) => ({
+        id: r.id.trim().slice(0, 256),
+        title: r.title.trim().slice(0, 24),
+        ...(r.description?.trim() ? { description: r.description.trim().slice(0, 72) } : {}),
+      })),
+    }))
+    .filter((sec) => sec.rows.length > 0);
+
+  if (isWhatsAppTestMode()) {
+    return { message_id: `test_list_${Date.now()}`, simulated: true };
+  }
+
+  const interactive: Record<string, unknown> = {
+    type: "list",
+    body: { text: cleanBody },
+    action: {
+      button: buttonLabel.trim().slice(0, 20) || "View Options",
+      sections: safeSections,
+    },
+  };
+  if (header?.trim()) interactive.header = { type: "text", text: header.trim().slice(0, 60) };
+  if (footer?.trim()) interactive.footer = { type: "text", text: footer.trim().slice(0, 60) };
+
+  const messageId = await postWhatsAppMessage(
+    {
+      recipient_type: "individual",
+      to: phone,
+      type: "interactive",
+      interactive,
+    },
+    "WhatsApp could not send the interactive list message.",
+  );
+  return { message_id: messageId, simulated: false };
+}
+
+/** Marks an incoming customer message as read (blue double-check) on WhatsApp. */
+export async function markWhatsAppMessageRead(messageId: string) {
+  if (!messageId || isWhatsAppTestMode()) return;
+  const accessToken = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
+  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
+  if (!accessToken || !phoneNumberId) return;
+
+  await fetch(`https://graph.facebook.com/${WHATSAPP_API_VERSION}/${phoneNumberId}/messages`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      messaging_product: "whatsapp",
+      status: "read",
+      message_id: messageId,
+    }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(4_000),
+  }).catch(() => undefined);
 }
 
 export async function sendInvoiceWhatsAppTemplate({

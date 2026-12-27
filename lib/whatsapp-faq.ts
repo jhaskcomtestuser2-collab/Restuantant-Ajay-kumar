@@ -8,6 +8,7 @@ import type {
   RestaurantSettings,
   RestaurantTable,
 } from "@/lib/types";
+import type { WhatsAppListSection, WhatsAppReplyButton } from "@/lib/whatsapp";
 
 export const BOOKING_SUPPORT_MOBILE = "+91 88093 61802";
 export const BOOKING_SUPPORT_LANDLINE = "0612-4615932";
@@ -48,7 +49,20 @@ export interface WhatsAppFaqResponse {
   sendMenuPdf: boolean;
   menuPdfUrl: string;
   menuPdfCaption: string;
-  textReply: string | null;
+  card?: {
+    header?: string;
+    body: string;
+    footer?: string;
+    buttons: WhatsAppReplyButton[];
+  };
+  listMenu?: {
+    header: string;
+    body: string;
+    footer: string;
+    buttonLabel: string;
+    sections: WhatsAppListSection[];
+  };
+  fallbackText: string;
 }
 
 export async function loadLiveFaqContext(): Promise<LiveFaqContext> {
@@ -140,6 +154,7 @@ export async function loadLiveFaqContext(): Promise<LiveFaqContext> {
 
 interface FaqRule {
   id: string;
+  title: string;
   pattern: RegExp;
   build: (ctx: LiveFaqContext) => string;
 }
@@ -148,278 +163,432 @@ const FAQ_RULES: FaqRule[] = [
   // 1. Live Opening Timing & Open Today Status
   {
     id: "timing",
+    title: "🕒 Opening Status & Hours",
     pattern: /\b(open|opening|close|closing|closed|time|timing|timings|hours|hour|schedule|status|today|aaj|abhi|now|kab|kitne|baje|khula|khul|band)\b/i,
     build: (ctx) => {
-      const liveState = ctx.isOpen
-        ? `Yes, *${ctx.brand}* is *OPEN* right now!`
-        : `*${ctx.brand}* is currently *CLOSED*.${ctx.closedReason ? `\n${ctx.closedReason}` : ""}`;
-      return `*1. Opening Status & Timings*\n${liveState}\nOpening Hours: ${ctx.hours}`;
+      const badge = ctx.isOpen
+        ? `🟢 *OPEN NOW* — Welcome in!`
+        : `🔴 *CURRENTLY CLOSED*${ctx.closedReason ? `\n_${ctx.closedReason}_` : ""}`;
+      return (
+        `${badge}\n\n` +
+        `🕒 *Daily Hours:* ${ctx.hours}\n` +
+        `📍 *Location:* Anisabad, Patna`
+      );
     },
   },
   // 2. Address & Location
   {
     id: "address",
+    title: "📍 Address & Location",
     pattern: /\b(address|addres|adress|locat|location|where|direction|directions|map|maps|reach|landmark|kaha|kahan|kidhar|pata|jagah|anisabad|beur|patna|harnichak)\b/i,
     build: (ctx) =>
-      `*${ctx.brand} Address & Location*\n${ctx.address}\nNeed directions? Call ${BOOKING_SUPPORT_MOBILE} or ${BOOKING_SUPPORT_LANDLINE}.`,
+      `📍 *${ctx.brand}*\n` +
+      `${ctx.address}\n\n` +
+      `🕒 *Hours:* ${ctx.hours}\n` +
+      `📞 *Help / Directions:* ${BOOKING_SUPPORT_MOBILE} | ${BOOKING_SUPPORT_LANDLINE}`,
   },
   // 3. Table Booking Contact & Procedure
   {
     id: "booking",
+    title: "📞 Table Booking",
     pattern: /\b(book|booking|table|tables|reserve|reservation|seat|seats|prebook|pre-book)\b/i,
     build: (ctx) => {
-      const floor = ctx.totalTables > 0 ? `\nLive Floor: ${ctx.availableTables} of ${ctx.totalTables} tables free right now.` : "";
+      const floor =
+        ctx.totalTables > 0
+          ? `🪑 *Live Floor:* ${ctx.availableTables} of ${ctx.totalTables} tables available now\n\n`
+          : "";
       return (
-        `*Table Booking Contact & Support (${ctx.brand})*${floor}\n` +
-        `Call in this number for bookings:\n` +
-        `• Mobile: ${BOOKING_SUPPORT_MOBILE}\n` +
-        `• Landline: ${BOOKING_SUPPORT_LANDLINE}\n\n` +
-        `Share your *Name, Date, Time, and Total Guests* to confirm your table.`
+        `${floor}` +
+        `*Call in this number for bookings:*\n` +
+        `📱 Mobile: ${BOOKING_SUPPORT_MOBILE}\n` +
+        `☎️ Landline: ${BOOKING_SUPPORT_LANDLINE}\n\n` +
+        `📝 Please share your *Name, Date, Time & Total Guests* to confirm your table.`
       );
     },
   },
   // 4. Party / Birthday / Anniversary / Corporate Event & Catering
   {
     id: "events",
+    title: "🎉 Party & Event Bookings",
     pattern: /\b(party|birthday|anniversary|event|celebration|celebrate|hall|banquet|gathering|corporate|decoration|catering|bulk|packages|package)\b/i,
     build: (ctx) =>
-      `*Party, Birthday & Event Bookings*\n` +
-      `We host birthday parties, anniversaries, and group events (dedicated packages are on pages 6–7 of our menu PDF).\n` +
-      `Call in this number for bookings & event packages:\n` +
-      `• Mobile / WhatsApp: ${BOOKING_SUPPORT_MOBILE}\n` +
-      `• Landline: ${BOOKING_SUPPORT_LANDLINE}\n` +
-      `You can also submit an event inquiry on ${ctx.baseUrl}.`,
+      `🎂 We host birthdays, anniversaries & group celebrations (packages on pages 6–7 of our Menu PDF).\n\n` +
+      `*Call in this number for bookings:*\n` +
+      `📱 Mobile: ${BOOKING_SUPPORT_MOBILE}\n` +
+      `☎️ Landline: ${BOOKING_SUPPORT_LANDLINE}\n\n` +
+      `🌐 Or submit an event inquiry at ${ctx.baseUrl}`,
   },
-  // 5. Menu Web Link & Categories Overview (PDF is sent alongside automatically)
+  // 5. Menu Web Link & Categories Overview
   {
     id: "menu",
+    title: "📄 Menu & Dishes",
     pattern: /\b(menu|pdf|dishes|dish|food|khana|khabar|card|item|items|eat|list|catalogue|catalog)\b/i,
     build: (ctx) => {
-      const catText = ctx.categoryNames.length ? `\nCategories: ${ctx.categoryNames.join(", ")}` : "";
-      const countText = ctx.totalMenuItems > 0 ? ` (${ctx.totalMenuItems} live items)` : "";
-      return `*${ctx.brand} Menu${countText}*${catText}\nSearch dishes online: ${ctx.baseUrl}/menu\nPDF Menu: ${ctx.menuPdfUrl}`;
+      const cats = ctx.categoryNames.length ? `\n🍴 *Categories:* ${ctx.categoryNames.join(" • ")}` : "";
+      const itemsLine = ctx.totalMenuItems > 0 ? ` (${ctx.totalMenuItems} active dishes)` : "";
+      return `*${ctx.brand} Menu*${itemsLine}${cats}\n\n🌐 *Search online:* ${ctx.baseUrl}/menu`;
     },
   },
-  // 6. Veg vs Non-Veg / Pure Veg / Cuisine Info
+  // 6. Veg vs Non-Veg / Cuisine Info
   {
     id: "dietary_veg",
+    title: "🥗 Veg & Non-Veg Options",
     pattern: /\b(veg|nonveg|non-veg|vegetarian|pure veg|chicken|mutton|paneer|cuisine|indian|chinese|mughlai)\b/i,
     build: (ctx) =>
-      `*Veg & Non-Veg Options*\n` +
-      `We serve both *Veg* (${ctx.vegCount || "wide range of"} dishes) and *Non-Veg* (${ctx.nonVegCount || "wide range of"} dishes) across Indian, Tandoor & Kebabs, Biryani, Chinese, Thalis, and Café items.\nBrowse & filter online: ${ctx.baseUrl}/menu`,
+      `🟢 *Vegetarian:* ${ctx.vegCount || "Full range of"} dishes\n` +
+      `🔴 *Non-Vegetarian:* ${ctx.nonVegCount || "Full range of"} dishes\n\n` +
+      `Cuisines include Indian Curries, Tandoor & Kebabs, Biryani, Chinese, Thalis & Café drinks.\n` +
+      `🌐 Browse & filter: ${ctx.baseUrl}/menu`,
   },
-  // 7. Soups, Starters, Kebabs & Biryani / Thali / Chinese
+  // 7. Popular Sections (Soups, Kebabs, Biryani, Chinese, Drinks)
   {
     id: "dishes_specific",
+    title: "🍛 Popular Menu Sections",
     pattern: /\b(soup|soups|starter|starters|kebab|kabab|tandoor|tikka|biryani|curry|curries|thali|naan|roti|noodles|manchurian|fried rice|coffee|tea|chai|mocktail|drink|drinks)\b/i,
     build: (ctx) =>
-      `*Popular Sections on Our Menu*\n` +
-      `• Soups, Tandoor Starters & Kebabs\n` +
-      `• Biryani, Indian Curries, Breads & Thalis\n` +
-      `• Chinese & Café / Beverages\n` +
-      `View all items & prices here: ${ctx.baseUrl}/menu`,
+      `• *Soups, Tandoor Starters & Kebabs*\n` +
+      `• *Biryani, Indian Curries, Breads & Thalis*\n` +
+      `• *Chinese & Café Beverages*\n\n` +
+      `🌐 Live prices & full list: ${ctx.baseUrl}/menu`,
   },
   // 8. Chef Specials & Recommended Dishes
   {
     id: "specials",
+    title: "⭐ Chef's Specials",
     pattern: /\b(special|specials|best|popular|famous|recommend|recommended|must try|favourite|favorite|top dish)\b/i,
     build: (ctx) => {
       if (ctx.chefSpecials.length > 0) {
-        const list = ctx.chefSpecials.map((s) => `• ${s.name} — ₹${s.price}`).join("\n");
-        return `*Chef's Specials at ${ctx.brand}*\n${list}\nFull menu: ${ctx.baseUrl}/menu`;
+        const list = ctx.chefSpecials.map((s) => `• *${s.name}* — ₹${s.price}`).join("\n");
+        return `${list}\n\n🌐 Full menu: ${ctx.baseUrl}/menu`;
       }
-      return `*Recommended Dishes*\nExplore our freshly prepared Kebabs, Biryani, Chinese platters, Thalis, and Café drinks on ${ctx.baseUrl}/menu.`;
+      return `Explore our freshly prepared Kebabs, Biryani, Chinese platters, Thalis & Café drinks at ${ctx.baseUrl}/menu.`;
     },
   },
   // 9. Price Range & Budget
   {
     id: "pricing",
+    title: "💰 Menu Price Range",
     pattern: /\b(price|prices|cost|costly|cheap|cheapest|budget|affordable|starting|rate|rates|how much)\b/i,
     build: (ctx) => {
       const rangeNote =
         ctx.minPrice !== null && ctx.maxPrice !== null
-          ? `Live menu items range from *₹${ctx.minPrice}* to *₹${ctx.maxPrice}*.`
-          : `Welcome drinks start from ₹20 and soups from ₹89.`;
-      return `*Menu Pricing*\n${rangeNote}\nAll prices are in INR (₹). View exact dish prices: ${ctx.baseUrl}/menu`;
+          ? `Dishes range from *₹${ctx.minPrice}* to *₹${ctx.maxPrice}* across all categories.`
+          : `Welcome drinks start from *₹20* and soups from *₹89*.`;
+      return `${rangeNote}\nAll prices are in INR (₹).\n\n🌐 View dish prices: ${ctx.baseUrl}/menu`;
     },
   },
   // 10. Offers, Coupons & Discounts
   {
     id: "offers",
+    title: "🎟️ Offers & Coupons",
     pattern: /\b(offer|offers|discount|discounts|coupon|coupons|promo|voucher|deal|deals|code)\b/i,
     build: (ctx) => {
       if (ctx.activeCoupons.length > 0) {
         const list = ctx.activeCoupons
-          .map((c) => `• *${c.code}* — ${c.label}${c.minOrder > 0 ? ` (min order ₹${c.minOrder})` : ""}`)
+          .map((c) => `• *${c.code}* — ${c.label}${c.minOrder > 0 ? ` _(min ₹${c.minOrder})_` : ""}`)
           .join("\n");
-        return `*Active Offers & Coupons*\n${list}\n_Note: Please apply or mention your coupon before bill generation._`;
+        return `${list}\n\n_Apply or mention your coupon before bill generation._`;
       }
-      return `*Offers & Coupons*\nNo public promo codes are active right now. When dining in, ask our staff or apply available coupons before your bill is generated.`;
+      return `No public coupon codes are active right now. Ask our floor manager about in-house specials when ordering.`;
     },
   },
   // 11. QR Code Ordering Procedure & Wait Time
   {
     id: "qr_ordering",
+    title: "📱 QR Table Ordering",
     pattern: /\b(qr|scan|how to order|order kaise|kaise order|ordering|wait|waiting|prep|ready|rush)\b/i,
     build: (ctx) => {
-      const orderState = ctx.isOrderingEnabled
-        ? "QR ordering is currently *active*."
-        : "QR ordering is temporarily paused — please order directly with our staff.";
+      const state = ctx.isOrderingEnabled
+        ? `🟢 QR ordering is *Active* (Kitchen mode: _${ctx.rushMode}_).`
+        : `🟡 QR ordering is currently paused — please order directly with our staff.`;
       return (
-        `*How QR Table Ordering Works*\n` +
-        `1. Scan the QR code on your dining table.\n` +
-        `2. Browse the live menu, customize items, and place your order.\n` +
-        `3. Our manager accepts it straight to the kitchen (Kitchen mode: ${ctx.rushMode}).\n` +
-        `${orderState}`
+        `1️⃣ Scan the QR code on your dining table.\n` +
+        `2️⃣ Pick dishes, add notes & submit order.\n` +
+        `3️⃣ Manager sends it straight to the kitchen.\n\n` +
+        `${state}`
       );
     },
   },
   // 12. Payment Methods
   {
     id: "payment",
+    title: "💳 Payment Methods",
     pattern: /\b(pay|payment|payments|upi|cash|card|gpay|phonepe|paytm|online pay)\b/i,
     build: () =>
-      `*Payment Modes*\nPayment is collected at the restaurant after your meal. We accept *Cash* and *UPI* payments (GPay, PhonePe, Paytm, etc.).`,
+      `Payment is made at the restaurant after your meal.\n\n` +
+      `✅ Accepted: *Cash* and *UPI* (GPay, PhonePe, Paytm, BHIM).`,
   },
   // 13. GST, Taxes & WhatsApp Invoices
   {
     id: "billing_gst",
+    title: "🧾 Billing, GST & Invoices",
     pattern: /\b(gst|tax|taxes|service charge|bill|billing|invoice|receipt)\b/i,
     build: (ctx) =>
-      `*Billing, GST & WhatsApp Invoice*\n` +
-      `Your final bill covers all accepted orders, applicable GST (${ctx.taxPct}%)${ctx.serviceChargePct > 0 ? `, and ${ctx.serviceChargePct}% service charge` : ""}. ` +
-      `Digital invoices with a downloadable PDF link are sent directly to your WhatsApp after billing.`,
+      `• *GST:* ${ctx.taxPct}%${ctx.serviceChargePct > 0 ? `\n• *Service Charge:* ${ctx.serviceChargePct}%` : ""}\n` +
+      `• *Digital Receipt:* Sent straight to your WhatsApp with a downloadable PDF bill after settlement.`,
   },
   // 14. Customization & Special Dietary Requests
   {
     id: "customization",
+    title: "🌶️ Customization & Spice Level",
     pattern: /\b(spicy|mild|less oil|jain|garlic|onion|custom|customize|allergy|instruction|instructions|special request)\b/i,
     build: () =>
-      `*Food Customization & Dietary Requests*\nYou can add special preparation notes (e.g. spice level or preferences) in the QR order screen or tell our server before ordering. Our kitchen accommodates requests wherever feasible.`,
+      `You can add special preparation notes (less spicy, less oil, preferences) directly in the QR order cart or tell your server before ordering.`,
   },
   // 15. Cancellation & Refund Policy
   {
     id: "cancellation",
+    title: "🔄 Cancellation & Refunds",
     pattern: /\b(cancel|cancellation|refund|refunds|modify order|change order)\b/i,
     build: () =>
-      `*Order Cancellation & Refund Policy*\nOnce an order is accepted and sent to the kitchen, it cannot be cancelled or refunded. If you need a quick change before kitchen prep starts, inform our floor manager immediately or call ${BOOKING_SUPPORT_MOBILE}.`,
+      `Once an order is accepted and sent to the kitchen, it cannot be cancelled or refunded.\n` +
+      `For urgent changes before prep begins, speak to our manager or call ${BOOKING_SUPPORT_MOBILE}.`,
   },
   // 16. Dine-In, Takeaway & Delivery
   {
     id: "delivery_takeaway",
+    title: "🍽️ Dine-In & Takeaway",
     pattern: /\b(delivery|deliver|home delivery|takeaway|parcel|pack|dine in|dine-in|pickup|pick up|swiggy|zomato)\b/i,
     build: (ctx) =>
-      `*Dine-In, Takeaway & Delivery*\n${ctx.brand} primarily serves fresh *Dine-In* meals via table QR ordering. For takeaway/parcel requests or local inquiries, please call ${BOOKING_SUPPORT_MOBILE} or ${BOOKING_SUPPORT_LANDLINE}.`,
+      `${ctx.brand} specializes in fresh *Dine-In* dining via table QR ordering.\n` +
+      `For parcel/takeaway or local inquiries, call ${BOOKING_SUPPORT_MOBILE} or ${BOOKING_SUPPORT_LANDLINE}.`,
   },
-  // 17. Seating Capacity & Large Groups / Family Dining
+  // 17. Seating Capacity & Family Dining
   {
     id: "seating_family",
+    title: "👨‍👩‍👧‍👦 Family & Group Seating",
     pattern: /\b(family|group|friends|seating|capacity|tables count|how many tables|space)\b/i,
     build: (ctx) => {
       const cap =
         ctx.totalTables > 0
-          ? `We have ${ctx.totalTables} tables (${ctx.totalSeats} total seats) — currently ${ctx.availableTables} tables free.`
-          : `Comfortable family and group seating is available.`;
-      return `*Family & Group Seating*\n${cap}\nCall in this number for bookings: ${BOOKING_SUPPORT_MOBILE} / ${BOOKING_SUPPORT_LANDLINE}.`;
+          ? `🪑 ${ctx.totalTables} tables (${ctx.totalSeats} seats total) · *${ctx.availableTables} free right now*.`
+          : `Comfortable family and group dining space is available.`;
+      return `${cap}\n\nCall in this number for bookings: ${BOOKING_SUPPORT_MOBILE} | ${BOOKING_SUPPORT_LANDLINE}`;
     },
   },
   // 18. Contact Numbers, Helpline & Email
   {
     id: "contact",
+    title: "☎️ Contact & Support",
     pattern: /\b(contact|phone|number|mobile|landline|call|email|helpline|support|manager|owner)\b/i,
     build: (ctx) =>
-      `*Contact & Support (${ctx.brand})*\n` +
-      `• Mobile / WhatsApp (Bookings): ${BOOKING_SUPPORT_MOBILE}\n` +
-      `• Landline: ${BOOKING_SUPPORT_LANDLINE}\n` +
-      `• Restaurant Phone: ${ctx.phone}\n` +
-      `• Email: ${ctx.email}\n` +
-      `• Address: ${ctx.address}`,
+      `📱 *Mobile / WhatsApp (Bookings):* ${BOOKING_SUPPORT_MOBILE}\n` +
+      `☎️ *Landline:* ${BOOKING_SUPPORT_LANDLINE}\n` +
+      `📞 *Restaurant Line:* ${ctx.phone}\n` +
+      `✉️ *Email:* ${ctx.email}\n` +
+      `📍 *Address:* ${ctx.address}`,
   },
   // 19. Reviews, Feedback & Complaints
   {
     id: "reviews",
+    title: "⭐ Guest Reviews & Feedback",
     pattern: /\b(review|reviews|rating|ratings|star|stars|feedback|complaint|complain|issue|problem|suggest)\b/i,
     build: (ctx) => {
-      const score =
-        ctx.avgRating !== null
-          ? `Guest Rating: *${ctx.avgRating} ★* across ${ctx.reviewCount} reviews.\n`
-          : "";
-      return `*Reviews & Feedback*\n${score}We value your feedback! Share any compliment or concern right here on WhatsApp, call ${BOOKING_SUPPORT_MOBILE}, or email ${ctx.email}.`;
+      const rating = ctx.avgRating !== null ? `🌟 *Guest Rating:* ${ctx.avgRating} ★ (${ctx.reviewCount} reviews)\n\n` : "";
+      return `${rating}We'd love your feedback! Message us here, call ${BOOKING_SUPPORT_MOBILE}, or email ${ctx.email}.`;
     },
   },
   // 20. Privacy Policy & Terms
   {
     id: "legal",
+    title: "🔒 Privacy & Terms",
     pattern: /\b(privacy|terms|policy|data|legal|conditions)\b/i,
     build: (ctx) =>
-      `*Privacy Policy & Terms*\n• Privacy Policy: ${ctx.baseUrl}/privacy-policy\n• Terms & Conditions: ${ctx.baseUrl}/terms-and-conditions`,
+      `• Privacy Policy: ${ctx.baseUrl}/privacy-policy\n• Terms & Conditions: ${ctx.baseUrl}/terms-and-conditions`,
   },
   // 21. Sunday, Holidays & Walk-in Availability
   {
     id: "sunday_holiday",
+    title: "📅 Weekends & Walk-ins",
     pattern: /\b(sunday|weekend|holiday|holidays|festival|walk-in|walkin|appointment|prior booking)\b/i,
     build: (ctx) =>
-      `*Weekends, Holidays & Walk-ins*\n` +
-      `${ctx.brand} welcomes both walk-in guests and advance reservations during our hours (${ctx.hours}).\n` +
-      `For busy evenings, weekends, or group tables, call in this number for bookings: ${BOOKING_SUPPORT_MOBILE} / ${BOOKING_SUPPORT_LANDLINE}.`,
+      `Both walk-in guests and advance reservations are welcome during ${ctx.hours}.\n\n` +
+      `Call in this number for weekend/group bookings: ${BOOKING_SUPPORT_MOBILE} | ${BOOKING_SUPPORT_LANDLINE}`,
   },
   // 22. Table Service (Waiter, Water, Cutlery, Quick Help)
   {
     id: "table_service",
+    title: "🛎️ Table Assistance",
     pattern: /\b(waiter|server|water|cutlery|spoon|fork|napkin|cleaning|clean|help at table)\b/i,
     build: () =>
-      `*Table Service & Assistance*\n` +
-      `Once seated at your table, scan your table QR code to request a *Waiter, Water, Cutlery, Cleaning, or your Final Bill* in one tap — our staff is alerted right away.`,
+      `When seated, scan your table QR code to request a *Waiter, Water, Cutlery, Cleaning, or your Bill* in one tap.`,
   },
   // 23. Room Service / Hotel Inquiries
   {
     id: "room_service",
+    title: "🏨 Room Service Info",
     pattern: /\b(room service|hotel|stay|room|rooms)\b/i,
     build: (ctx) =>
       ctx.roomServiceEnabled
-        ? `*Room Service*\nRoom service ordering is currently *enabled* at ${ctx.brand}. Scan your room QR code or call ${BOOKING_SUPPORT_MOBILE} / ${BOOKING_SUPPORT_LANDLINE} for assistance.`
-        : `*Hotel & Room Service*\nWe currently focus on dine-in dining and event bookings. Call ${BOOKING_SUPPORT_MOBILE} or ${BOOKING_SUPPORT_LANDLINE} for any special inquiries.`,
+        ? `Room service is *enabled* at ${ctx.brand}. Scan your room QR or call ${BOOKING_SUPPORT_MOBILE} | ${BOOKING_SUPPORT_LANDLINE}.`
+        : `We focus on dine-in dining and event bookings. Call ${BOOKING_SUPPORT_MOBILE} or ${BOOKING_SUPPORT_LANDLINE} for special requests.`,
   },
   // 24. Lunch, Dinner, Thalis & Combos
   {
     id: "thali_dinner_lunch",
+    title: "🍲 Lunch, Dinner & Thalis",
     pattern: /\b(lunch|dinner|breakfast|brunch|meal|meals|combo|combos|platter|platters)\b/i,
     build: (ctx) =>
-      `*Lunch, Dinner & Thalis (${ctx.brand})*\n` +
-      `Join us during ${ctx.hours} for Soups, Tandoor Starters, Kebabs, Curries, Biryani, Chinese, Thalis, and Café beverages.\n` +
-      `Full menu: ${ctx.baseUrl}/menu`,
+      `Join us during *${ctx.hours}* for Soups, Kebabs, Curries, Biryani, Chinese, Thalis & Café drinks.\n\n🌐 Menu: ${ctx.baseUrl}/menu`,
   },
 ];
 
-export function buildFaqWhatsAppReply(incomingText: string, ctx: LiveFaqContext): WhatsAppFaqResponse {
-  const q = incomingText.trim();
-  const matched = FAQ_RULES.filter((rule) => rule.pattern.test(q));
-  const asksForMenuOrPdf = matched.some((m) => m.id === "menu" || m.id === "dishes_specific");
+const RULE_BY_ID = new Map(FAQ_RULES.map((r) => [r.id, r]));
 
-  if (matched.length > 0) {
-    // Cap at 3 sections in a single reply so WhatsApp text stays readable
-    const bodySections = matched.slice(0, 3).map((m) => m.build(ctx));
-    const replyText = asksForMenuOrPdf && matched.length === 1 ? null : bodySections.join("\n\n");
-
-    return {
-      sendMenuPdf: asksForMenuOrPdf,
-      menuPdfUrl: ctx.menuPdfUrl,
-      menuPdfCaption: `*${ctx.brand} Full Menu PDF*\nBrowse or search online: ${ctx.baseUrl}/menu`,
-      textReply: replyText,
-    };
+function followUpButtonsFor(matchedIds: string[]): WhatsAppReplyButton[] {
+  const primary = matchedIds[0];
+  if (primary === "booking" || primary === "events") {
+    return [
+      { id: "faq:menu", title: "📄 Menu PDF" },
+      { id: "faq:timing", title: "🕒 Open Status" },
+      { id: "faq:address", title: "📍 Address" },
+    ];
   }
+  if (primary === "timing") {
+    return [
+      { id: "faq:menu", title: "📄 Menu PDF" },
+      { id: "faq:booking", title: "📞 Book Table" },
+      { id: "faq:address", title: "📍 Address" },
+    ];
+  }
+  if (primary === "address") {
+    return [
+      { id: "faq:timing", title: "🕒 Open Hours" },
+      { id: "faq:booking", title: "📞 Book Table" },
+      { id: "faq:menu", title: "📄 Menu PDF" },
+    ];
+  }
+  return [
+    { id: "faq:menu", title: "📄 Menu PDF" },
+    { id: "faq:booking", title: "📞 Book Table" },
+    { id: "faq:all", title: "📋 All FAQs" },
+  ];
+}
 
-  const quickStatus = ctx.isOpen ? `Open now (${ctx.hours})` : `Closed (${ctx.hours})`;
+function buildInteractiveDirectory(ctx: LiveFaqContext): WhatsAppFaqResponse {
+  const statusPill = ctx.isOpen ? "🟢 Open Now" : "🔴 Closed";
+  const body =
+    `Welcome to *${ctx.brand}*!\n` +
+    `${statusPill} · ${ctx.hours}\n` +
+    `🪑 ${ctx.availableTables}/${ctx.totalTables} tables free · ⭐ ${ctx.avgRating ? `${ctx.avgRating}★` : "Fresh Dining"}\n\n` +
+    `Tap *Explore Options* below to browse topics, or simply type your question.`;
+
+  const fallbackText =
+    `*${ctx.brand}* (${statusPill})\n` +
+    `• Hours: ${ctx.hours}\n` +
+    `• Menu: ${ctx.baseUrl}/menu\n` +
+    `• Address: ${ctx.address}\n` +
+    `• Call in this number for bookings: ${BOOKING_SUPPORT_MOBILE} | ${BOOKING_SUPPORT_LANDLINE}`;
+
   return {
     sendMenuPdf: false,
     menuPdfUrl: ctx.menuPdfUrl,
     menuPdfCaption: "",
-    textReply:
-      `Welcome to *${ctx.brand}*!\n` +
-      `• Status: ${quickStatus}\n` +
-      `• Menu: ${ctx.baseUrl}/menu (reply *"menu"* to get the Menu PDF right here)\n` +
-      `• Address: ${ctx.address}\n` +
-      `• Call in this number for bookings: ${BOOKING_SUPPORT_MOBILE} | ${BOOKING_SUPPORT_LANDLINE}\n\n` +
-      `You can ask me about: *menu, PDF, timing, open today, address, table booking, birthday/party, offers, veg/non-veg, payment/UPI, GST, or contact*.`,
+    listMenu: {
+      header: ctx.brand,
+      body,
+      footer: "Beur Jail Road, Anisabad, Patna",
+      buttonLabel: "Explore Options",
+      sections: [
+        {
+          title: "Menu & Offers",
+          rows: [
+            { id: "faq:menu", title: "Full Menu PDF", description: "Get our 8-page Menu PDF & web link" },
+            { id: "faq:specials", title: "Chef Specials", description: "Recommended dishes & live prices" },
+            { id: "faq:dietary_veg", title: "Veg & Non-Veg", description: "Browse vegetarian & non-veg options" },
+            { id: "faq:offers", title: "Offers & Coupons", description: "Check active promo codes" },
+          ],
+        },
+        {
+          title: "Visit & Bookings",
+          rows: [
+            { id: "faq:timing", title: "Opening Status & Hours", description: "Check if open right now & daily timings" },
+            { id: "faq:address", title: "Address & Location", description: "Restaurant directions in Anisabad, Patna" },
+            { id: "faq:booking", title: "Book a Table", description: `Call ${BOOKING_SUPPORT_MOBILE} / ${BOOKING_SUPPORT_LANDLINE}` },
+            { id: "faq:events", title: "Party & Event Booking", description: "Birthdays, anniversaries & group events" },
+          ],
+        },
+        {
+          title: "Dining & Support",
+          rows: [
+            { id: "faq:payment", title: "Payment & GST Billing", description: "Cash, UPI & WhatsApp PDF bills" },
+            { id: "faq:contact", title: "Contact & Support", description: "Phone, landline, email & feedback" },
+          ],
+        },
+      ],
+    },
+    fallbackText,
+  };
+}
+
+export function buildFaqWhatsAppReply(
+  incomingText: string,
+  ctx: LiveFaqContext,
+  interactiveId?: string,
+): WhatsAppFaqResponse {
+  // Handle explicit WhatsApp interactive button/list tap IDs first
+  if (interactiveId === "faq:all" || /^\s*(hi|hello|hey|namaste|hlo|help|faq|faqs|start)\s*[!.]?\s*$/i.test(incomingText)) {
+    return buildInteractiveDirectory(ctx);
+  }
+
+  let matched: FaqRule[] = [];
+  if (interactiveId?.startsWith("faq:")) {
+    const rule = RULE_BY_ID.get(interactiveId.slice(4));
+    if (rule) matched = [rule];
+  }
+
+  if (matched.length === 0) {
+    matched = FAQ_RULES.filter((rule) => rule.pattern.test(incomingText));
+  }
+
+  // Fallback to interactive directory when query doesn't match a specific keyword
+  if (matched.length === 0) {
+    return buildInteractiveDirectory(ctx);
+  }
+
+  const asksForMenuOrPdf = matched.some((m) => m.id === "menu" || m.id === "dishes_specific");
+  const topMatched = matched.slice(0, 3);
+  const matchedIds = topMatched.map((m) => m.id);
+  const body = topMatched.map((m) => m.build(ctx)).join("\n\n");
+  const single = topMatched.length === 1 ? topMatched[0] : null;
+  const header = single ? single.title : `${ctx.brand} Info`;
+  const footer = `Open: ${ctx.hours} · ${BOOKING_SUPPORT_MOBILE}`;
+
+  // When user asks specifically for Menu, send the Menu PDF + follow-up interactive quick buttons
+  if (asksForMenuOrPdf && topMatched.length === 1) {
+    const menuCardBody =
+      `Sent your *${ctx.brand} Full Menu PDF* above!\n` +
+      `🌐 Search dishes live: ${ctx.baseUrl}/menu\n\n` +
+      `Tap a button below for timings, location, or table booking.`;
+
+    return {
+      sendMenuPdf: true,
+      menuPdfUrl: ctx.menuPdfUrl,
+      menuPdfCaption: `📄 *${ctx.brand} — Full Menu (8 Pages)*\nSearch dishes online: ${ctx.baseUrl}/menu`,
+      card: {
+        header: "📄 Menu Sent!",
+        body: menuCardBody,
+        footer,
+        buttons: [
+          { id: "faq:booking", title: "📞 Book Table" },
+          { id: "faq:timing", title: "🕒 Open Status" },
+          { id: "faq:all", title: "📋 All FAQs" },
+        ],
+      },
+      fallbackText: menuCardBody,
+    };
+  }
+
+  return {
+    sendMenuPdf: asksForMenuOrPdf,
+    menuPdfUrl: ctx.menuPdfUrl,
+    menuPdfCaption: `📄 *${ctx.brand} — Full Menu (8 Pages)*\nSearch dishes online: ${ctx.baseUrl}/menu`,
+    card: {
+      header,
+      body,
+      footer,
+      buttons: followUpButtonsFor(matchedIds),
+    },
+    fallbackText: `${header}\n\n${body}`,
   };
 }

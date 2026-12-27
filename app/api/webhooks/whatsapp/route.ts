@@ -1,6 +1,12 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { sendWhatsAppDocumentMessage, sendWhatsAppTextMessage } from "@/lib/whatsapp";
+import {
+  markWhatsAppMessageRead,
+  sendWhatsAppDocumentMessage,
+  sendWhatsAppInteractiveButtons,
+  sendWhatsAppInteractiveList,
+  sendWhatsAppTextMessage,
+} from "@/lib/whatsapp";
 import { buildFaqWhatsAppReply, loadLiveFaqContext } from "@/lib/whatsapp-faq";
 
 export const runtime = "nodejs";
@@ -13,8 +19,8 @@ interface IncomingWhatsAppMessage {
   text?: { body?: string };
   button?: { text?: string };
   interactive?: {
-    button_reply?: { title?: string };
-    list_reply?: { title?: string };
+    button_reply?: { id?: string; title?: string };
+    list_reply?: { id?: string; title?: string };
   };
 }
 
@@ -39,14 +45,19 @@ function verifyMetaSignature(rawBody: string, signatureHeader: string | null): b
   return timingSafeEqual(Buffer.from(expected, "utf8"), Buffer.from(received, "utf8"));
 }
 
-function extractMessageText(msg: IncomingWhatsAppMessage): string {
-  return (
+function extractIncomingInput(msg: IncomingWhatsAppMessage) {
+  const interactiveId =
+    msg.interactive?.button_reply?.id ||
+    msg.interactive?.list_reply?.id ||
+    undefined;
+  const text = (
     msg.text?.body ||
     msg.button?.text ||
     msg.interactive?.button_reply?.title ||
     msg.interactive?.list_reply?.title ||
     ""
   ).trim();
+  return { text, interactiveId };
 }
 
 // Meta WhatsApp Webhook verification
@@ -73,7 +84,7 @@ export async function GET(request: NextRequest) {
   return new NextResponse("Forbidden", { status: 403 });
 }
 
-// Meta WhatsApp Webhook incoming message FAQ & Menu PDF auto-reply handler
+// Meta WhatsApp Webhook incoming message interactive UI & Menu PDF auto-reply handler
 export async function POST(request: NextRequest) {
   try {
     const rawBody = await request.text();
@@ -104,10 +115,15 @@ export async function POST(request: NextRequest) {
 
     for (const msg of incomingMessages) {
       const from = msg.from?.trim();
-      const text = extractMessageText(msg);
-      if (!from || !text) continue;
+      const { text, interactiveId } = extractIncomingInput(msg);
+      if (!from || (!text && !interactiveId)) continue;
 
-      const outcome = buildFaqWhatsAppReply(text, faqContext);
+      // Mark message read immediately (best-effort)
+      if (msg.id) {
+        void markWhatsAppMessageRead(msg.id);
+      }
+
+      const outcome = buildFaqWhatsAppReply(text, faqContext, interactiveId);
 
       try {
         if (outcome.sendMenuPdf) {
@@ -120,7 +136,6 @@ export async function POST(request: NextRequest) {
             });
           } catch (docError) {
             console.error("[WhatsApp Menu PDF Send Error]:", docError);
-            // Fall back to text link if PDF delivery fails
             await sendWhatsAppTextMessage(
               from,
               `${outcome.menuPdfCaption}\nDownload Menu PDF: ${outcome.menuPdfUrl}`,
@@ -128,8 +143,26 @@ export async function POST(request: NextRequest) {
           }
         }
 
-        if (outcome.textReply) {
-          await sendWhatsAppTextMessage(from, outcome.textReply);
+        if (outcome.listMenu) {
+          try {
+            await sendWhatsAppInteractiveList({
+              to: from,
+              ...outcome.listMenu,
+            });
+          } catch (listError) {
+            console.error("[WhatsApp Interactive List Error]:", listError);
+            await sendWhatsAppTextMessage(from, outcome.fallbackText);
+          }
+        } else if (outcome.card) {
+          try {
+            await sendWhatsAppInteractiveButtons({
+              to: from,
+              ...outcome.card,
+            });
+          } catch (cardError) {
+            console.error("[WhatsApp Interactive Card Error]:", cardError);
+            await sendWhatsAppTextMessage(from, outcome.fallbackText);
+          }
         }
       } catch (replyError) {
         console.error("[WhatsApp Webhook Reply Error]:", replyError);
