@@ -65,7 +65,48 @@ export interface WhatsAppFaqResponse {
   fallbackText: string;
 }
 
-export async function loadLiveFaqContext(): Promise<LiveFaqContext> {
+export const DEFAULT_PUBLIC_BASE_URL = "https://www.zcaferestro.in";
+
+export function resolvePublicBaseUrl(requestUrl?: string): string {
+  const candidates = [process.env.NEXT_PUBLIC_APP_URL?.trim()];
+  if (requestUrl) {
+    try {
+      candidates.push(new URL(requestUrl).origin);
+    } catch {
+      // Ignore malformed request URL
+    }
+  }
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim()) {
+    candidates.push(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim()}`);
+  }
+  for (const raw of candidates) {
+    if (!raw) continue;
+    try {
+      const u = new URL(raw);
+      const host = u.hostname.toLowerCase();
+      if (host === "localhost" || host === "127.0.0.1" || host.endsWith(".local")) continue;
+      // Avoid bare zcaferestro.in 308 redirect for Meta media downloads
+      if (host === "zcaferestro.in") return DEFAULT_PUBLIC_BASE_URL;
+      return `https://${u.host}`;
+    } catch {
+      // Skip invalid URL candidates
+    }
+  }
+  return DEFAULT_PUBLIC_BASE_URL;
+}
+
+function buildCleanAddress(settings: Partial<RestaurantSettings>): string {
+  const base = settings.address?.trim();
+  if (!base) return DEFAULT_ADDRESS;
+  const lower = base.toLowerCase();
+  const extras = [settings.city, settings.state, settings.pincode]
+    .map((v) => v?.trim())
+    .filter((v): v is string => Boolean(v))
+    .filter((v) => !lower.includes(v.toLowerCase()));
+  return extras.length ? `${base}, ${extras.join(", ")}` : base;
+}
+
+export async function loadLiveFaqContext(requestUrl?: string): Promise<LiveFaqContext> {
   const db = await getMongoDb();
   const nowIso = new Date().toISOString();
 
@@ -94,11 +135,9 @@ export async function loadLiveFaqContext(): Promise<LiveFaqContext> {
 
   const settings = liveSettings ?? (await getSettings());
   const openStatus = isRestaurantOpen(settings);
-  const baseUrl = (process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://www.zcaferestro.in").replace(/\/$/, "");
+  const baseUrl = resolvePublicBaseUrl(requestUrl);
   const brand = settings.name || settings.hotel_name || "Z Cafe & Restro";
-  const address =
-    [settings.address, settings.city, settings.state, settings.pincode].filter(Boolean).join(", ") ||
-    DEFAULT_ADDRESS;
+  const address = buildCleanAddress(settings);
 
   const prices = items.map((i) => Number(i.price)).filter((p) => Number.isFinite(p) && p > 0);
   const vegCount = items.filter((i) => i.is_vegetarian).length;
@@ -182,7 +221,6 @@ const FAQ_RULES: FaqRule[] = [
     title: "📍 Address & Location",
     pattern: /\b(address|addres|adress|locat|location|where|direction|directions|map|maps|reach|landmark|kaha|kahan|kidhar|pata|jagah|anisabad|beur|patna|harnichak)\b/i,
     build: (ctx) =>
-      `📍 *${ctx.brand}*\n` +
       `${ctx.address}\n\n` +
       `🕒 *Hours:* ${ctx.hours}\n` +
       `📞 *Help / Directions:* ${BOOKING_SUPPORT_MOBILE} | ${BOOKING_SUPPORT_LANDLINE}`,

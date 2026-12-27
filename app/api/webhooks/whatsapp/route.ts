@@ -111,7 +111,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ status: "EVENT_RECEIVED" }, { status: 200 });
     }
 
-    const faqContext = await loadLiveFaqContext();
+    const faqContext = await loadLiveFaqContext(request.url);
 
     for (const msg of incomingMessages) {
       const from = msg.from?.trim();
