@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { getSettings, isRestaurantOpen } from "@/lib/mongo-store";
-import { sendWhatsAppTextMessage } from "@/lib/whatsapp";
+import { sendWhatsAppDocumentMessage, sendWhatsAppTextMessage } from "@/lib/whatsapp";
+import { buildFaqWhatsAppReply, loadLiveFaqContext } from "@/lib/whatsapp-faq";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -49,40 +49,6 @@ function extractMessageText(msg: IncomingWhatsAppMessage): string {
   ).trim();
 }
 
-function buildIcebreakerReply({
-  incomingText,
-  brand,
-  baseUrl,
-  address,
-  phone,
-  hours,
-  openNote,
-}: {
-  incomingText: string;
-  brand: string;
-  baseUrl: string;
-  address: string;
-  phone: string;
-  hours: string;
-  openNote: string;
-}): string {
-  const q = incomingText.toLowerCase();
-
-  if (/\b(menu|food|dish|dishes|eat|price|rate|khabar|khana)\b/.test(q)) {
-    return `Welcome to ${brand}!\nBrowse our full menu & prices here: ${baseUrl}/menu\n\nReply with "book a table" or "location" if you need anything else.`;
-  }
-
-  if (/\b(book|table|reserve|reservation|party|event|prebook|seat)\b/.test(q)) {
-    return `We'd love to host you at ${brand}!\nSubmit a table or party booking request at ${baseUrl}, or reply here with your preferred date, time, and number of guests.\nNeed quick help? Call ${phone}.`;
-  }
-
-  if (/\b(locat|address|where|direction|map|reach|timing|open|hours|kaha|kahan)\b/.test(q)) {
-    return `${brand}\nAddress: ${address}\nHours: ${hours} (${openNote})\nPhone: ${phone}\nMenu: ${baseUrl}/menu`;
-  }
-
-  return `Hi from ${brand}! How can we help you today?\n• View Menu: ${baseUrl}/menu\n• Book a Table / Event: ${baseUrl}\n• Location: ${address}\n• Call: ${phone}`;
-}
-
 // Meta WhatsApp Webhook verification
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
@@ -107,7 +73,7 @@ export async function GET(request: NextRequest) {
   return new NextResponse("Forbidden", { status: 403 });
 }
 
-// Meta WhatsApp Webhook incoming message & icebreaker auto-reply handler
+// Meta WhatsApp Webhook incoming message FAQ & Menu PDF auto-reply handler
 export async function POST(request: NextRequest) {
   try {
     const rawBody = await request.text();
@@ -134,34 +100,37 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ status: "EVENT_RECEIVED" }, { status: 200 });
     }
 
-    const settings = await getSettings();
-    const openStatus = isRestaurantOpen(settings);
-    const baseUrl = (process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://zcaferestro.in").replace(/\/$/, "");
-    const brand = settings.name || settings.hotel_name || "Z Cafe & Restro";
-    const fullAddress =
-      [settings.address, settings.city, settings.state, settings.pincode].filter(Boolean).join(", ") ||
-      "Beur Jail Road, Anisabad, Patna, Bihar 800002";
-    const phone = settings.phone || "+91 8893011126";
-    const hours = settings.opening_hours || "Open daily";
-    const openNote = openStatus.isOpen ? "Currently Open" : openStatus.reason || "Currently Closed";
+    const faqContext = await loadLiveFaqContext();
 
     for (const msg of incomingMessages) {
       const from = msg.from?.trim();
       const text = extractMessageText(msg);
       if (!from || !text) continue;
 
-      const reply = buildIcebreakerReply({
-        incomingText: text,
-        brand,
-        baseUrl,
-        address: fullAddress,
-        phone,
-        hours,
-        openNote,
-      });
+      const outcome = buildFaqWhatsAppReply(text, faqContext);
 
       try {
-        await sendWhatsAppTextMessage(from, reply);
+        if (outcome.sendMenuPdf) {
+          try {
+            await sendWhatsAppDocumentMessage({
+              to: from,
+              documentUrl: outcome.menuPdfUrl,
+              filename: "Z-Cafe-Restro-Menu.pdf",
+              caption: outcome.menuPdfCaption,
+            });
+          } catch (docError) {
+            console.error("[WhatsApp Menu PDF Send Error]:", docError);
+            // Fall back to text link if PDF delivery fails
+            await sendWhatsAppTextMessage(
+              from,
+              `${outcome.menuPdfCaption}\nDownload Menu PDF: ${outcome.menuPdfUrl}`,
+            );
+          }
+        }
+
+        if (outcome.textReply) {
+          await sendWhatsAppTextMessage(from, outcome.textReply);
+        }
       } catch (replyError) {
         console.error("[WhatsApp Webhook Reply Error]:", replyError);
       }

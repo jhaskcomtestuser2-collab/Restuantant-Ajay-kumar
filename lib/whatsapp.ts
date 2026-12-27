@@ -88,6 +88,42 @@ export async function sendWhatsAppTextMessage(to: string, body: string) {
   return { message_id: messageId, simulated: false };
 }
 
+/** Sends a PDF or document link inside an open 24h WhatsApp customer service window. */
+export async function sendWhatsAppDocumentMessage({
+  to,
+  documentUrl,
+  filename,
+  caption,
+}: {
+  to: string;
+  documentUrl: string;
+  filename: string;
+  caption?: string;
+}) {
+  const phone = normalizeWhatsAppPhone(to);
+  const link = documentUrl.trim();
+  if (!link) throw new Error("Document URL cannot be empty.");
+
+  if (isWhatsAppTestMode()) {
+    return { message_id: `test_doc_${Date.now()}`, simulated: true };
+  }
+
+  const messageId = await postWhatsAppMessage(
+    {
+      recipient_type: "individual",
+      to: phone,
+      type: "document",
+      document: {
+        link,
+        filename,
+        ...(caption?.trim() ? { caption: caption.trim() } : {}),
+      },
+    },
+    "WhatsApp could not send the document message.",
+  );
+  return { message_id: messageId, simulated: false };
+}
+
 export async function sendInvoiceWhatsAppTemplate({
   invoice,
   customerPhone,
