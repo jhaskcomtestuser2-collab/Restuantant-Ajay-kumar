@@ -43,7 +43,7 @@ export default function MenuBrowser() {
         <Image src="/food/tandoor-starters.jpg" alt="" fill preload sizes="100vw" className="-z-20 object-cover object-center md:ml-[37%] md:!w-[63%]" />
         <div className="absolute inset-0 -z-10 bg-linear-to-r from-[#123439] via-[#123439]/90 to-[#123439]/40 md:to-transparent" />
         <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
-          <p className="text-xs font-bold uppercase tracking-[.2em] text-[#ffce83]">Anisabad · Patna</p>
+          <p className="text-xs font-bold uppercase tracking-[.2em] text-[#ffce83]">Happy New Year 2027 · Anisabad · Patna</p>
           <h1 className="my-3 font-serif text-4xl leading-tight sm:text-6xl">Z Cafe &amp; Restro<br />Menu</h1>
           <div className="mt-6 flex flex-wrap gap-3 text-sm font-bold">
             <a href="#dishes" className="rounded-full bg-[#ffd18b] px-5 py-3 text-[#123439]">Find a dish</a>

@@ -78,7 +78,9 @@ export default function HomePage() {
               {restaurantOpen && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />}
               <span className={`relative inline-flex h-2 w-2 rounded-full ${restaurantOpen ? "bg-emerald-400" : "bg-rose-400"}`} />
             </span>
-            <span className="truncate">{restaurantOpen ? "Open now" : "Closed now"}: {openingHours} · Beur Jail Road, Anisabad</span>
+            <span className="truncate">
+              <strong className="text-[#c55c00]">Happy New Year 2027!</strong> · {restaurantOpen ? "Open now" : "Closed now"}: {openingHours} · Beur Jail Road, Anisabad
+            </span>
           </p>
 
           <div className="hidden shrink-0 items-center gap-3 sm:flex">
@@ -101,9 +103,15 @@ export default function HomePage() {
         <div className="relative mx-auto max-w-[1240px]">
           <div className="mx-auto flex max-w-3xl flex-col items-center text-center">
             <div className="flex w-full flex-col items-center">
-              <div className="inline-flex min-h-9 items-center gap-2 rounded-full border border-orange-200 bg-white/85 px-3.5 text-[11px] font-black uppercase tracking-[0.16em] text-[#a84900] shadow-sm backdrop-blur-md">
-                <span className={`h-2 w-2 rounded-full ${restaurantOpen ? "bg-emerald-400" : "bg-rose-400"}`} aria-hidden="true" />
-                {restaurantOpen ? "Open now" : "Currently closed"} · {openingHours}
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <div className="inline-flex min-h-9 items-center gap-2 rounded-full border border-amber-300/80 bg-gradient-to-r from-[#fff3d6] via-[#ffe6ba] to-[#fff3d6] px-3.5 text-[11px] font-black uppercase tracking-[0.16em] text-[#9a3f00] shadow-sm">
+                  <span aria-hidden="true">🎉</span>
+                  Happy New Year 2027
+                </div>
+                <div className="inline-flex min-h-9 items-center gap-2 rounded-full border border-orange-200 bg-white/85 px-3.5 text-[11px] font-black uppercase tracking-[0.16em] text-[#a84900] shadow-sm backdrop-blur-md">
+                  <span className={`h-2 w-2 rounded-full ${restaurantOpen ? "bg-emerald-400" : "bg-rose-400"}`} aria-hidden="true" />
+                  {restaurantOpen ? "Open now" : "Currently closed"} · {openingHours}
+                </div>
               </div>
 
               <h1 id="hero-restaurant-heading" className="mt-6 flex w-full flex-col items-center text-center text-4xl font-black leading-[0.98] tracking-[-0.045em] text-[#201914] sm:text-6xl lg:text-7xl">
